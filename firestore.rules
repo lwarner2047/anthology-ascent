@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Each person can read and write only their own profile and workouts.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if isOwner(uid) && request.resource.data.size() < 30;
+
+      match /workouts/{workoutId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.sport is string
+          && request.resource.data.startMs is number
+          && request.resource.data.durationSec is number
+          && request.resource.data.durationSec > 0
+          && request.resource.data.durationSec <= 86400
+          && (request.resource.data.notes == null || request.resource.data.notes.size() <= 2000)
+          && request.resource.data.size() < 40;
+      }
+
+      match /goals/{goalId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.kind is string
+          && request.resource.data.size() < 20
+          && (
+            (request.resource.data.kind == 'run'
+              && request.resource.data.distanceM is number
+              && request.resource.data.targetSec is number
+              && request.resource.data.targetSec > 0)
+            || (request.resource.data.kind == 'lift'
+              && request.resource.data.exercise is string
+              && request.resource.data.targetKg is number
+              && request.resource.data.targetKg > 0)
+          );
+      }
+    }
+  }
+}

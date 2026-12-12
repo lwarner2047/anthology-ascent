@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#536245"/>
+  <g stroke="#D8DDD2" stroke-opacity=".35" stroke-width="6">
+    <path d="M96 112h32M112 96v32M384 112h32M400 96v32M96 400h32M112 384v32M384 400h32M400 384v32"/>
+  </g>
+  <path d="M84 388 L196 236 L236 278 L300 160 L428 388 Z" fill="#2F3A2E" fill-opacity=".45"/>
+  <polyline points="84,388 196,236 236,278 300,160 428,388" fill="none" stroke="#D8DDD2" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M300 160 v-58 l40 16 l-40 16" fill="none" stroke="#D8DDD2" stroke-width="10" stroke-linejoin="round"/>
+  <polyline points="230,388 268,330 236,300 276,246" fill="none" stroke="#D8DDD2" stroke-width="8" stroke-dasharray="14 12"/>
+  <circle cx="276" cy="246" r="16" fill="#FFB94A"/>
+  <line x1="60" y1="388" x2="452" y2="388" stroke="#D8DDD2" stroke-width="10"/>
+</svg>

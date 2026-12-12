@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+node_modules/
+.firebase/
+*.log
+.claude/
+# Exports from Garmin or anywhere else stay on your computer
+*.csv
+*.zip
+*.fit
