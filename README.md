@@ -1,5 +1,7 @@
 # Anthology Ascent
 
+> Planning v2? Start with [DESIGN-BRIEF.md](DESIGN-BRIEF.md): the decisions and open questions for the redesign.
+
 Every sport, one field. A multi-sport training log that scores each session against your own normal, so 100 means an ordinary day for you in any sport. It's a static web app for GitHub Pages, with Firebase for sign-in and data.
 
 **This version (v1):**
