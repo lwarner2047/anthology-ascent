@@ -1,6 +1,6 @@
 # Anthology Ascent
 
-> Planning v2? Start with [DESIGN-BRIEF.md](DESIGN-BRIEF.md): the decisions and open questions for the redesign.
+> Planning v2? Start with [DESIGN-BRIEF.md](DESIGN-BRIEF.md): the decisions and open questions for the redesign. [RESEARCH.md](RESEARCH.md) compares how other apps score workouts and proposes fixes and a launch plan.
 
 Every sport, one field. A multi-sport training log that scores each session against your own normal, so 100 means an ordinary day for you in any sport. It's a static web app for GitHub Pages, with Firebase for sign-in and data.
 

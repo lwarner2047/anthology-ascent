@@ -4,6 +4,7 @@ Multi-sport training log. Static web app (vanilla ES modules, no build step) on 
 
 - **Live:** https://lwarner2047.github.io/anthology-ascent/
 - **How v1 works** (Field score model, Garmin import, goals, setup): `README.md`
+- **Research** (how other apps normalise workouts, proposed Field score fixes with a simulation in `tools/score-sim.py`, and a market-readiness plan): `RESEARCH.md`. All proposals; nothing in it is decided.
 - **Plans for v2** (brand, five pillars, intention, navigation, open questions): `DESIGN-BRIEF.md`. Read it before any design or feature work. It separates what the owner **decided** from what was only **proposed**; don't treat proposals as settled, and ask about **open** items.
 
 ## Working here
