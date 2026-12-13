@@ -40,6 +40,19 @@ service cloud.firestore {
               && request.resource.data.targetKg > 0)
           );
       }
+
+      // Routine workouts: premade sessions placed on days of the week.
+      match /templates/{templateId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 80
+          && request.resource.data.sport is string
+          && request.resource.data.days is list
+          && request.resource.data.days.size() <= 7
+          && (request.resource.data.target == null || request.resource.data.target.size() <= 500)
+          && request.resource.data.size() < 20;
+      }
     }
   }
 }

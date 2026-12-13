@@ -5,6 +5,7 @@ import { scoreAll, summarize, weekStart, addDays, MIN_N, DEFAULT_PERIOD_WEEKS, c
 import { DISTANCES, ZONES, goalStatus, defaultGoalName, fmtRace, parseRace, raceTime } from './climb.js';
 import { drawMountain } from './terrain.js';
 import { garminToWorkouts } from './garmin.js';
+import { PILLARS, pillarById, intentionsFor, intentionOf, pillarOfTemplate, matchWeek, balanceOf } from './routine.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -12,8 +13,8 @@ const DAY = 86400000;
 const LB = 0.45359237;
 
 const state = {
-  user: null, workouts: [], goals: [], profile: {}, scores: null,
-  weekOffset: 0, goalIdx: 0, filter: 'all', showMonths: 3, form: null, imp: null,
+  user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
+  weekOffset: 0, routineOffset: 0, tpl: null, goalIdx: 0, filter: 'all', showMonths: 3, form: null, imp: null,
 };
 const scores = () => (state.scores ||= scoreAll(state.workouts, state.profile));
 const invalidate = () => { state.scores = null; };
@@ -397,7 +398,9 @@ function detailSheet(id) {
       return `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">acc</span>' : ''}<div class="lb">${MODES[e.mode].tag} · ${e.sets} sets${top ? ` · top ${top.kg ? fmtW(top.kg) : 'bw'} × ${top.reps}` : ''}</div><div class="lb">${esc(desc)}</div></td><td>${e.fs == null ? '—' : `${e.live ? '' : '~'}${e.fs}`}</td></tr>`;
     }).join('')}</tbody></table>
     ${s.top ? `<p class="why">Standout: ${esc(s.top.name)} ${s.top.live ? '' : '~'}${s.top.fs}. Accessories are shown but not counted.</p>` : ''}` : '';
+  const intent = intentionOf(w.sport, w.intention);
   const stats = [
+    intent ? ['Intention', `${intent.name} · ${pillarById(intent.pillar).name}`] : null,
     ['Time', fmtDuration(w.durationSec)],
     w.movingSec ? ['Moving', fmtDuration(w.movingSec)] : null,
     w.distanceM ? ['Distance', fmtDist(w.distanceM, w.sport)] : null,
@@ -445,8 +448,8 @@ function draftFrom(w) {
   return d;
 }
 
-function formSheet(existing) {
-  state.form = draftFrom(existing);
+function formSheet(existing, preset) {
+  state.form = preset || draftFrom(existing);
   state.form.existingId = existing?.id || null;
   openSheet(`<div class="sheet-top"><span class="lb ink">${existing ? 'Edit session' : 'Log a session'}</span><button type="button" class="x" data-act="close" aria-label="Close">[x]</button></div>
     <form class="form" id="wForm" novalidate><div id="wBody"></div><p class="err" id="wErr" role="alert"></p>
@@ -465,9 +468,18 @@ function renderForm() {
   const speed = sp.kind === 'cardio' && (sp.speedOnly || d.cardioMode === 'speed');
   const dUnit = sp.dist === 'm' ? 'm' : distUnit();
   const distVal = d.distanceM ? (sp.dist === 'm' ? Math.round(d.distanceM) : +(d.distanceM / perUnit()).toFixed(2)) : '';
-  let body = `
+  const tpl = d.templateId ? state.templates.find((t) => t.id === d.templateId) : null;
+  let body = '';
+  if (!d.existingId && state.templates.length) {
+    const dow = (new Date().getDay() + 6) % 7;
+    const list = [...state.templates].sort((a, b) => ((b.days || []).includes(dow) - (a.days || []).includes(dow)) || (a.createdMs || 0) - (b.createdMs || 0));
+    body += `<fieldset><legend class="lb ink">From your routine</legend><div class="chips" style="margin-top:2px">${list.map((t) => `<button type="button" class="chip" data-act="tpl-fill" data-tpl="${esc(t.id)}" aria-pressed="${t.id === d.templateId}">${esc(t.name)}${(t.days || []).includes(dow) ? ' · today' : ''}</button>`).join('')}</div></fieldset>`;
+  }
+  if (tpl) body += `<p class="note" style="margin:0">${esc(tpl.name)}: targets filled in. Change what was different.${tpl.repSec ? ` Aim ${tpl.repSec} s per ${tpl.repM} m rep.` : ''}${tpl.target ? `\n${esc(tpl.target)}` : ''}</p>`;
+  body += `
   <div class="grid2"><div class="field"><label class="lb" for="fSport">Sport</label><select id="fSport" data-k="sport">${SPORTS.map((s) => `<option value="${s.id}" ${s.id === d.sport ? 'selected' : ''}>${s.name}</option>`).join('')}</select></div>
   <div class="field"><label class="lb" for="fTitle">Title</label><input id="fTitle" data-k="title" value="${esc(d.title || '')}" placeholder="${esc(sp.name)}"></div></div>
+  <div class="field"><label class="lb" for="fInt">Intention: what was it for?</label><select id="fInt" data-k="intention"><option value="" ${!d.intention ? 'selected' : ''}>Not set</option>${intentionsFor(d.sport).map((i) => `<option value="${i.id}" ${i.id === d.intention ? 'selected' : ''}>${i.name} · ${pillarById(i.pillar).name}</option>`).join('')}</select></div>
   <div class="grid2"><div class="field"><label class="lb" for="fWhen">When</label><input id="fWhen" type="datetime-local" data-k="when" value="${toLocalInput(d.startMs)}"></div>
   <div class="field"><label class="lb" for="fDur">Duration</label><input id="fDur" data-k="dur" inputmode="numeric" placeholder="45 or 1:05:00" value="${d.durationSec ? fmtClock(d.durationSec) : ''}"><span class="hint">minutes, or h:mm:ss</span></div></div>`;
 
@@ -544,6 +556,13 @@ function onFormChange(e) {
   if (el.dataset.k === 'sport') {
     const sp = sportById(state.form.sport);
     state.form.recovery = !!sp.recovery;
+    if (!intentionOf(state.form.sport, state.form.intention)) state.form.intention = null;
+    renderForm();
+  } else if (el.dataset.k === 'intention') {
+    const d = state.form, sp = sportById(d.sport), it = intentionOf(d.sport, d.intention);
+    if (!it) d.intention = null;
+    if (it && sp.kind === 'cardio' && !sp.speedOnly && sp.id !== 'walk') d.cardioMode = it.cardioMode;
+    if (it) d.recovery = it.pillar === 'recovery' || !!sp.recovery;
     renderForm();
   } else if (el.dataset.k === 'cardioMode') renderForm();
   else if (el.dataset.k === 'name' && el.dataset.ex != null) {
@@ -557,6 +576,11 @@ function onFormClick(e) {
   if (!b) return;
   const d = state.form, act = b.dataset.act;
   if (act === 'close') { closeSheet(); return; }
+  if (act === 'tpl-fill') {
+    const t = state.templates.find((x) => x.id === b.dataset.tpl);
+    if (t) { state.form = { ...draftFromTemplate(t), existingId: null }; renderForm(); }
+    return;
+  }
   if (act === 'rpe' || act === 'perf') { const n = +b.dataset.n; d[act] = d[act] === n ? null : n; $$(`[data-act="${act}"]`, $('#wForm')).forEach((x) => x.setAttribute('aria-pressed', +x.dataset.n === d[act])); return; }
   if (act === 'set-add') { const ex = d.exercises[+b.dataset.ex]; const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ kg: last.kg ?? '', reps: last.reps ?? '', rir: last.rir ?? '' }); renderForm(); focusLast(`[data-ex="${b.dataset.ex}"][data-k="reps"]`); return; }
   if (act === 'set-del') { const ex = d.exercises[+b.dataset.ex]; ex.sets.splice(+b.dataset.set, 1); if (!ex.sets.length) ex.sets.push({ kg: '', reps: '', rir: '' }); renderForm(); return; }
@@ -580,6 +604,8 @@ async function onFormSubmit(e) {
     })).filter((ex) => ex.sets.length);
   } else w.exercises = null;
   if (sp.kind !== 'cardio') { w.cardioMode = null; w.repM = w.repSec = null; }
+  if (!intentionOf(w.sport, w.intention)) w.intention = null;
+  if (w.templateId && !state.templates.some((t) => t.id === w.templateId)) w.templateId = null;
   if (sp.outcome !== 'games') w.games = null;
   if (sp.outcome !== 'golf') w.golf = null;
   if (sp.kind !== 'sport') w.perf = null;
@@ -638,12 +664,255 @@ function importSheet() {
   });
 }
 
-// ------------------------------------------------------------ routine, friends, profile
+// ------------------------------------------------------------ routine
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const dayStart = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const sortedTemplates = () => [...state.templates].sort((a, b) => (Math.min(7, ...(a.days || [])) - Math.min(7, ...(b.days || []))) || (a.createdMs || 0) - (b.createdMs || 0));
+const daysText = (days) => (days?.length ? (days.length === 7 ? 'Every day' : days.map((d) => DAYS[d]).join(' · ')) : 'Not on the week');
+const intentText = (t) => intentionOf(t.sport, t.intention)?.name || sportById(t.sport).name;
+
+// One line of what a template asks for: "6 × 200 m · aim 27 s", "4 exercises · 13 sets", "10.00 km · 60 min".
+function specText(t) {
+  const sp = sportById(t.sport), bits = [];
+  if (sp.kind === 'lift' && t.exercises?.length) {
+    const counted = t.exercises.filter((e) => !e.acc);
+    bits.push(`${t.exercises.length} exercise${t.exercises.length === 1 ? '' : 's'}`, `${counted.reduce((a, e) => a + e.sets.length, 0)} sets`);
+  }
+  if (t.repM && t.repCount) bits.push(`${t.repCount} × ${t.repM} m${t.repSec ? ` · aim ${t.repSec} s` : ''}`);
+  else if (t.repM) bits.push(`${t.repM} m reps${t.repSec ? ` · aim ${t.repSec} s` : ''}`);
+  else if (t.distanceM) bits.push(fmtDist(t.distanceM, t.sport));
+  if (t.durationMin) bits.push(`${t.durationMin} min`);
+  return bits.join(' · ');
+}
+const setText = (s) => `${s.kg ? fmtW(s.kg) : 'bw'} × ${s.reps}${s.rir != null && s.rir !== '' ? ` · RIR ${s.rir}` : ''}`;
+
+function routineView() {
+  const now = Date.now(), today = dayStart(now);
+  const ws = addDays(weekStart(now), 7 * state.routineOffset);
+  const current = state.routineOffset === 0;
+  const head = `<span class="az" style="left:20px;top:10px">A</span><h1 class="hl">Routine</h1>`;
+  if (!state.templates.length) return `${head}<div class="nav"><span class="lb ink">Your week, planned</span></div>
+    <div class="empty" style="margin-top:20px">Write your regular workouts once, with their targets, and place them on the week. Logging one fills in the form for you, and the week ticks itself off as sessions arrive.</div>
+    <div class="btns"><button class="btn btn-solid" type="button" data-act="tpl-new">+ New workout</button></div>
+    <div class="foot"><span class="lb">Field notes · sheet 04</span><span style="font-size:15px">Z</span></div>`;
+
+  const days = matchWeek(state.templates, state.workouts, ws);
+  const planned = days.reduce((a, d) => a + d.planned.length, 0);
+  const done = days.reduce((a, d) => a + d.planned.filter((p) => p.w).length, 0);
+  const rows = [];
+  for (const [i, d] of days.entries()) {
+    const isToday = d.dayMs === today, past = d.dayMs < today, future = d.dayMs > today;
+    const label = `${DAYS[i]} ${new Date(d.dayMs).getDate()}`;
+    const dayLb = isToday ? `<span class="hi">Today</span>` : label;
+    for (const { t, w } of d.planned) {
+      const s = w ? scores().get(w.id) || {} : null;
+      const tag = w ? '[x]' : isToday ? '[&gt;]' : '[ ]';
+      const right = w ? scoreHtml(s) : future ? '' : '<small>log</small>';
+      rows.push(`<button type="button" class="row plan${w ? ' done' : ''}${past && !w ? ' missed' : ''}" data-act="plan-open" data-tpl="${esc(t.id)}" data-day="${d.dayMs}"${w ? ` data-id="${esc(w.id)}"` : ''}>
+        <span class="tag">${tag}</span><span class="ttl"><span class="lb">${dayLb} · ${esc(intentText(t))}</span>${esc(t.name)}</span><span class="ld"></span><span class="sc">${right}</span></button>`);
+    }
+    for (const w of d.extra) {
+      rows.push(`<button type="button" class="row extra" data-act="open" data-id="${esc(w.id)}"><span class="tag">[+]</span><span class="ttl"><span class="lb">${dayLb} · not planned · ${esc(sportById(w.sport).name.toLowerCase())}</span>${esc(titleOf(w))}</span><span class="ld"></span><span class="sc">${scoreHtml(scores().get(w.id) || {})}</span></button>`);
+    }
+    if (!d.planned.length && !d.extra.length) rows.push(`<div class="row rest"><span class="tag">[–]</span><span class="ttl"><span class="lb">${dayLb} · Recovery</span>Rest. Part of the work.</span><span class="ld"></span><span class="sc"></span></div>`);
+  }
+  const bal = balanceOf(days, scores(), now);
+  const max = Math.max(1, ...PILLARS.map((p) => Math.max(bal.plan[p.id], bal.done[p.id])));
+  const over = PILLARS.filter((p) => bal.done[p.id] >= bal.plan[p.id] + 2 && p.id !== 'recovery');
+  const weekOver = addDays(ws, 7) <= now;
+  const short = PILLARS.filter((p) => bal.done[p.id] < bal.plan[p.id]);
+  const verdict = over.length ? `More ${over.map((p) => p.name).join(' and ')} than planned. Hold.`
+    : !short.length ? 'In proportion.'
+    : weekOver ? `${short.map((p) => p.name).join(' and ')} came up short. The mountain will be there.`
+    : 'On course.';
+  const tpls = sortedTemplates();
+  return `${head}
+  <div class="nav"><span class="lb ink">Wk ${isoWeek(ws)} · ${fmtRange(ws)} · ${done} of ${planned} done</span>
+    <span><button type="button" data-act="routine-prev" aria-label="Previous week">[←]</button><button type="button" data-act="routine-next" aria-label="Next week" ${current ? 'disabled' : ''}>[→]</button></span></div>
+  <div class="sec"><span class="lb ink">${current ? 'This week' : 'That week'}</span><span class="dl"></span><span class="lb">Score</span></div>
+  <div class="rows">${rows.join('')}</div>
+  <div class="sec"><span class="lb ink">Pillars · planned and done</span><span class="dl"></span><span class="lb">Sessions</span></div>
+  <div class="bal">${PILLARS.map((p) => `<div class="bal-row"><span>${p.name}</span><span class="bal-track" role="img" aria-label="${p.name}: ${bal.done[p.id]} done of ${bal.plan[p.id]} planned"><i class="bal-plan" style="width:${(bal.plan[p.id] / max) * 100}%"></i>${bal.done[p.id] ? `<i class="bal-done" style="width:${(bal.done[p.id] / max) * 100}%"></i>` : ''}</span><span class="bal-n">${bal.done[p.id]}<small> / ${bal.plan[p.id]}</small></span></div>`).join('')}</div>
+  <p class="why" style="color:var(--ink)">${verdict}</p>
+  <div class="lb legend">— planned · <span style="color:var(--amber)">—•</span> done · a day of rest counts as one Recovery</div>
+  <div class="sec"><span class="lb ink">Workouts</span><span class="dl"></span><span class="lb">${tpls.length}</span></div>
+  <div class="rows">${tpls.map((t) => `<button type="button" class="row" data-act="tpl-open" data-tpl="${esc(t.id)}"><span class="tag">[${pillarById(pillarOfTemplate(t))?.tag || '···'}]</span><span class="ttl"><span class="lb">${esc(daysText(t.days))} · ${esc(intentText(t))}</span>${esc(t.name)}</span><span class="ld"></span><span class="sc"><small>open</small></span></button>`).join('')}</div>
+  <div class="lb" style="margin-top:8px">[STR] strength · [END] endurance · [SPD] speed · [SKL] skill · [REC] recovery</div>
+  <div class="btns"><button class="btn" type="button" data-act="tpl-new">+ New workout</button></div>
+  <div class="foot"><span class="lb">Field notes · sheet 04</span><span style="font-size:15px">Z</span></div>`;
+}
+
+// A log-form draft filled from a template. dayMs: the planned day it's being logged for.
+function draftFromTemplate(t, dayMs) {
+  const sp = sportById(t.sport), it = intentionOf(t.sport, t.intention);
+  const durationSec = t.durationMin ? t.durationMin * 60 : null;
+  const today = dayStart(Date.now());
+  const startMs = dayMs != null && dayMs < today ? dayMs + 12 * 3600000 : Date.now() - (durationSec || 3600) * 1000;
+  const d = draftFrom({ sport: t.sport, title: t.name, exercises: sp.kind === 'lift' ? t.exercises || [] : null, startMs, recovery: false });
+  Object.assign(d, { intention: it ? it.id : null, templateId: t.id, durationSec, notes: '' });
+  if (sp.kind === 'cardio') {
+    if (it?.cardioMode && !sp.speedOnly && sp.id !== 'walk') d.cardioMode = it.cardioMode;
+    d.distanceM = t.distanceM || (t.repM && t.repCount ? t.repM * t.repCount : null);
+    if (t.repM) d.repM = t.repM;
+  }
+  d.recovery = it?.pillar === 'recovery' || !!sp.recovery;
+  return d;
+}
+function logFromTemplate(id, dayMs) {
+  const t = state.templates.find((x) => x.id === id);
+  if (!t) return;
+  closeSheet();
+  formSheet(null, draftFromTemplate(t, dayMs));
+}
+
+function tplSheet(id) {
+  const t = state.templates.find((x) => x.id === id);
+  if (!t) return;
+  const sp = sportById(t.sport), p = pillarById(pillarOfTemplate(t));
+  const ex = sp.kind === 'lift' && t.exercises?.length ? `<div class="sec"><span class="lb ink">Exercises</span><span class="dl"></span><span class="lb">Sets</span></div>
+    <table class="extable"><tbody>${t.exercises.map((e) => `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">acc</span>' : ''}${e.sets.map((s) => `<div class="lb">${esc(setText(s))}</div>`).join('')}</td><td>${e.sets.length}</td></tr>`).join('')}</tbody></table>` : '';
+  const stats = [
+    ['Sport', sp.name], ['Intention', intentText(t)], ['Pillar', p?.name || '–'],
+    ['Days', daysText(t.days)], t.durationMin ? ['Time', `${t.durationMin} min`] : null,
+    t.distanceM ? ['Distance', fmtDist(t.distanceM, t.sport)] : null,
+    t.repM ? ['Reps', `${t.repCount ? `${t.repCount} × ` : ''}${t.repM} m`] : null,
+    t.repSec ? ['Aim per rep', `${t.repSec} s`] : null,
+  ].filter(Boolean);
+  openSheet(`
+  <div class="sheet-top"><span class="lb ink">Routine · ${esc(sp.name)}</span><button type="button" class="x" data-act="close" aria-label="Close">[x]</button></div>
+  <h2 style="font-weight:400;font-size:24px;margin:12px 0 0">${esc(t.name)}</h2>
+  <div class="kv">${stats.map(([k, v]) => `<div><span class="lb">${k}</span>${esc(v)}</div>`).join('')}</div>
+  ${t.target ? `<p class="note">${esc(t.target)}</p>` : ''}
+  ${ex}
+  <div class="btns"><button class="btn btn-solid" type="button" data-act="tpl-log" data-tpl="${esc(t.id)}">Log this</button><button class="btn" type="button" data-act="tpl-edit" data-tpl="${esc(t.id)}">Edit</button><button class="btn btn-quiet" type="button" data-act="tpl-delete" data-tpl="${esc(t.id)}">Delete</button></div>`, t.name);
+}
+
+// Template editor. Weights in the draft are in display units, like the log form.
+function tplEditSheet(existing) {
+  const t = existing ? JSON.parse(JSON.stringify(existing)) : { sport: 'lift', intention: 'max', days: [], exercises: [] };
+  t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '' })) }));
+  state.tpl = t;
+  openSheet(`<div class="sheet-top"><span class="lb ink">${existing ? 'Edit workout' : 'New workout'}</span><button type="button" class="x" data-act="close" aria-label="Close">[x]</button></div>
+    <form class="form" id="tForm" novalidate><div id="tBody"></div><p class="err" id="tErr" role="alert"></p>
+    <div class="btns" style="margin-top:0"><button class="btn btn-solid" type="submit">Save workout</button><button class="btn btn-quiet" type="button" data-act="close">Cancel</button></div></form>`, existing ? 'Edit workout' : 'New workout');
+  renderTplForm();
+  const f = $('#tForm');
+  f.addEventListener('input', (e) => { if (e.target.dataset.k) setTpl(e.target); });
+  f.addEventListener('change', onTplChange);
+  f.addEventListener('click', onTplClick);
+  f.addEventListener('submit', onTplSubmit);
+}
+
+function renderTplForm() {
+  const t = state.tpl, sp = sportById(t.sport), it = intentionOf(t.sport, t.intention);
+  const speed = sp.kind === 'cardio' && (sp.speedOnly || it?.cardioMode === 'speed');
+  const dUnit = sp.dist === 'm' ? 'm' : distUnit();
+  const distVal = t.distanceM ? (sp.dist === 'm' ? Math.round(t.distanceM) : +(t.distanceM / perUnit()).toFixed(2)) : '';
+  let body = `
+  <div class="field"><label class="lb" for="tName">Name</label><input id="tName" data-k="name" value="${esc(t.name || '')}" placeholder="${sp.kind === 'lift' ? 'Upper' : sp.kind === 'sport' ? sp.name : 'Long run'}"></div>
+  <div class="grid2"><div class="field"><label class="lb" for="tSport">Sport</label><select id="tSport" data-k="sport">${SPORTS.map((s) => `<option value="${s.id}" ${s.id === t.sport ? 'selected' : ''}>${s.name}</option>`).join('')}</select></div>
+  <div class="field"><label class="lb" for="tInt">Intention</label><select id="tInt" data-k="intention">${intentionsFor(t.sport).map((i) => `<option value="${i.id}" ${i.id === t.intention ? 'selected' : ''}>${i.name}</option>`).join('')}</select><span class="hint">Feeds ${esc(pillarById(it?.pillar)?.name || '–')}</span></div></div>
+  <fieldset><legend class="lb ink">Days · leave all off to keep it in the library only</legend><div class="scale days">${DAYS.map((n, i) => `<button type="button" data-act="tday" data-n="${i}" aria-pressed="${(t.days || []).includes(i)}">${n}</button>`).join('')}</div></fieldset>
+  <div class="field"><label class="lb" for="tDur">Planned time (minutes)</label><input id="tDur" data-k="durationMin" inputmode="numeric" value="${t.durationMin ?? ''}" placeholder="60"></div>`;
+  if (sp.kind === 'cardio' && !speed) body += `<div class="field"><label class="lb" for="tDist">Distance (${dUnit}, optional)</label><input id="tDist" data-k="dist" inputmode="decimal" value="${distVal}"></div>`;
+  if (speed) body += `<fieldset><legend class="lb ink">Reps</legend><div class="grid3"><div class="field"><label class="lb" for="tRepN">How many</label><input id="tRepN" data-k="repCount" inputmode="numeric" placeholder="6" value="${t.repCount ?? ''}"></div>
+    <div class="field"><label class="lb" for="tRepM">Distance (m)</label><input id="tRepM" data-k="repM" inputmode="numeric" placeholder="200" value="${t.repM ?? ''}"></div>
+    <div class="field"><label class="lb" for="tRepS">Aim (s)</label><input id="tRepS" data-k="repSec" inputmode="decimal" placeholder="27" value="${t.repSec ?? ''}"></div></div></fieldset>`;
+  if (sp.kind === 'lift') {
+    const exs = t.exercises.length ? t.exercises : (t.exercises = [{ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }]);
+    body += `<fieldset><legend class="lb ink">Exercises · target weight in ${wUnit()} · RIR = reps left in the tank</legend><div class="form" style="margin:4px 0 0">${exs.map((ex, i) => `
+      <div class="ex"><div class="ex-top"><input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">✕</button></div>
+      <div class="sethead"><span>#</span><span>${wUnit()}</span><span>reps</span><span>RIR</span><span></span></div>
+      ${ex.sets.map((s, j) => `<div class="setrow"><span class="k">${j + 1}</span>
+        <input data-ex="${i}" data-set="${j}" data-k="kg" inputmode="decimal" value="${s.kg ?? ''}" aria-label="Set ${j + 1} weight">
+        <input data-ex="${i}" data-set="${j}" data-k="reps" inputmode="numeric" value="${s.reps ?? ''}" aria-label="Set ${j + 1} reps">
+        <input data-ex="${i}" data-set="${j}" data-k="rir" inputmode="numeric" value="${s.rir ?? ''}" aria-label="Set ${j + 1} reps in reserve">
+        <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">✕</button></div>`).join('')}
+      <button type="button" class="addline" data-act="set-add" data-ex="${i}">+ set</button>
+      <label class="toggle"><input type="checkbox" data-ex="${i}" data-k="acc" ${ex.acc ? 'checked' : ''}><span>Accessory <span class="hint">(not counted in the session score)</span></span></label></div>`).join('')}
+      <button type="button" class="addline" data-act="ex-add">+ exercise</button></div></fieldset>
+      <datalist id="exNames">${exerciseNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
+  }
+  body += `<div class="field"><label class="lb" for="tTarget">Targets and notes</label><textarea id="tTarget" data-k="target" maxlength="500" placeholder="${speed ? 'Full recovery between reps.' : sp.kind === 'lift' ? 'Top sets at RIR 1.' : 'Easy. Heart rate under 150.'}">${esc(t.target || '')}</textarea><span class="hint">Shown when you log it.</span></div>`;
+  $('#tBody').innerHTML = body;
+}
+
+function setTpl(el) {
+  const t = state.tpl, k = el.dataset.k, v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.ex != null) {
+    const ex = t.exercises[+el.dataset.ex];
+    if (el.dataset.set != null) ex.sets[+el.dataset.set][k] = v;
+    else ex[k] = v;
+    return;
+  }
+  if (k === 'dist') { const n = numOr(v); t.distanceM = n == null ? null : sportById(t.sport).dist === 'm' ? n : n * perUnit(); return; }
+  if (['durationMin', 'repCount', 'repM', 'repSec'].includes(k)) { t[k] = numOr(v); return; }
+  t[k] = v;
+}
+function onTplChange(e) {
+  const el = e.target;
+  if (!el.dataset.k) return;
+  setTpl(el);
+  const t = state.tpl;
+  if (el.dataset.k === 'sport') {
+    if (!intentionOf(t.sport, t.intention)) t.intention = intentionsFor(t.sport)[0].id;
+    if (sportById(t.sport).kind === 'lift' && el.dataset.ex == null) t.exercises = t.exercises || [];
+    renderTplForm();
+  } else if (el.dataset.k === 'intention') renderTplForm();
+  else if (el.dataset.k === 'name' && el.dataset.ex != null) {
+    const ex = t.exercises[+el.dataset.ex];
+    if (!ex.accTouched && !ex.accSet) { ex.acc = accDefault(ex.name); renderTplForm(); }
+  } else if (el.dataset.k === 'acc') t.exercises[+el.dataset.ex].accSet = true;
+}
+function onTplClick(e) {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const t = state.tpl, act = b.dataset.act;
+  if (act === 'close') { closeSheet(); return; }
+  if (act === 'tday') {
+    const n = +b.dataset.n, days = new Set(t.days || []);
+    days.has(n) ? days.delete(n) : days.add(n);
+    t.days = [...days].sort();
+    b.setAttribute('aria-pressed', days.has(n));
+    return;
+  }
+  if (act === 'set-add') { const ex = t.exercises[+b.dataset.ex]; const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ kg: last.kg ?? '', reps: last.reps ?? '', rir: last.rir ?? '' }); renderTplForm(); return; }
+  if (act === 'set-del') { const ex = t.exercises[+b.dataset.ex]; ex.sets.splice(+b.dataset.set, 1); if (!ex.sets.length) ex.sets.push({ kg: '', reps: '', rir: '' }); renderTplForm(); return; }
+  if (act === 'ex-add') { t.exercises.push({ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }); renderTplForm(); $$('#tForm .exname').pop()?.focus(); return; }
+  if (act === 'ex-del') { t.exercises.splice(+b.dataset.ex, 1); renderTplForm(); }
+}
+async function onTplSubmit(e) {
+  e.preventDefault();
+  const t = state.tpl, sp = sportById(t.sport), err = $('#tErr');
+  err.textContent = '';
+  const it = intentionOf(t.sport, t.intention);
+  const speed = sp.kind === 'cardio' && (sp.speedOnly || it?.cardioMode === 'speed');
+  const out = {
+    id: t.id, name: String(t.name || '').trim(), sport: t.sport, intention: it?.id || null, days: t.days || [],
+    durationMin: t.durationMin > 0 ? Math.round(t.durationMin) : null, target: String(t.target || '').trim().slice(0, 500),
+    distanceM: sp.kind === 'cardio' && !speed && t.distanceM > 0 ? t.distanceM : null,
+    repM: speed && t.repM > 0 ? t.repM : null, repCount: speed && t.repCount > 0 ? Math.round(t.repCount) : null, repSec: speed && t.repSec > 0 ? t.repSec : null,
+    exercises: null,
+  };
+  if (!out.name) return (err.textContent = 'Give the workout a name, like Upper or Long run.');
+  if (sp.kind === 'lift') {
+    out.exercises = t.exercises.filter((ex) => ex.name.trim()).map((ex) => ({
+      name: ex.name.trim(), acc: !!ex.acc,
+      sets: ex.sets.filter((s) => numOr(s.reps) > 0).map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: numOr(s.reps), rir: numOr(s.rir) })),
+    })).filter((ex) => ex.sets.length);
+  }
+  try {
+    const id = await store.saveTemplate(out);
+    closeSheet(); toast(t.id ? 'Workout updated' : 'Workout saved');
+    setTimeout(() => tplSheet(id), 60);
+  } catch (ex) { console.error(ex); err.textContent = "Couldn't save. Try again."; }
+}
+
+// ------------------------------------------------------------ friends, profile
 const stub = (no, title, lines) => `<span class="az" style="left:20px;top:10px">A</span><h1 class="hl">${title}</h1>
   <div class="nav"><span class="lb ink">Sheet ${no} · not drawn yet</span></div>
   <div class="empty" style="margin-top:18px;text-align:left">This page is next on the drawing board. Planned:<ul class="stub">${lines.map((l) => `<li>${l}</li>`).join('')}</ul></div>
   <div class="foot"><span class="lb">Field notes · sheet ${no}</span><span style="font-size:15px">Z</span></div>`;
-const routineView = () => stub('04', 'Routine', ['Your training week as a plan: which days, which sessions', 'Sessions from your goals’ training paces dropped into the plan', 'Ticks as Garmin sessions arrive']);
 const friendsView = () => stub('05', 'Friends', ['Follow friends and see their Field scores, which compare fairly across sports', 'Shared summits: climb the same goal together', 'Weekly notes on who moved furthest above their normal']);
 
 function meView() {
@@ -698,7 +967,7 @@ function openSheet(html, label) {
 }
 function closeSheet() {
   $('#sheet').hidden = true; document.body.style.overflow = '';
-  $('#sheetPanel').innerHTML = ''; state.form = null;
+  $('#sheetPanel').innerHTML = ''; state.form = null; state.tpl = null;
   if (state.dirty) { state.dirty = false; const y = window.scrollY; render(); window.scrollTo(0, y); }
   lastFocus?.focus?.({ preventScroll: true });
 }
@@ -717,7 +986,7 @@ $('#menuBtn').addEventListener('click', (e) => { e.stopPropagation(); setMenu($(
 document.addEventListener('click', async (e) => {
   if (!$('#menuPanel').hidden && !e.target.closest('#menuPanel')) setMenu(false);
   const el = e.target.closest('[data-act]');
-  if (!el || el.closest('#wForm')) return;
+  if (!el || el.closest('#wForm') || el.closest('#tForm')) return;
   const { act, id } = el.dataset;
   if (el.closest('#menuPanel')) setMenu(false);
   if (act === 'open') detailSheet(id);
@@ -732,6 +1001,22 @@ document.addEventListener('click', async (e) => {
     } catch (err) { console.error(err); toast("Couldn't delete. Try again."); }
   }
   else if (act === 'week-prev') { state.weekOffset--; render(); }
+  else if (act === 'routine-prev') { state.routineOffset--; render(); }
+  else if (act === 'routine-next') { if (state.routineOffset < 0) { state.routineOffset++; render(); } }
+  else if (act === 'plan-open') {
+    if (id) detailSheet(id);
+    else if (Number(el.dataset.day) > dayStart(Date.now())) tplSheet(el.dataset.tpl);
+    else logFromTemplate(el.dataset.tpl, Number(el.dataset.day));
+  }
+  else if (act === 'tpl-open') tplSheet(el.dataset.tpl);
+  else if (act === 'tpl-new') tplEditSheet();
+  else if (act === 'tpl-edit') { const t = state.templates.find((x) => x.id === el.dataset.tpl); closeSheet(); tplEditSheet(t); }
+  else if (act === 'tpl-log') logFromTemplate(el.dataset.tpl);
+  else if (act === 'tpl-delete') {
+    if (el.dataset.armed !== '1') { el.dataset.armed = '1'; el.textContent = 'Tap again to delete'; return; }
+    try { await store.deleteTemplate(el.dataset.tpl); toast('Workout deleted'); closeSheet(); render(); }
+    catch (err) { console.error(err); toast("Couldn't delete. Try again."); }
+  }
   else if (act === 'week-next') { if (state.weekOffset < 0) { state.weekOffset++; render(); } }
   else if (act === 'filter') { state.filter = el.dataset.k; state.showMonths = 3; render(); }
   else if (act === 'more') { state.showMonths += 3; render(); }
@@ -781,11 +1066,11 @@ $('#signInBtn').addEventListener('click', async () => {
 const fontsReady = Promise.race([document.fonts?.ready || Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]);
 
 store.init(async (user) => {
-  state.unsub?.(); state.goalUnsub?.();
-  state.unsub = state.goalUnsub = null;
+  state.unsub?.(); state.goalUnsub?.(); state.tplUnsub?.();
+  state.unsub = state.goalUnsub = state.tplUnsub = null;
   state.user = user;
   invalidate();
-  if (!user) { state.workouts = []; state.goals = []; state.profile = {}; await fontsReady; return showWelcome(); }
+  if (!user) { state.workouts = []; state.goals = []; state.templates = []; state.profile = {}; await fontsReady; return showWelcome(); }
   try { state.profile = await store.getProfile(); } catch (e) { console.error(e); state.profile = {}; }
   if (!state.profile.name && user.name) state.profile.name = user.name;
   $('#welcome').hidden = true; $('#app').hidden = false;
@@ -799,6 +1084,10 @@ store.init(async (user) => {
   state.goalUnsub = store.watchGoals(
     (list) => { state.goals = list; refresh(); },
     (err) => { console.error(err); toast("Couldn't load goals."); },
+  );
+  state.tplUnsub = store.watchTemplates(
+    (list) => { state.templates = list; refresh(); },
+    (err) => { console.error(err); toast("Couldn't load your routine."); },
   );
 }).catch((e) => {
   console.error(e);

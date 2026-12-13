@@ -11,7 +11,8 @@ Every sport, one field. A multi-sport training log that scores each session agai
 - Goals for runs and lifts, with camps up the mountain.
 - Sessions list with filters and a detail sheet for each session.
 - Profile: heart rate, fade period, units and weekly target.
-- Routine and Friends are placeholders.
+- Routine: premade workouts with their targets, placed on a repeating week. Logging one fills in the form, the week ticks itself off, and the five pillars show planned against done.
+- Friends is a placeholder.
 
 ## Try it locally
 
@@ -59,6 +60,17 @@ Minimum spreads stop tiny differences from looking huge: 3% for endurance, swim 
 3. Heart rate reserve: `1 + 9 × (HRR − 0.3) / 0.6`.
 
 The Load tile compares this week with your average over the last 4 weeks.
+
+## Routine
+
+*Menu → Routine.* Write your regular workouts once: sport, intention (what it's for), days of the week, planned time, and the targets: sets × reps × RIR at a weight for lifts, a distance for steady cardio, or reps with an aim time for speed work. Free-text targets and notes are shown when you log it.
+
+- **Logging from a workout** fills in the log form with its targets, so you only change what was different. The log form also offers your routine as chips at the top, today's first.
+- **The week ticks itself off.** A session on a planned day ticks that workout: first one logged from it, otherwise any session of the same sport, including Garmin imports. Sessions you didn't plan are listed as extras. Days with nothing planned are rest days.
+- **Pillars, planned and done.** Each intention feeds one of the five pillars (Strength, Endurance, Speed, Skill, Recovery); sessions without one are placed by how they were scored. A rest day counts as one Recovery. Counts are sessions.
+- A workout joins the plan from the day it's written, so a new one doesn't mark past weeks as missed. Changing its days does change past weeks.
+
+Every session can also carry an intention now (in the log form), which is shown on its detail sheet. It doesn't change the score yet.
 
 ## Goals and the mountain
 
@@ -110,6 +122,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 | `js/fieldscore.js` | Field score model, load, weekly summaries |
 | `js/terrain.js` | Procedural mountain drawing |
 | `js/climb.js` | VDOT, training paces, race-time predictions |
+| `js/routine.js` | Pillars, intentions, matching a planned week to what was done |
 | `js/garmin.js` | Garmin Activities CSV reader |
 | `js/sports.js` | Sports, their kinds and outcome types, mode tags |
 | `js/store.js` | Data: Firebase, or demo mode in localStorage |
@@ -124,7 +137,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 2. ~~Field score v2 (per-mode z-scores, fading baseline)~~
 3. ~~Lifting: sets, reps, RIR, accessories, est. 1RM~~
 4. ~~Garmin CSV import~~
-5. Routine page: planned week, templates
+5. ~~Routine page: planned week, templates~~
 6. Friends: share scores, compare on the same 100 scale
 7. Garmin full export: laps, per-set data, swim lengths
 8. Strava sync (needs a Cloud Function)

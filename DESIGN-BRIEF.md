@@ -91,9 +91,14 @@ Busy people who take their training very seriously, as part of a well-rounded, r
 - A load guard: if this week is far above your recent normal, say so.
 - One weekly summary instead of daily notifications. No endless feed. Friends acknowledge each other with a cairn instead of likes, and compare on the same 100 scale ("how far above your own normal"), never raw numbers.
 
+## Routine (built, December 2026)
+
+**Decided and built:** premade workouts with prewritten targets so logging is quicker; each has a sport and an intention, which feeds a pillar; workouts sit on a repeating week; sessions logged or imported on a planned day tick it off; the page shows planned against done for the five pillars. Built in the v1 look; it moves to the v2 look with everything else.
+
+**Open:** seasons or blocks (base, build, peak) that change the week's shape; whether pillar balance should count time rather than sessions; whether the intention should change how a session is scored (proposed above under Intention).
+
 ## Still to design
 
-- Routine page.
 - Friends page.
 - Goals beyond runs and lifts (swim pace, "break 85" in golf, tennis).
 - Reading Garmin's full export (laps, per-set data, sleep, resting heart rate).

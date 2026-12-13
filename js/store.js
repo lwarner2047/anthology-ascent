@@ -8,6 +8,7 @@
 //   users/{uid}/workouts/{id}    see WORKOUT_FIELDS (exercises = [{ name, acc, sets: [{ kg, reps, rir }] }])
 //   users/{uid}/goals/{id}       run:  { kind:'run', name, distanceM, targetSec, startSec, targetDateMs }
 //                                lift: { kind:'lift', name, exercise, startKg, targetKg, targetDateMs }
+//   users/{uid}/templates/{id}   routine workout: see TEMPLATE_FIELDS (days: 0 = Monday … 6 = Sunday)
 
 import { firebaseConfig } from './firebase-config.js';
 
@@ -33,13 +34,25 @@ export const saveProfile = (p) => backend.saveProfile(p);
 export const watchGoals = (cb, onErr) => backend.watchGoals(cb, onErr);
 export const saveGoal = (g) => backend.saveGoal(g);
 export const deleteGoal = (id) => backend.deleteGoal(id);
+export const watchTemplates = (cb, onErr) => backend.watchTemplates(cb, onErr);
+export const saveTemplate = (t) => backend.saveTemplate(t);
+export const deleteTemplate = (id) => backend.deleteTemplate(id);
 export const resetDemo = () => backend.resetDemo?.();
 
 const WORKOUT_FIELDS = [
   'sport', 'startMs', 'durationSec', 'movingSec', 'distanceM', 'ascentM', 'avgHr', 'maxHr', 'rpe',
   'kcal', 'bbDrain', 'bestPaceSec', 'repM', 'repSec', 'laps', 'title', 'notes', 'source', 'garminKey',
-  'recovery', 'cardioMode', 'exercises', 'games', 'golf', 'perf',
+  'recovery', 'cardioMode', 'exercises', 'games', 'golf', 'perf', 'intention', 'templateId',
 ];
+const TEMPLATE_FIELDS = ['name', 'sport', 'intention', 'days', 'durationMin', 'target', 'distanceM', 'repM', 'repCount', 'repSec', 'exercises'];
+function cleanTemplate(t) {
+  const out = {};
+  for (const k of TEMPLATE_FIELDS) out[k] = t[k] ?? null;
+  out.name = String(out.name || '').trim() || 'Workout';
+  out.days = [...new Set((out.days || []).map(Number).filter((d) => d >= 0 && d <= 6))].sort();
+  out.target = out.target || '';
+  return out;
+}
 const GOAL_FIELDS = ['kind', 'name', 'distanceM', 'targetSec', 'startSec', 'exercise', 'startKg', 'targetKg', 'targetDateMs'];
 function cleanGoal(g) {
   const out = {};
@@ -133,6 +146,17 @@ async function firebaseBackend() {
       return (await addDoc(collection(db, 'users', uid, 'goals'), data)).id;
     },
     deleteGoal: (id) => deleteDoc(doc(db, 'users', uid, 'goals', id)),
+    watchTemplates(cb, onErr) {
+      const q = query(collection(db, 'users', uid, 'templates'), orderBy('createdMs', 'asc'));
+      return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr);
+    },
+    async saveTemplate(t) {
+      const data = { ...cleanTemplate(t), updatedMs: Date.now() };
+      if (t.id) { await setDoc(doc(db, 'users', uid, 'templates', t.id), data, { merge: true }); return t.id; }
+      data.createdMs = Date.now();
+      return (await addDoc(collection(db, 'users', uid, 'templates'), data)).id;
+    },
+    deleteTemplate: (id) => deleteDoc(doc(db, 'users', uid, 'templates', id)),
     async getProfile() {
       const snap = await getDoc(doc(db, 'users', uid));
       return snap.exists() ? snap.data() : {};
@@ -143,11 +167,17 @@ async function firebaseBackend() {
 
 // ---------------------------------------------------------------- Demo
 function demoBackend() {
-  const K = { on: 'aa_demo_on', w: 'aa_demo_workouts', p: 'aa_demo_profile', v: 'aa_demo_version', g: 'aa_demo_goals' };
+  const K = { on: 'aa_demo_on', w: 'aa_demo_workouts', p: 'aa_demo_profile', v: 'aa_demo_version', g: 'aa_demo_goals', t: 'aa_demo_templates' };
   const SEED_VERSION = '4';
   const goalListeners = new Set();
   const readGoals = () => JSON.parse(localStorage.getItem(K.g) || '[]');
   const writeGoals = (list) => { localStorage.setItem(K.g, JSON.stringify(list)); goalListeners.forEach((cb) => cb([...list])); };
+  const tplListeners = new Set();
+  const readTpls = () => {
+    if (localStorage.getItem(K.t) == null) localStorage.setItem(K.t, JSON.stringify(sampleTemplates()));
+    return JSON.parse(localStorage.getItem(K.t));
+  };
+  const writeTpls = (list) => { localStorage.setItem(K.t, JSON.stringify(list)); tplListeners.forEach((cb) => cb([...list])); };
   const listeners = new Set();
   let userCb = () => {};
   const user = { uid: 'demo', name: 'Demo athlete', email: '', photo: '' };
@@ -227,6 +257,26 @@ function demoBackend() {
       return id;
     },
     async deleteGoal(id) { writeGoals(readGoals().filter((x) => x.id !== id)); },
+    watchTemplates(cb) {
+      tplListeners.add(cb);
+      cb(readTpls());
+      return () => tplListeners.delete(cb);
+    },
+    async saveTemplate(t) {
+      const list = readTpls();
+      const data = { ...cleanTemplate(t), updatedMs: Date.now() };
+      if (t.id) {
+        const i = list.findIndex((x) => x.id === t.id);
+        if (i >= 0) list[i] = { ...list[i], ...data };
+        writeTpls(list);
+        return t.id;
+      }
+      const id = 't' + Date.now().toString(36);
+      list.push({ id, ...data, createdMs: Date.now() });
+      writeTpls(list);
+      return id;
+    },
+    async deleteTemplate(id) { writeTpls(readTpls().filter((x) => x.id !== id)); },
     async getProfile() { return JSON.parse(localStorage.getItem(K.p) || '{}'); },
     async saveProfile(p) {
       const cur = JSON.parse(localStorage.getItem(K.p) || '{}');
@@ -237,6 +287,30 @@ function demoBackend() {
       userCb(null);
     },
   };
+}
+
+// The sample athlete's week as routine workouts, matching the sample sessions' days.
+function sampleTemplates() {
+  const LB = 0.45359237, now = Date.now();
+  const set = (lb, reps, rir) => ({ kg: Math.round(lb * LB * 100) / 100, reps, rir });
+  const t = (i, x) => ({ id: `tpl${i}`, target: '', durationMin: null, distanceM: null, repM: null, repCount: null, repSec: null, exercises: null, createdMs: now - 13 * 7 * 86400000 + i, updatedMs: now, ...x });
+  return [
+    t(1, { name: 'Upper', sport: 'lift', intention: 'max', days: [0], durationMin: 60, target: 'Top sets at RIR 1. Last set can go to 0.', exercises: [
+      { name: 'Bench press', acc: false, sets: [set(185, 5, 3), set(205, 3, 1), set(205, 3, 1), set(205, 3, 0)] },
+      { name: 'Overhead press', acc: false, sets: [set(110, 8, 2), set(110, 8, 1), set(110, 7, 1)] },
+      { name: 'Pull-up', acc: false, sets: [set(0, 10, 1), set(0, 9, 1), set(0, 8, 0)] },
+      { name: 'Curl', acc: true, sets: [set(30, 12, 1), set(30, 12, 1)] },
+    ] }),
+    t(2, { name: 'Pool swim', sport: 'swim', intention: 'aerobic', days: [1], durationMin: 45, distanceM: 2000, target: 'Steady. Even splits around 1:55 per 100 m.' }),
+    t(3, { name: '6 × 200 m', sport: 'sprint', intention: 'speed', days: [2], durationMin: 30, repM: 200, repCount: 6, repSec: 27, target: 'Full recovery between reps, about 3 minutes.' }),
+    t(4, { name: 'Lower', sport: 'lift', intention: 'max', days: [3], durationMin: 60, exercises: [
+      { name: 'Back squat', acc: false, sets: [set(245, 5, 3), set(275, 3, 1), set(275, 3, 1), set(275, 3, 0)] },
+      { name: 'Romanian deadlift', acc: false, sets: [set(210, 8, 2), set(210, 8, 2), set(210, 8, 1)] },
+      { name: 'Calf raise', acc: true, sets: [set(90, 15, 2), set(90, 15, 1)] },
+    ] }),
+    t(5, { name: 'Tennis', sport: 'tennis', intention: 'match', days: [4], durationMin: 75 }),
+    t(6, { name: 'Long run', sport: 'run', intention: 'long', days: [5], durationMin: 60, distanceM: 10000, target: 'Easy. Heart rate under 150.' }),
+  ];
 }
 
 // Twelve weeks of sample training: lifts with real sets, runs with heart rate, sprint reps,
