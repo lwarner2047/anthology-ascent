@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field relief</title>
+<meta name="claude:search" content="A follow-up to the Field plates gallery: a year of sample training turned into terrain. A rotatable 3-D landscape where height is how densely Field scores gathered (or a range of five ridges, one per training pillar), a shaded relief map with contour lines, an elevation profile where fitness is the mountain and fatigue is the cloud, and twelve monthly ridges receding like a mountain range. Engraved, bone-paper style; drag to turn the model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ECE6D3,#1E1F17);--bg2:light-dark(#E3DCC6,#26271E);--ink:light-dark(#25251C,#E6E1CD);--mute:light-dark(#5B5947,#ABA791);
+  --rule:light-dark(#BDB59C,#45463A);--wash:light-dark(rgba(37,37,28,.07),rgba(230,225,205,.07));
+  --paper:light-dark(#F1EBDA,#4A4A3D);--hi:light-dark(#FBF8EE,#6A6956);--low:light-dark(#D9D1B8,#2A2B22);
+  --p0:light-dark(#A83F2A,#D0654C);--p1:light-dark(#2360A8,#5A8FD6);--p2:light-dark(#B86A00,#D08A1E);--p3:light-dark(#118A6A,#2FA383);--p4:light-dark(#8C4A92,#B57BD6);
+  --serif:'Cormorant Garamond',Garamond,'Times New Roman',serif;--sans:'Hanken Grotesk',system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.hero{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:36px;align-items:center;padding:40px 0 26px;border-bottom:1px solid var(--rule)}
+h1{font:600 clamp(38px,5.4vw,58px)/1.03 var(--serif);margin:0 0 14px}
+h2{font:600 clamp(28px,3.4vw,40px)/1.08 var(--serif);margin:0 0 12px}
+h3{font:600 26px/1.1 var(--serif);margin:0}
+.lede{font-size:17.5px;margin:0 0 12px;max-width:34em}
+.small{font-size:13.5px;color:var(--mute);margin:6px 0}
+.find{font:500 italic 21px/1.3 var(--serif);margin:8px 0 10px;min-height:1.3em}
+.picker,.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.picker button,.chips button{font:500 14px var(--sans);min-height:44px;min-width:50px;padding:0 12px;background:transparent;color:var(--ink);border:1px solid var(--rule);border-radius:2px;cursor:pointer}
+.chips button{min-height:38px;font-size:13.5px;min-width:0}
+.picker button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,.stage:focus-visible{outline:2px solid var(--p2);outline-offset:2px}
+.stage{position:relative;margin:0;aspect-ratio:16/10.5;touch-action:none;cursor:grab;user-select:none}
+.stage:active{cursor:grabbing}
+.stage canvas{width:100%;height:100%;display:block}
+#lbls{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;font-size:12px;line-height:1;color:var(--mute);pointer-events:none;white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.lbl.on{color:var(--ink);font-weight:600}
+#nogl{position:absolute;inset:auto 0 0 0;font-size:14px;color:var(--mute)}
+section{padding:34px 0 12px;border-bottom:1px solid var(--rule)}
+.studies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 36px}
+.study{border-top:1px solid var(--ink);padding-top:12px;display:flex;flex-direction:column}
+.study p{margin:6px 0;font-size:15px}
+.study .find{font-size:20px;margin:4px 0 8px}
+.study.wide{grid-column:1/-1}
+.fig{position:relative;margin:4px 0 6px}
+.fig canvas{position:absolute;display:block}
+.fig svg{position:relative;display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--mute)}
+svg .t-ink{fill:var(--ink)}
+svg .halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.serif{font-family:var(--serif)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--mute);margin-top:auto;padding-top:8px}
+.meta b{color:var(--ink);font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.cols div{border-top:2px solid var(--ink);padding-top:10px}
+.cols b{font:600 22px/1.15 var(--serif);display:block;margin-bottom:4px}
+.cols p{margin:0;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;font-size:13.5px;color:var(--mute)}
+td:first-child{font:600 19px/1.2 var(--serif);white-space:nowrap}
+.scroll{overflow-x:auto}
+ol{padding-left:1.2em}ol li{margin:6px 0}
+footer{padding:26px 0 40px;font-size:13.5px;color:var(--mute)}
+#probe{position:absolute;visibility:hidden}
+@media(max-width:860px){.hero,.studies,.cols{grid-template-columns:minmax(0,1fr)}.hero{gap:14px}.stage{aspect-ratio:4/3.2;order:-1}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font:600 13px var(--sans);color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<span id="probe"></span>
+<div class="wrap">
+<header class="hero">
+  <div>
+    <h1>Yes: the terrain can stand up.</h1>
+    <p class="lede">The Terrain plate is already a height map. Its contour lines join places of equal density: how many sessions landed near a given Field score at a given time of year. Give that density a height and the year becomes a landscape. Ridges are spells of steady form; peaks are levels you held for weeks; a ridge that climbs to the right is a season of improvement.</p>
+    <p class="find" id="f3d"></p>
+    <div class="picker" id="picker" aria-label="Month"></div>
+    <div class="chips" id="mode" aria-label="What height means">
+      <button type="button" data-mode="0" aria-pressed="true">Where scores gathered</button>
+      <button type="button" data-mode="1" aria-pressed="false">Pillar range</button>
+    </div>
+    <div class="chips" id="view" aria-label="View">
+      <button type="button" data-view="front">Front</button>
+      <button type="button" data-view="high">From above</button>
+      <button type="button" data-view="side">Side</button>
+      <button type="button" data-view="turn" aria-pressed="false">Turn slowly</button>
+    </div>
+    <p class="small">Drag the model to turn it, or use the arrow keys once it has focus. Sample athlete, made-up year.</p>
+  </div>
+  <figure class="stage" id="stage" tabindex="0" aria-label="A 3-D landscape of the training year. Left to right is December to November; depth is Field score; height is how densely sessions gathered there.">
+    <canvas id="gl"></canvas><div id="lbls"></div>
+    <p id="nogl" hidden>This browser could not start 3-D drawing, so the model is hidden. The relief map below shows the same landscape from above.</p>
+  </figure>
+</header>
+
+<section>
+  <h2>Four more ways to give it height</h2>
+  <div class="studies">
+    <article class="study">
+      <h3>The relief map</h3>
+      <p class="find" id="f-relief"></p>
+      <div class="fig" id="relief"><canvas></canvas><svg viewBox="0 0 560 300" role="img" aria-label="Shaded relief map of the year: day across, Field score up, lit from the north-west, with contour lines"></svg></div>
+      <p>The same landscape seen from straight above, shaded as if lit from the north-west, the way Swiss mapmakers draw mountains. Contour lines sit on top; every third one is heavier, as on a survey sheet. It needs no 3-D library, prints well, and stays sharp as a share image.</p>
+      <div class="meta"><span>Height: <b>where scores gathered</b></span><span>Build: <b>small</b></span><span>Share value: <b>High</b></span></div>
+    </article>
+    <article class="study">
+      <h3>Above the clouds</h3>
+      <p class="find" id="f-cloud"></p>
+      <div class="fig" id="cloud"><svg viewBox="0 0 560 300" role="img" aria-label="Elevation profile: fitness drawn as a mountain, fatigue as a cloud layer"></svg></div>
+      <p>The Tide as a mountain. The ground is fitness (the 42-day tide); the cloud is fatigue (the 7-day swell). When the summit stands clear of the cloud you are fresh; when the cloud swallows it you are carrying fatigue. After illness or a holiday the cloud sinks to the valley floor. Form, fitness minus fatigue, is literally the height of peak showing above the cloud. Faint lines mark the camps, set at fractions of your best fitness so far.</p>
+      <div class="meta"><span>Height: <b>fitness</b></span><span>Build: <b>small</b></span><span>Share value: <b>Very high</b></span></div>
+    </article>
+    <article class="study">
+      <h3>The range at dusk</h3>
+      <p class="find" id="f-range"></p>
+      <div class="fig" id="range"><svg viewBox="0 0 560 340" role="img" aria-label="Twelve monthly ridges receding like a mountain range: each ridge is where that month's Field scores fell"></svg></div>
+      <p>Each month becomes one ridge: where its Field scores fell, with height for how many sessions landed there. Older months recede into the distance and fade, as far mountains do. A ridge that slides right over the year is improvement; a tall, narrow ridge is a consistent month.</p>
+      <div class="meta"><span>Height: <b>sessions at each score</b></span><span>Build: <b>small</b></span><span>Share value: <b>High</b></span></div>
+    </article>
+    <article class="study">
+      <h3>The pillar range</h3>
+      <p class="find" id="f-pillar"></p>
+      <div class="fig" id="pillar"><svg viewBox="0 0 560 320" role="img" aria-label="Five ridges, one per pillar, with height for that pillar's fitness through the year"></svg></div>
+      <p>Five parallel ridges, one per pillar, with height for that pillar's fitness: its own 42-day tide of training load. A balanced life is an even range; neglect shows as a valley that runs for months. It is also the second mode of the 3-D model above.</p>
+      <div class="meta"><span>Height: <b>fitness per pillar</b></span><span>Build: <b>small</b></span><span>Share value: <b>Medium</b></span></div>
+    </article>
+  </div>
+</section>
+
+<section>
+  <h2>Height has to mean one thing</h2>
+  <p class="lede">A landscape is only honest if people know what "higher" means. Four candidates, each already computed by the app or by the plates:</p>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Height is</th><th>What a peak means</th><th>Best drawn as</th><th>Caution</th></tr></thead>
+    <tbody>
+      <tr><td>Density of scores</td><td>A level you held for weeks: consistency</td><td>3-D model, relief map</td><td>A high peak at a low score is still a peak; label the score axis.</td></tr>
+      <tr><td>Fitness (42-day load)</td><td>Capacity built: the climb itself</td><td>Above the clouds, pillar range</td><td>Rewards volume, not quality. Pair it with Field scores.</td></tr>
+      <tr><td>True form (Kalman)</td><td>How well you performed against your own normal</td><td>A single ridge line, with the ± band as mist</td><td>Already centred on 100, so it rarely looks like a climb.</td></tr>
+      <tr><td>Minutes trained</td><td>The mass of the mountain</td><td>The range at dusk</td><td>Volume again; fine for "how much", wrong for "how well".</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="small">My pick: density for the map and model (it is the most beautiful and the most honest about consistency), fitness for the profile (it is literally a climb, which fits the Olympus route).</p>
+</section>
+
+<section>
+  <h2>Beyond the screen</h2>
+  <div class="cols">
+    <div><b>A year you can hold</b><p>The 3-D model's height grid exports directly as an STL file for 3-D printing: about 15 × 8 cm, printed in bone-coloured resin or PLA. An end-of-year object nobody else has. (Downloads can't run inside this preview page; in the app it is one button.)</p></div>
+    <div><b>Etched contours</b><p>The contour lines alone are a clean vector drawing: laser-etched into wood or slate as a coaster, or engraved on a medal at the end of a season. Thin lines were the settled taste in v1, and they suit engraving.</p></div>
+    <div><b>The poster</b><p>The relief map at A3 with the month's coin in the corner and the camps named along the ridge. Printed in two inks on bone paper, it is the annual "folio" cover.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>What it would take</h2>
+  <div class="cols">
+    <div><b>3-D model</b><p>A 120 × 60 height grid is 14,000 triangles: light work for any phone. A small 3-D library (three.js, about 150 KB compressed) handles lighting and turning; it also saves the view as a share image.</p></div>
+    <div><b>Relief map, profile, range</b><p>Plain drawing, no library. The relief map is computed pixel by pixel in under a tenth of a second; the profile and range are simple lines.</p></div>
+    <div><b>Data needed</b><p>Only what the app already stores: Field scores and dates for the terrain, minutes and effort for fitness and fatigue. With fewer than about 30 scored sessions the landscape is mostly flat; show the coin instead until then.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Questions for you</h2>
+  <ol>
+    <li>Should height mean consistency (density of scores) or capacity (fitness)? Or both, as the two modes above?</li>
+    <li>Do you want the camps on the profile to use the Olympus route names from the design brief (Prionia, the refuge, Plateau of the Muses, Skala, Mytikas)? They are only proposed there.</li>
+    <li>Where should the landscape live: the Home screen, the end-of-month folio, or a year-in-review page?</li>
+    <li>Is a printed object something you would sell, give away at a milestone, or leave out?</li>
+  </ol>
+</section>
+
+<footer>
+  <p>Methods: two-dimensional kernel density estimation (Gaussian kernel, 12 days by 7 Field points); contour lines by marching squares; hillshading with a Lambertian light from the north-west at 45°, after Eduard Imhof's relief shading; Banister's fitness–fatigue model with 42- and 7-day time constants. Sample data is a seeded, made-up athlete, the same one as in Field plates.</p>
+</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+// ------------------------------------------------------------------ sample athlete (synthetic, seeded)
+let seed = 20261;
+const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+const PIL = ['Strength', 'Endurance', 'Speed', 'Skill', 'Recovery'];
+const START = new Date(2025, 11, 1);
+const DAYS = 365;
+const dayDate = (i) => new Date(2025, 11, 1 + i);
+const MONTHS = [];
+for (let i = 0; i < DAYS; i++) { const d = dayDate(i); const k = d.getFullYear() * 12 + d.getMonth(); if (!MONTHS.length || MONTHS[MONTHS.length - 1].k !== k) MONTHS.push({ k, y: d.getFullYear(), m: d.getMonth(), d0: i, d1: i }); MONTHS[MONTHS.length - 1].d1 = i; }
+const MNAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const roman = (n) => { const t = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, r] of t) while (n >= v) { s += r; n -= v; } return s; };
+const smooth = (x) => x * x * (3 - 2 * x);
+const ramp = (i, a, b) => (i <= a ? 0 : i >= b ? 1 : smooth((i - a) / (b - a)));
+const dayOf = (y, m, d) => Math.round((new Date(y, m, d) - START) / 864e5);
+// latent ability per pillar, in z units
+const ability = (p, i) => [
+  0.55 * i / DAYS,
+  0.9 * ramp(i, dayOf(2026, 2, 1), dayOf(2026, 5, 20)) - 0.55 * ramp(i, dayOf(2026, 7, 8), dayOf(2026, 7, 24)) + 0.45 * ramp(i, dayOf(2026, 7, 26), dayOf(2026, 9, 30)),
+  0.1 * Math.sin(i / 40) + 1.25 * ramp(i, dayOf(2026, 9, 1), dayOf(2026, 10, 25)),
+  0.6 * ramp(i, dayOf(2026, 4, 1), dayOf(2026, 7, 31)),
+  0,
+][p];
+const S = [];             // sessions
+const LOAD = new Array(DAYS).fill(0);
+const vac = [dayOf(2026, 7, 10), dayOf(2026, 7, 23)], ill = [dayOf(2026, 1, 9), dayOf(2026, 1, 15)];
+for (let i = 0; i < DAYS; i++) {
+  const d = dayDate(i), dow = (d.getDay() + 6) % 7, wk = Math.floor(i / 7), deload = wk % 4 === 3, m = d.getMonth();
+  const summer = m >= 4 && m <= 8, speedBlock = i >= dayOf(2026, 9, 1);
+  if (i >= ill[0] && i <= ill[1]) continue;
+  const onVac = i >= vac[0] && i <= vac[1];
+  const plan = [];
+  if (onVac) { if (rnd() < 0.45) plan.push(rnd() < 0.5 ? [1, 'Open-water swim', 'Swim', 10, 50, 5] : [4, 'Coastal walk', 'Walk', 17, 90, 2]); }
+  else {
+    if (dow === 0) plan.push([0, 'Upper', 'Lift', 7, 60, 8]);
+    if (dow === 1) plan.push(speedBlock ? [2, 'VO2 intervals', 'Run', 18, 45, 8] : summer && rnd() < 0.4 ? [3, 'Tennis practice', 'Tennis', 18.5, 70, 6] : [1, 'Pool swim', 'Swim', 18.5, 45, 6]);
+    if (dow === 2) plan.push([2, '6 × 200 m', 'Sprint', 17.5, 35, 9]);
+    if (dow === 3) plan.push([0, 'Lower', 'Lift', 7, 60, 8]);
+    if (dow === 4) plan.push([3, 'Tennis', 'Tennis', 18, 80, 6]);
+    if (dow === 5) plan.push([1, 'Long run', 'Run', 9, 65 + 25 * ramp(i, dayOf(2026, 2, 1), dayOf(2026, 5, 1)), 6]);
+    if (dow === 6) { const r = rnd(); if (summer && r < 0.35) plan.push([3, '18 holes', 'Golf', 8, 230, 3]); else if (r < 0.75) plan.push([4, 'Easy walk', 'Walk', 16, 45, 2]); }
+  }
+  for (const [p, title, sport, h, min0, rpe0] of plan) {
+    if (rnd() < (deload ? 0.25 : 0.08)) continue;
+    const min = Math.round(min0 * (deload ? 0.75 : 1) * (0.88 + 0.24 * rnd()));
+    const rpe = Math.max(1, rpe0 - (deload ? 1 : 0) + (rnd() < 0.2 ? 1 : 0));
+    const hour = Math.min(22.5, Math.max(5.5, h + 1.1 * gauss()));
+    const z = p === 4 ? null : 0.85 * gauss() + 1.35 * (ability(p, i) - ability(p, Math.max(0, i - 56)));
+    const fs = z == null ? null : Math.round(Math.max(55, Math.min(145, 100 + 15 * z)));
+    const raw = p === 4 ? null : ability(p, i) + 0.38 * gauss();
+    S.push({ i, d, p, title, sport, hour, min, rpe, load: rpe * min, fs, raw });
+    LOAD[i] += rpe * min;
+  }
+}
+// records (laurels): a session beats every earlier one of the same kind
+{ const best = {}, n = {}; for (const s of S) { if (s.raw == null) continue; n[s.title] = (n[s.title] || 0) + 1; s.nth = n[s.title]; s.record = n[s.title] > 1 && s.raw > best[s.title]; best[s.title] = Math.max(best[s.title] ?? -Infinity, s.raw); } }
+
+
+// ------------------------------------------------------------------ helpers
+const $ = (s) => document.querySelector(s);
+const PILN = ['Strength', 'Endurance', 'Speed', 'Skill', 'Recovery'];
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const mean = (a) => (a.length ? sum(a) / a.length : 0);
+const f0 = (x) => String(Math.round(x));
+let MI = MONTHS.length - 1, MODE = 0;
+const M = () => MONTHS[MI];
+const short = (Q) => MNAME[Q.m].slice(0, 3);
+function css(v) { const p = $('#probe'); p.style.color = `var(${v})`; const m = getComputedStyle(p).color.match(/[\d.]+/g).map(Number); return m.slice(0, 3); }
+const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+
+// marching squares: segments [a1, b1, a2, b2] in grid units where Z crosses t
+function iso(Z, gx, gy, t) {
+  const seg = [];
+  for (let b = 0; b < gy; b++) for (let a = 0; a < gx; a++) {
+    const v = [Z[b][a], Z[b][a + 1], Z[b + 1][a + 1], Z[b + 1][a]], c = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]], x = [];
+    for (let e = 0; e < 4; e++) { const p = v[e], q = v[(e + 1) % 4]; if ((p < t) !== (q < t)) { const f = (t - p) / (q - p), A = c[e], B = c[(e + 1) % 4]; x.push(A[0] + f * (B[0] - A[0]), A[1] + f * (B[1] - A[1])); } }
+    if (x.length >= 4) seg.push([x[0], x[1], x[2], x[3]]);
+    if (x.length === 8) seg.push([x[4], x[5], x[6], x[7]]);
+  }
+  return seg;
+}
+
+// ------------------------------------------------------------------ height fields
+const GX = 120, GY = 60, SC0 = 55, SC1 = 145;
+const scoreOf = (b) => SC0 + (b / GY) * (SC1 - SC0);
+const dayOfCol = (a) => (a / GX) * (DAYS - 1);
+const DEN = (() => {
+  const pts = S.filter((s) => s.fs != null), Z = []; let mx = 0;
+  for (let b = 0; b <= GY; b++) { Z[b] = []; for (let a = 0; a <= GX; a++) { const di = dayOfCol(a), v = scoreOf(b); let t = 0; for (const s of pts) { const u = (s.i - di) / 12; if (u * u > 30) continue; const w = (s.fs - v) / 7; t += Math.exp(-0.5 * (u * u + w * w)); } Z[b][a] = t; if (t > mx) mx = t; } }
+  for (const r of Z) for (let a = 0; a <= GX; a++) r[a] /= mx;
+  return Z;
+})();
+// per-pillar fitness (42-day tide of load) and a five-ridge field
+const FIT = [0, 1, 2, 3, 4].map((p) => { const L = new Array(DAYS).fill(0); S.forEach((s) => { if (s.p === p) L[s.i] += s.load; }); const a = 1 - Math.exp(-1 / 42); let f = mean(L.slice(0, 42)); const F = L.map((v) => (f += (v - f) * a)); return F.map((_, i) => mean(F.slice(Math.max(0, i - 3), i + 4))); });
+const PY0 = -0.75, PY1 = 4.75, ridgeY = (b) => PY0 + (b / GY) * (PY1 - PY0), ridgeB = (p) => Math.round(((p - PY0) / (PY1 - PY0)) * GY);
+const RNG = (() => {
+  const fx = Math.max(...FIT.flat()), Z = [];
+  for (let b = 0; b <= GY; b++) { Z[b] = []; const y = ridgeY(b); for (let a = 0; a <= GX; a++) { const i = Math.round(dayOfCol(a)); let t = 0; for (let p = 0; p < 5; p++) t += (FIT[p][i] / fx) * Math.exp(-0.5 * ((y - p) / 0.22) ** 2); Z[b][a] = t; } }
+  let mx = 0; for (const r of Z) for (const v of r) mx = Math.max(mx, v);
+  for (const r of Z) for (let a = 0; a <= GX; a++) r[a] /= mx;
+  return Z;
+})();
+const tideSeries = () => { const a = 1 - Math.exp(-1 / 42), b = 1 - Math.exp(-1 / 7); let F = mean(LOAD.slice(0, 42)), G = F; return LOAD.map((L, i) => { F += (L - F) * a; G += (L - G) * b; return { i, F, G, form: F - G }; }); };
+const TIDE = tideSeries();
+const colOfDay = (i) => Math.round((i / (DAYS - 1)) * GX);
+
+// ------------------------------------------------------------------ 3-D model
+const W3 = 3.2, D3 = 1.55, H3 = 0.6, BASE = -0.09;
+let R = null, scene, cam, group, az = -0.3, el = 0.58, spin = false, dirty = true;
+const stage = $('#stage');
+function initGL() {
+  if (!window.THREE) return false;
+  try { R = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return false; }
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(30, 1.5, 0.1, 50);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.46));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(-2.6, 3.2, -1.4); scene.add(sun);
+  group = new THREE.Group(); scene.add(group);
+  return true;
+}
+const tc = (rgb) => new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+function build3D() {
+  if (!R) return;
+  for (const o of [...group.children]) { group.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  const Z = MODE ? RNG : DEN, Q = M(), paper = css('--paper'), ink = css('--ink'), side = mix(paper, ink, 0.22);
+  const X = (a) => (a / GX - 0.5) * W3, Zp = (b) => (0.5 - b / GY) * D3, Y = (v) => v * H3;
+  // surface
+  const pos = [], colr = [], idx = [];
+  for (let b = 0; b <= GY; b++) for (let a = 0; a <= GX; a++) {
+    pos.push(X(a), Y(Z[b][a]), Zp(b));
+    const d = dayOfCol(a), on = d >= Q.d0 - 0.5 && d <= Q.d1 + 0.5, c = on ? mix(paper, ink, 0.2) : paper;
+    colr.push(c[0] / 255, c[1] / 255, c[2] / 255);
+  }
+  const at = (a, b) => b * (GX + 1) + a;
+  for (let b = 0; b < GY; b++) for (let a = 0; a < GX; a++) idx.push(at(a, b), at(a + 1, b), at(a + 1, b + 1), at(a, b), at(a + 1, b + 1), at(a, b + 1));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  // skirt: the walls of a printed model
+  const wp = [], wi = []; let n = 0;
+  const wall = (pts) => { for (let k = 0; k < pts.length; k++) { const [x, y, z] = pts[k]; wp.push(x, y, z, x, BASE, z); if (k) { const o = n + 2 * (k - 1); wi.push(o, o + 1, o + 3, o, o + 3, o + 2); } } n += pts.length * 2; };
+  wall([...Array(GX + 1).keys()].map((a) => [X(a), Y(Z[0][a]), Zp(0)]));
+  wall([...Array(GX + 1).keys()].map((a) => [X(a), Y(Z[GY][a]), Zp(GY)]));
+  wall([...Array(GY + 1).keys()].map((b) => [X(0), Y(Z[b][0]), Zp(b)]));
+  wall([...Array(GY + 1).keys()].map((b) => [X(GX), Y(Z[b][GX]), Zp(b)]));
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setIndex(wi); wg.computeVertexNormals();
+  group.add(new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ color: tc(side), side: THREE.DoubleSide })));
+  // contour lines draped on the surface
+  const lp = [], lh = [];
+  (MODE ? [0.15, 0.3, 0.45, 0.6, 0.75, 0.9] : [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]).forEach((t, k) => { const arr = k % 3 === 2 ? lh : lp; for (const [a1, b1, a2, b2] of iso(Z, GX, GY, t)) arr.push(X(a1), Y(t) + 0.003, Zp(b1), X(a2), Y(t) + 0.003, Zp(b2)); });
+  for (const [arr, op] of [[lp, 0.38], [lh, 0.8]]) { const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); group.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: tc(ink), transparent: true, opacity: op }))); }
+  // pillar mode: a crest line in each pillar's colour
+  if (MODE) for (let p = 0; p < 5; p++) { const b = ridgeB(p), cp = []; for (let a = 0; a <= GX; a++) cp.push(X(a), Y(Z[b][a]) + 0.004, Zp(b)); const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); group.add(new THREE.Line(cg, new THREE.LineBasicMaterial({ color: tc(css(`--p${p}`)) }))); }
+  // labels
+  const L = [];
+  MONTHS.forEach((q, k) => L.push({ t: MNAME[q.m].slice(0, 1), w: [X(colOfDay((q.d0 + q.d1) / 2)), BASE - 0.005, Zp(0) + 0.07], on: k === MI }));
+  if (MODE) for (let p = 0; p < 5; p++) { const b = ridgeB(p); L.push({ t: PILN[p], w: [X(GX) + 0.06, Y(Z[b][GX]) + 0.02, Zp(b)], start: true }); }
+  else [70, 100, 130].forEach((v) => { const b = ((v - SC0) / (SC1 - SC0)) * GY; L.push({ t: `Field ${v}`, w: [X(GX) + 0.07, BASE, Zp(b)] }); });
+  $('#lbls').innerHTML = L.map((l) => `<span class="lbl${l.on ? ' on' : ''}" data-start="${l.start ? 1 : 0}">${l.t}</span>`).join('');
+  build3D.L = L;
+  dirty = true;
+}
+function frame() {
+  if (spin) { az += 0.0035; dirty = true; }
+  if (dirty && R) {
+    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) { requestAnimationFrame(frame); return; }
+    R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false);
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    const dist = 4.55 * Math.max(1, (1.55 / cam.aspect) ** 0.8);
+    cam.position.set(dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az));
+    cam.lookAt(0, 0.06, 0);
+    R.render(scene, cam);
+    const spans = $('#lbls').children, v = new THREE.Vector3();
+    (build3D.L || []).forEach((l, k) => { v.set(...l.w).project(cam); const s = spans[k]; if (!s) return; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; s.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${l.start ? '0%' : '-50%'}, -50%)`; });
+    dirty = false;
+  }
+  requestAnimationFrame(frame);
+}
+let drag = null;
+stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', (e) => { if (!drag) return; az -= (e.clientX - drag.x) * 0.008; el = Math.max(0.12, Math.min(1.45, el + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY }; setSpin(false); dirty = true; });
+stage.addEventListener('pointerup', () => { drag = null; });
+stage.addEventListener('pointercancel', () => { drag = null; });
+stage.addEventListener('keydown', (e) => { const k = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[e.key]; if (!k) return; e.preventDefault(); az += k[0]; el = Math.max(0.12, Math.min(1.45, el + k[1])); setSpin(false); dirty = true; });
+function setSpin(on) { spin = on; const b = document.querySelector('#view [data-view=turn]'); if (b) b.setAttribute('aria-pressed', String(on)); }
+$('#view').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.view; if (v === 'turn') { setSpin(!spin); return; } setSpin(false); [az, el] = { front: [0, 0.34], high: [-0.3, 1.15], side: [-1.2, 0.42] }[v]; dirty = true; });
+$('#mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; MODE = +b.dataset.mode; [az, el] = MODE ? [-0.12, 1.0] : [-0.3, 0.58]; document.querySelectorAll('#mode button').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.mode === MODE))); build3D(); find3D(); });
+
+function find3D() {
+  const Q = M();
+  if (MODE) {
+    const i = Q.d1, h = FIT.map((f) => f[i]), o = [0, 1, 2, 3, 4].sort((a, b) => h[b] - h[a]);
+    $('#f3d').textContent = `End of ${MNAME[Q.m]}: ${PILN[o[0]]} is the tallest ridge, ${PILN[o[4]]} the lowest.`;
+  } else {
+    const a0 = colOfDay(Q.d0), a1 = colOfDay(Q.d1); let best = { v: -1 };
+    for (let a = a0; a <= a1; a++) for (let b = 0; b <= GY; b++) if (DEN[b][a] > best.v) best = { v: DEN[b][a], b };
+    $('#f3d').textContent = `${MNAME[Q.m]}: the highest ground sits at Field ${f0(scoreOf(best.b))}, at ${Math.round(best.v * 100)}% of the year's tallest peak.`;
+  }
+}
+
+// ------------------------------------------------------------------ relief map (hillshade)
+const RW = 560, RH = 300, rx0 = 40, rx1 = RW - 12, ry0 = 14, ry1 = RH - 34;
+function zAt(Z, u, v) { u = Math.max(0, Math.min(GX, u)); v = Math.max(0, Math.min(GY, v)); const a = Math.min(GX - 1, Math.floor(u)), b = Math.min(GY - 1, Math.floor(v)), fu = u - a, fv = v - b; return (Z[b][a] * (1 - fu) + Z[b][a + 1] * fu) * (1 - fv) + (Z[b + 1][a] * (1 - fu) + Z[b + 1][a + 1] * fu) * fv; }
+function relief() {
+  const fig = $('#relief'), cv = fig.querySelector('canvas'), svg = fig.querySelector('svg'), Q = M();
+  const cw = fig.clientWidth; if (!cw) return;
+  const pw = cw * (rx1 - rx0) / RW, ph = pw * (ry1 - ry0) / (rx1 - rx0), dpr = Math.min(2, devicePixelRatio || 1);
+  Object.assign(cv.style, { left: `${rx0 / RW * 100}%`, top: `${ry0 / RH * 100}%`, width: `${(rx1 - rx0) / RW * 100}%`, height: `${(ry1 - ry0) / RH * 100}%` });
+  const w = cv.width = Math.round(pw * dpr), h = cv.height = Math.round(ph * dpr), ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+  const paper = css('--paper'), ink = css('--ink'), hi = css('--hi'), low = css('--low');
+  const L = [-1, 1, 1.25], ln = Math.hypot(...L), Lx = L[0] / ln, Ly = L[1] / ln, Lz = L[2] / ln, E = 7, du = GX / w, dv = GY / h;
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const u = px * du, v = (h - 1 - py) * dv, z = zAt(DEN, u, v);
+    const gx = (zAt(DEN, u + 1, v) - zAt(DEN, u - 1, v)) / 2 * E, gy = (zAt(DEN, u, v + 1) - zAt(DEN, u, v - 1)) / 2 * E;
+    const nn = Math.hypot(gx, gy, 1), s = (-gx * Lx - gy * Ly + Lz) / nn, d = (s - Lz) * 1.9;
+    let c = mix(low, paper, Math.min(1, z * 2.6 + 0.4));
+    c = d < 0 ? mix(c, ink, Math.min(0.42, -d * 0.9)) : mix(c, hi, Math.min(0.8, d * 1.5));
+    const k = (py * w + px) * 4; img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const X = (a) => rx0 + (a / GX) * (rx1 - rx0), Y = (b) => ry1 - (b / GY) * (ry1 - ry0), YS = (s) => Y(((s - SC0) / (SC1 - SC0)) * GY), XD = (i) => X((i / (DAYS - 1)) * GX);
+  let s = '';
+  [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].forEach((t, k) => { let d = ''; for (const [a1, b1, a2, b2] of iso(DEN, GX, GY, t)) d += `M${X(a1).toFixed(1)} ${Y(b1).toFixed(1)}L${X(a2).toFixed(1)} ${Y(b2).toFixed(1)}`; s += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="${k % 3 === 2 ? 0.95 : 0.45}" opacity="${k % 3 === 2 ? 0.85 : 0.5}"/>`; });
+  s += `<rect x="${XD(Q.d0 - 0.5).toFixed(1)}" y="${ry0}" width="${(XD(Q.d1 + 0.5) - XD(Q.d0 - 0.5)).toFixed(1)}" height="${ry1 - ry0}" fill="none" stroke="var(--ink)" stroke-width="1"/>`;
+  [70, 100, 130].forEach((v) => { s += `<text x="${rx0 - 6}" y="${YS(v) + 4}" text-anchor="end" font-size="11">${v}</text>`; });
+  s += `<line x1="${rx0}" x2="${rx1}" y1="${ry1}" y2="${ry1}" stroke="var(--rule)"/>`;
+  MONTHS.forEach((q, k) => { s += `<text x="${XD((q.d0 + q.d1) / 2).toFixed(1)}" y="${ry1 + 16}" text-anchor="middle" font-size="12" class="${k === MI ? 't-ink' : ''}" font-weight="${k === MI ? 600 : 400}">${MNAME[q.m].slice(0, 1)}</text>`; });
+  svg.innerHTML = s;
+  // finding: where the ridge ran in the first month and the chosen one
+  const ridge = (q) => { const a0 = colOfDay(q.d0), a1 = colOfDay(q.d1); let best = { v: -1, b: 0 }; for (let a = a0; a <= a1; a++) for (let b = 0; b <= GY; b++) if (DEN[b][a] > best.v) best = { v: DEN[b][a], b }; return scoreOf(best.b); };
+  const first = MONTHS[0];
+  $('#f-relief').textContent = MI === 0 ? `In ${MNAME[first.m]} the ridge runs along Field ${f0(ridge(first))}.` : `The ridge ran at Field ${f0(ridge(first))} in ${MNAME[first.m]}; by ${MNAME[Q.m]} it runs at ${f0(ridge(Q))}.`;
+}
+
+// ------------------------------------------------------------------ above the clouds
+const CAMPS = ['Prionia', 'The refuge', 'Plateau of the Muses', 'Skala', 'Mytikas'];
+function clouds() {
+  const svg = $('#cloud svg'), Q = M(), W = 560, H = 300, x0 = 12, x1 = W - 124, top = 22, base = H - 34;
+  const T = TIDE.map((t, i) => ({ ...t, G: mean(TIDE.slice(Math.max(0, i - 5), i + 6).map((u) => u.G)) })), mx = Math.max(...T.map((t) => Math.max(t.F, t.G))) * 1.04, lo = Math.min(...T.map((t) => t.F)) * 0.55, X = (i) => x0 + (i / (DAYS - 1)) * (x1 - x0), Y = (v) => base - ((v - lo) / (mx - lo)) * (base - top);
+  const line = (k, off = 0) => T.map((t) => `${X(t.i).toFixed(1)},${Y(Math.max(lo, t[k] + off)).toFixed(1)}`).join(' ');
+  let s = `<rect x="${X(Q.d0 - 0.5).toFixed(1)}" y="${top - 8}" width="${(X(Q.d1 + 0.5) - X(Q.d0 - 0.5)).toFixed(1)}" height="${base - top + 8}" fill="var(--wash)"/>`;
+  // camps: fractions of best fitness so far (by the end of the chosen month)
+  const best = Math.max(...T.slice(0, Q.d1 + 1).map((t) => t.F));
+  CAMPS.forEach((c, k) => { const y = Y(lo + (best - lo) * (k + 1) / 5); s += `<line x1="${x0}" x2="${x1}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--rule)" stroke-width=".6"/>`; });
+  // the mountain
+  s += `<polygon points="${X(0)},${base} ${line('F')} ${X(DAYS - 1)},${base}" fill="var(--ink)" opacity=".52"/>`;
+  // the cloud: fatigue, feathered at the top, veiling what lies below it
+  const thick = (mx - lo) * 0.16, band = (l, h) => { const up = T.map((t) => `${X(t.i).toFixed(1)},${Y(Math.max(lo, t.G + h)).toFixed(1)}`), dn = T.map((t) => `${X(t.i).toFixed(1)},${Y(Math.max(lo, t.G - thick + l)).toFixed(1)}`).reverse(); return up.concat(dn).join(' '); };
+  [[0, 0, 0.45], [thick * 0.15, -thick * 0.08, 0.35], [thick * 0.32, -thick * 0.18, 0.4]].forEach(([lo, hi, op]) => { s += `<polygon points="${band(lo, hi)}" fill="var(--paper)" opacity="${op}"/>`; });
+  s += `<polyline points="${line('F')}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>`;
+  CAMPS.forEach((c, k) => { const y = Y(lo + (best - lo) * (k + 1) / 5); s += `<text x="${x1 + 6}" y="${(y + 4).toFixed(1)}" font-size="11">${c}</text>`; });
+  s += `<text x="${x0 + 4}" y="${top - 6}" font-size="11.5" class="halo">mountain: fitness · cloud: fatigue</text>`;
+  s += `<line x1="${x0}" x2="${x1}" y1="${base}" y2="${base}" stroke="var(--rule)"/>`;
+  MONTHS.forEach((q, k) => { s += `<text x="${X((q.d0 + q.d1) / 2).toFixed(1)}" y="${base + 16}" text-anchor="middle" font-size="12" class="${k === MI ? 't-ink' : ''}" font-weight="${k === MI ? 600 : 400}">${MNAME[q.m].slice(0, 1)}</text>`; });
+  // mark the month's clearest moment
+  const ms = T.slice(Q.d0, Q.d1 + 1).map((t) => ({ ...t, form: t.F - t.G })), pk = ms.reduce((a, b) => (b.form > a.form ? b : a)), clear = ms.filter((t) => t.form > 0).length;
+  if (pk.form > 0) s += `<circle cx="${X(pk.i).toFixed(1)}" cy="${Y(pk.F).toFixed(1)}" r="3" fill="var(--p2)" stroke="var(--bg)" stroke-width="1.5"/>`;
+  svg.innerHTML = s;
+  const camp = CAMPS[Math.max(0, Math.min(4, Math.floor((T[Q.d1].F - lo) / (best - lo) * 5 + 1e-9) - 1))];
+  $('#f-cloud').textContent = `${MNAME[Q.m]}: clear of the cloud on ${clear} of ${ms.length} days, camped near ${camp}.`;
+}
+
+// ------------------------------------------------------------------ range at dusk
+function range() {
+  const svg = $('#range svg'), W = 560, H = 340, x0 = 44, x1 = W - 14, top = 92, bot = H - 34, s0 = 60, s1 = 140, n = MONTHS.length;
+  const X = (v) => x0 + ((v - s0) / (s1 - s0)) * (x1 - x0), step = (bot - top) / (n - 1), amp = 74;
+  const grid = []; for (let v = s0; v <= s1; v += 0.5) grid.push(v);
+  const curves = MONTHS.map((q) => { const fs = S.filter((x) => x.i >= q.d0 && x.i <= q.d1 && x.fs != null).map((x) => x.fs); return { q, n: fs.length, y: grid.map((g) => sum(fs.map((f) => Math.exp(-0.5 * ((g - f) / 6) ** 2)))) }; });
+  const mxv = Math.max(...curves.flatMap((c) => c.y));
+  let s = '';
+  curves.forEach((c, k) => {
+    const yb = top + k * step, on = k === MI, depth = k / (n - 1);
+    const pts = grid.map((g, j) => `${X(g).toFixed(1)},${(yb - (c.y[j] / mxv) * amp).toFixed(1)}`).join(' ');
+    s += `<polygon points="${X(s0)},${yb} ${pts} ${X(s1)},${yb}" fill="var(--bg)"/>`;
+    s += `<polyline points="${pts}" fill="none" stroke="var(--ink)" stroke-width="${on ? 2 : 1}" opacity="${on ? 1 : (0.25 + 0.6 * depth).toFixed(2)}"/>`;
+    s += `<text x="${x0 - 8}" y="${(yb + 4).toFixed(1)}" text-anchor="end" font-size="11.5" class="${on ? 't-ink' : ''}" font-weight="${on ? 600 : 400}">${short(c.q)}</text>`;
+  });
+  s += `<line x1="${x0}" x2="${x1}" y1="${bot + 6}" y2="${bot + 6}" stroke="var(--rule)"/>`;
+  [60, 80, 100, 120, 140].forEach((v) => { s += `<line x1="${X(v)}" x2="${X(v)}" y1="${bot + 6}" y2="${bot + 10}" stroke="var(--rule)"/><text x="${X(v)}" y="${bot + 24}" text-anchor="middle" font-size="11.5" class="${v === 100 ? 't-ink' : ''}">${v}</text>`; });
+  svg.innerHTML = s;
+  const c = curves[MI], j = c.y.indexOf(Math.max(...c.y)), tallest = curves.reduce((a, b) => (Math.max(...b.y) > Math.max(...a.y) ? b : a));
+  $('#f-range').textContent = `${MNAME[c.q.m]}'s peak sits at Field ${f0(grid[j])}, from ${c.n} scored sessions${tallest === c ? '; the tallest ridge of the year' : ''}.`;
+}
+
+// ------------------------------------------------------------------ pillar range (oblique, 2-D)
+function pillarPlate() {
+  const svg = $('#pillar svg'), Q = M(), W = 560, H = 320, x0 = 92, x1 = W - 14, amp = 46, fx = Math.max(...FIT.flat());
+  const X = (i) => x0 + (i / (DAYS - 1)) * (x1 - x0), base = (p) => 72 + (4 - p) * 50;
+  let s = `<rect x="${X(Q.d0 - 0.5).toFixed(1)}" y="8" width="${(X(Q.d1 + 0.5) - X(Q.d0 - 0.5)).toFixed(1)}" height="${H - 30}" fill="var(--wash)"/>`;
+  for (let p = 4; p >= 0; p--) {
+    const yb = base(p), pts = FIT[p].map((f, i) => `${X(i).toFixed(1)},${(yb - (f / fx) * amp).toFixed(1)}`).join(' ');
+    s += `<polygon points="${X(0)},${yb} ${pts} ${X(DAYS - 1)},${yb}" fill="var(--p${p})" opacity=".14"/>`;
+    s += `<polyline points="${pts}" fill="none" stroke="var(--p${p})" stroke-width="1.6"/>`;
+    s += `<line x1="${X(0)}" x2="${X(DAYS - 1)}" y1="${yb}" y2="${yb}" stroke="var(--rule)" stroke-width=".6"/>`;
+    s += `<text x="${x0 - 8}" y="${yb - 3}" text-anchor="end" font-size="12" class="t-ink">${PILN[p]}</text>`;
+  }
+  const ax = H - 22;
+  MONTHS.forEach((q, k) => { s += `<text x="${X((q.d0 + q.d1) / 2).toFixed(1)}" y="${ax + 16}" text-anchor="middle" font-size="12" class="${k === MI ? 't-ink' : ''}" font-weight="${k === MI ? 600 : 400}">${MNAME[q.m].slice(0, 1)}</text>`; });
+  svg.innerHTML = s;
+  // evenness of the range at month end: Pielou's J on fitness shares
+  const h = FIT.map((f) => f[Q.d1]), t = sum(h), J = -sum(h.map((v) => (v > 0 ? (v / t) * Math.log(v / t) : 0))) / Math.log(5);
+  $('#f-pillar').textContent = `End of ${MNAME[Q.m]}: the range is ${Math.round(J * 100)}% even.`;
+}
+
+// ------------------------------------------------------------------ wiring
+$('#picker').innerHTML = MONTHS.map((q, k) => `<button type="button" data-mi="${k}" aria-pressed="${k === MI}" aria-label="${MNAME[q.m]} ${q.y}">${short(q)}</button>`).join('');
+function drawAll() {
+  document.querySelectorAll('#picker button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.mi === MI)));
+  build3D(); find3D(); relief(); clouds(); range(); pillarPlate();
+}
+$('#picker').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; MI = +b.dataset.mi; drawAll(); });
+$('#picker').addEventListener('keydown', (e) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; MI = Math.max(0, Math.min(MONTHS.length - 1, MI + (e.key === 'ArrowRight' ? 1 : -1))); drawAll(); document.querySelector(`#picker button[data-mi="${MI}"]`)?.focus(); });
+const ok = initGL();
+if (!ok) { $('#gl').hidden = true; $('#nogl').hidden = false; }
+drawAll();
+if (ok) requestAnimationFrame(frame);
+const ro = new ResizeObserver(() => { dirty = true; relief(); }); ro.observe(stage); ro.observe($('#relief'));
+const reTheme = () => { build3D(); relief(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reTheme);
+const mo = new MutationObserver(reTheme); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+}
+</script>
+</body>
+</html>
