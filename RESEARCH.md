@@ -4,6 +4,8 @@ Written December 2026 for the owner, after the Routine page was built. Part 1 su
 
 Nothing here is decided. Everything is **Proposed** in the sense of `DESIGN-BRIEF.md`, and some of it reopens choices made there; those are flagged.
 
+A companion brainstorm, `research/field-plates.html`, shows sixteen ways to chart a month of training with statistics (Fourier, Kalman, changepoints, circular statistics, compositional data and more), each drawn from a synthetic year. Open it in a browser; it is not part of the app and is not served by it.
+
 ---
 
 ## Summary

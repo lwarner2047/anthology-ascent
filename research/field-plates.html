@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field plates</title>
+<meta name="claude:search" content="A gallery of sixteen chart ideas for a multi-sport training log, each drawn live from a year of sample training data in an engraved, bone-paper style. Each plate pairs a mathematical method (Fourier series, phyllotaxis, Kalman filtering, changepoint detection, circular statistics, compositional data, Hill numbers, record statistics, spectral analysis) with the chart it produces, a month picker, and notes on effort and shareability. Like a book of scientific plates or a data-art portfolio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ECE6D3,#1E1F17);--bg2:light-dark(#E3DCC6,#26271E);--ink:light-dark(#25251C,#E6E1CD);--mute:light-dark(#5B5947,#ABA791);
+  --rule:light-dark(#BDB59C,#45463A);--wash:light-dark(rgba(37,37,28,.07),rgba(230,225,205,.07));
+  --p0:light-dark(#A83F2A,#D0654C);--p1:light-dark(#2360A8,#5A8FD6);--p2:light-dark(#B86A00,#D08A1E);--p3:light-dark(#118A6A,#2FA383);--p4:light-dark(#8C4A92,#B57BD6);
+  --serif:'Cormorant Garamond',Garamond,'Times New Roman',serif;--sans:'Hanken Grotesk',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center;padding:44px 0 28px;border-bottom:1px solid var(--rule)}
+h1{font:600 clamp(40px,6vw,64px)/1.02 var(--serif);margin:0 0 14px;letter-spacing:-.01em}
+h2{font:600 clamp(28px,3.4vw,40px)/1.08 var(--serif);margin:0 0 10px}
+h3{font:600 26px/1.1 var(--serif);margin:0}
+.lede{font-size:18px;max-width:36em;margin:0 0 14px}
+.small{font-size:13.5px;color:var(--mute)}
+.hero figure{margin:0}
+.picker{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px}
+.picker button,.chips button{font:500 14px var(--sans);min-height:44px;min-width:52px;padding:0 12px;background:transparent;color:var(--ink);border:1px solid var(--rule);border-radius:2px;cursor:pointer}
+.picker button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--p2);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:8px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;padding:30px 0;border-bottom:1px solid var(--rule)}
+.picks div{border-top:2px solid var(--ink);padding-top:10px}
+.picks b{font:600 22px/1.15 var(--serif);display:block;margin-bottom:4px}
+.picks p{margin:0;font-size:15px}
+.nav{display:flex;gap:18px;overflow-x:auto;padding:14px 0;font-size:14.5px;border-bottom:1px solid var(--rule)}
+.nav a{flex:none;text-decoration:none;color:var(--mute)}.nav a:hover{color:var(--ink)}
+section{padding:34px 0 10px}
+.plates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 34px}
+.plate{border-top:1px solid var(--ink);padding-top:12px;display:flex;flex-direction:column}
+.plate .no{font:14px var(--mono);color:var(--mute)}
+.plate .find{font:500 italic 21px/1.3 var(--serif);margin:6px 0 10px;min-height:2.6em}
+.plate svg[role=img]{width:100%;height:auto;display:block}
+.plate .math{background:var(--wash);padding:10px 12px;margin:10px 0 8px;overflow-x:auto;font-size:15px}
+.plate .math .tex{display:block}
+@media (max-width:560px){.plate .math{font-size:11.5px;padding:8px 6px}}
+.plate p{margin:6px 0;font-size:15px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--mute);margin-top:auto;padding-top:8px}
+.meta b{color:var(--ink);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.chips button{min-height:36px;font-size:13.5px;min-width:0}
+svg text{font-family:var(--sans);fill:var(--mute)}
+svg .t-ink{fill:var(--ink)}
+svg .halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .serif{font-family:var(--serif)}
+.ideas{columns:2;column-gap:40px}
+.ideas div{break-inside:avoid;margin:0 0 16px}
+.ideas b{font:600 20px/1.2 var(--serif)}
+.ideas p{margin:2px 0 0;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.scroll{overflow-x:auto}
+footer{padding:30px 0 50px;font-size:14px;color:var(--mute)}
+footer li{margin-bottom:4px}
+@media(max-width:860px){header.hero,.plates,.picks{grid-template-columns:minmax(0,1fr)}.ideas{columns:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div>
+    <h1>Sixteen ways to draw a month of training</h1>
+    <p class="lede">Each plate turns the same year of sessions into one picture, using one piece of serious mathematics: Fourier series, phyllotaxis, Kalman filters, changepoints, circular statistics, compositional data, Hill numbers, record theory, spectral analysis. Pick a month and every plate redraws.</p>
+    <p class="small">Brainstorm for Anthology Ascent · December 2026 · Drawn from one sample athlete's year (synthetic data, Dec 2025 to Nov 2026), not real sessions.</p>
+    <div class="picker" id="picker" role="group" aria-label="Month"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <figure id="heroCoin" aria-label="The month's coin"></figure>
+</header>
+
+<div class="picks">
+  <div><b>The share card: the coin</b><p>Plate I. A unique seal for every month, minted from its rhythm. One glance says "my month", and no two athletes or months look alike. Make it the monthly card people post.</p></div>
+  <div><b>The insight: form and chapters</b><p>Plates VIII and IX. A filtered "true form" line with honest uncertainty, cut into chapters where something really changed. This is the analysis a coach would do, said in one sentence.</p></div>
+  <div><b>The lifestyle view: rhythm and codex</b><p>Plates IV and XI. When you train, how regular it is, and whether the week has easy days. They answer "does training fit my life?" better than any total.</p></div>
+</div>
+
+<nav class="nav" aria-label="Sections"><a href="#plates">The plates</a><a href="#more">More methods</a><a href="#compare">Effort and value</a><a href="#folio">A monthly folio</a><a href="#sources">Sources</a></nav>
+
+<section id="plates">
+  <div class="plates" id="grid"></div>
+</section>
+
+<section id="more">
+  <h2>More methods, without a plate yet</h2>
+  <p class="small" style="margin-top:0">Each could feed a caption, a badge or a future plate.</p>
+  <div class="ideas" id="ideas"></div>
+</section>
+
+<section id="compare">
+  <h2>Effort and value</h2>
+  <p class="small" style="margin-top:0">"Data now" means the app already stores what the plate needs: start time, duration, effort, Field score and pillar.</p>
+  <div class="scroll"><table class="stack" id="cmp"><thead><tr><th>Plate</th><th>Best for</th><th>Data now?</th><th>Build</th><th>Share value</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="folio">
+  <h2>A monthly folio: putting it together</h2>
+  <p>One idea that ties the plates to the brand: each month becomes a <b>folio</b> in the athlete's anthology. On the first of the month the app "mints" last month's folio:</p>
+  <ol>
+    <li><b>Front:</b> the coin (I), with the month in Roman numerals and three inscribed numbers: sessions, hours, form.</li>
+    <li><b>Inside:</b> the rose (V) against the planned proportion, and the rhythm clock (XI).</li>
+    <li><b>One sentence per finding</b>, chosen by the statistics: "Speed began a new chapter on 5 October." "Three laurels earned; one was expected by chance." "Tuesday was the only easy day: make one more."</li>
+    <li><b>Back:</b> the codex page (IV), where rest days are drawn as part of the record.</li>
+  </ol>
+  <p>Twelve folios make the year's anthology: the strata (VI), the sunflower (II) and the terrain (VII) as its title pages. Every image is generated, so a printed year-book or a framed year poster becomes a natural paid extra.</p>
+</section>
+
+<footer id="sources">
+  <h2 style="color:var(--ink)">Sources</h2>
+  <ul>
+    <li>Vogel, H. (1979). A better way to construct the sunflower head. <i>Mathematical Biosciences</i>.</li>
+    <li>Nightingale, F. (1858). Diagram of the causes of mortality in the army in the East (the coxcomb).</li>
+    <li>Silverman, B. W. (1986). <i>Density Estimation for Statistics and Data Analysis</i>.</li>
+    <li>Kolossa, D. et al. (2017). Performance estimation using the fitness-fatigue model with Kalman filter feedback. <i>Int. J. Computer Science in Sport</i>. <a href="https://reference-global.com/article/10.1515/ijcss-2017-0010">Link</a></li>
+    <li>Adams, R. P. &amp; MacKay, D. J. C. (2007). Bayesian online changepoint detection. <a href="https://arxiv.org/abs/0710.3742">arXiv:0710.3742</a></li>
+    <li>Killick, R., Fearnhead, P. &amp; Eckley, I. (2012). Optimal detection of changepoints with a linear computational cost (PELT). <i>JASA</i>.</li>
+    <li>Banister, E. W. et al. (1975). A systems model of training for athletic performance.</li>
+    <li>Foster, C. (1998). Monitoring training in athletes with reference to overtraining syndrome (monotony and strain). <i>MSSE</i>.</li>
+    <li>Rayleigh test and circular statistics: <a href="https://search.r-project.org/CRAN/refmans/circular/html/rayleigh.test.html">R circular package</a>.</li>
+    <li>Aitchison, J. (1986). <i>The Statistical Analysis of Compositional Data</i>. Time-use example: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5834855">Dumuid et al.</a></li>
+    <li>Hill, M. O. (1973). Diversity and evenness: a unifying notation. <i>Ecology</i>. <a href="https://www.maths.gla.ac.uk/~cc/pdf/Leinster2011.pdf">Leinster &amp; Cobbold</a></li>
+    <li>Records in i.i.d. sequences: <a href="https://arxiv.org/pdf/1211.6005">Wergen (2013), Records in stochastic processes</a>.</li>
+    <li>Lomb, N. R. (1976); Scargle, J. D. (1982). Spectral analysis of unevenly sampled data.</li>
+    <li>Treff, G. et al. (2019). The polarization-index. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6582670">Frontiers in Physiology</a></li>
+    <li>Hopkins, W. G. (2000). Measures of reliability in sports medicine and science. <a href="https://pubmed.ncbi.nlm.nih.gov/10907753/">Sports Med</a></li>
+    <li>Glickman, M. E. Glicko-2. <a href="https://en.wikipedia.org/wiki/Glicko_rating_system">Overview</a></li>
+    <li>Item response theory in sport: <a href="https://pure.solent.ac.uk/en/publications/measurement-of-sporting-abilities-using-item-response-theory-an-i/">Measurement of sporting abilities using IRT</a></li>
+    <li>Gaussian processes for athlete trajectories: <a href="https://ar5iv.labs.arxiv.org/html/2405.17214">Griffin et al.</a></li>
+    <li>Lupi, G. &amp; Posavec, S. <i>Dear Data</i> (2016): personal data as hand-drawn postcards. <a href="https://www.pentagram.com/work/dear-data">Pentagram</a></li>
+  </ul>
+</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+// ------------------------------------------------------------------ sample athlete (synthetic, seeded)
+let seed = 20261;
+const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+const PIL = ['Strength', 'Endurance', 'Speed', 'Skill', 'Recovery'];
+const START = new Date(2025, 11, 1);
+const DAYS = 365;
+const dayDate = (i) => new Date(2025, 11, 1 + i);
+const MONTHS = [];
+for (let i = 0; i < DAYS; i++) { const d = dayDate(i); const k = d.getFullYear() * 12 + d.getMonth(); if (!MONTHS.length || MONTHS[MONTHS.length - 1].k !== k) MONTHS.push({ k, y: d.getFullYear(), m: d.getMonth(), d0: i, d1: i }); MONTHS[MONTHS.length - 1].d1 = i; }
+const MNAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const roman = (n) => { const t = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, r] of t) while (n >= v) { s += r; n -= v; } return s; };
+const smooth = (x) => x * x * (3 - 2 * x);
+const ramp = (i, a, b) => (i <= a ? 0 : i >= b ? 1 : smooth((i - a) / (b - a)));
+const dayOf = (y, m, d) => Math.round((new Date(y, m, d) - START) / 864e5);
+// latent ability per pillar, in z units
+const ability = (p, i) => [
+  0.55 * i / DAYS,
+  0.9 * ramp(i, dayOf(2026, 2, 1), dayOf(2026, 5, 20)) - 0.55 * ramp(i, dayOf(2026, 7, 8), dayOf(2026, 7, 24)) + 0.45 * ramp(i, dayOf(2026, 7, 26), dayOf(2026, 9, 30)),
+  0.1 * Math.sin(i / 40) + 1.25 * ramp(i, dayOf(2026, 9, 1), dayOf(2026, 10, 25)),
+  0.6 * ramp(i, dayOf(2026, 4, 1), dayOf(2026, 7, 31)),
+  0,
+][p];
+const S = [];             // sessions
+const LOAD = new Array(DAYS).fill(0);
+const vac = [dayOf(2026, 7, 10), dayOf(2026, 7, 23)], ill = [dayOf(2026, 1, 9), dayOf(2026, 1, 15)];
+for (let i = 0; i < DAYS; i++) {
+  const d = dayDate(i), dow = (d.getDay() + 6) % 7, wk = Math.floor(i / 7), deload = wk % 4 === 3, m = d.getMonth();
+  const summer = m >= 4 && m <= 8, speedBlock = i >= dayOf(2026, 9, 1);
+  if (i >= ill[0] && i <= ill[1]) continue;
+  const onVac = i >= vac[0] && i <= vac[1];
+  const plan = [];
+  if (onVac) { if (rnd() < 0.45) plan.push(rnd() < 0.5 ? [1, 'Open-water swim', 'Swim', 10, 50, 5] : [4, 'Coastal walk', 'Walk', 17, 90, 2]); }
+  else {
+    if (dow === 0) plan.push([0, 'Upper', 'Lift', 7, 60, 8]);
+    if (dow === 1) plan.push(speedBlock ? [2, 'VO2 intervals', 'Run', 18, 45, 8] : summer && rnd() < 0.4 ? [3, 'Tennis practice', 'Tennis', 18.5, 70, 6] : [1, 'Pool swim', 'Swim', 18.5, 45, 6]);
+    if (dow === 2) plan.push([2, '6 × 200 m', 'Sprint', 17.5, 35, 9]);
+    if (dow === 3) plan.push([0, 'Lower', 'Lift', 7, 60, 8]);
+    if (dow === 4) plan.push([3, 'Tennis', 'Tennis', 18, 80, 6]);
+    if (dow === 5) plan.push([1, 'Long run', 'Run', 9, 65 + 25 * ramp(i, dayOf(2026, 2, 1), dayOf(2026, 5, 1)), 6]);
+    if (dow === 6) { const r = rnd(); if (summer && r < 0.35) plan.push([3, '18 holes', 'Golf', 8, 230, 3]); else if (r < 0.75) plan.push([4, 'Easy walk', 'Walk', 16, 45, 2]); }
+  }
+  for (const [p, title, sport, h, min0, rpe0] of plan) {
+    if (rnd() < (deload ? 0.25 : 0.08)) continue;
+    const min = Math.round(min0 * (deload ? 0.75 : 1) * (0.88 + 0.24 * rnd()));
+    const rpe = Math.max(1, rpe0 - (deload ? 1 : 0) + (rnd() < 0.2 ? 1 : 0));
+    const hour = Math.min(22.5, Math.max(5.5, h + 1.1 * gauss()));
+    const z = p === 4 ? null : 0.85 * gauss() + 1.35 * (ability(p, i) - ability(p, Math.max(0, i - 56)));
+    const fs = z == null ? null : Math.round(Math.max(55, Math.min(145, 100 + 15 * z)));
+    const raw = p === 4 ? null : ability(p, i) + 0.38 * gauss();
+    S.push({ i, d, p, title, sport, hour, min, rpe, load: rpe * min, fs, raw });
+    LOAD[i] += rpe * min;
+  }
+}
+// records (laurels): a session beats every earlier one of the same kind
+{ const best = {}, n = {}; for (const s of S) { if (s.raw == null) continue; n[s.title] = (n[s.title] || 0) + 1; s.nth = n[s.title]; s.record = n[s.title] > 1 && s.raw > best[s.title]; best[s.title] = Math.max(best[s.title] ?? -Infinity, s.raw); } }
+
+// ------------------------------------------------------------------ helpers
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+const fmtH = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/:60$/, ':59');
+const col = (p) => `var(--p${p})`;
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const mean = (a) => (a.length ? sum(a) / a.length : 0);
+const sd = (a) => { const m = mean(a); return Math.sqrt(sum(a.map((x) => (x - m) ** 2)) / Math.max(1, a.length - 1)); };
+// one small shape per pillar, so identity never rests on colour alone
+function glyph(p, x, y, r, extra = '') {
+  const c = col(p);
+  if (p === 0) return `<rect x="${(x - r * .85).toFixed(1)}" y="${(y - r * .85).toFixed(1)}" width="${(r * 1.7).toFixed(1)}" height="${(r * 1.7).toFixed(1)}" fill="${c}" ${extra}/>`;
+  if (p === 1) return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}" ${extra}/>`;
+  if (p === 2) return `<path d="M${x.toFixed(1)} ${(y - r * 1.15).toFixed(1)}L${(x + r * 1.05).toFixed(1)} ${(y + r * .8).toFixed(1)}L${(x - r * 1.05).toFixed(1)} ${(y + r * .8).toFixed(1)}Z" fill="${c}" ${extra}/>`;
+  if (p === 3) return `<path d="M${x.toFixed(1)} ${(y - r * 1.2).toFixed(1)}L${(x + r * 1.2).toFixed(1)} ${y.toFixed(1)}L${x.toFixed(1)} ${(y + r * 1.2).toFixed(1)}L${(x - r * 1.2).toFixed(1)} ${y.toFixed(1)}Z" fill="${c}" ${extra}/>`;
+  return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r * .85).toFixed(1)}" fill="none" stroke="${c}" stroke-width="1.6" ${extra}/>`;
+}
+const tip = (s) => `<title>${esc(`${s.d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${s.title} · ${PIL[s.p]} · ${s.min} min${s.fs != null ? ` · Field ${s.fs}` : ''}`)}</title>`;
+const svgOpen = (w, h, label) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">`;
+const crossMark = (x, y, r = 6) => `<path d="M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}" stroke="var(--ink)" stroke-width=".8" opacity=".6"/>`;
+function kde(xs, ws, grid, h) { return grid.map((g) => { let t = 0; xs.forEach((x, k) => { t += (ws ? ws[k] : 1) * Math.exp(-0.5 * ((g - x) / h) ** 2); }); return t; }); }
+const silverman = (xs) => { const s = sd(xs), q = [...xs].sort((a, b) => a - b), iqr = q[Math.floor(q.length * .75)] - q[Math.floor(q.length * .25)]; return 0.9 * Math.min(s, iqr / 1.34 || s) * xs.length ** -0.2; };
+function axisX(x0, x1, y, ticks, fmt) { return `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--rule)"/>` + ticks.map(([v, x]) => `<text x="${x.toFixed(1)}" y="${y + 16}" text-anchor="middle" font-size="12">${fmt ? fmt(v) : v}</text>`).join(''); }
+const monthTicks = (X) => MONTHS.map((M) => [M, X((M.d0 + M.d1) / 2)]);
+const monthBand = (M, X, y0, y1) => `<rect x="${X(M.d0).toFixed(1)}" y="${y0}" width="${(X(M.d1 + 1) - X(M.d0)).toFixed(1)}" height="${y1 - y0}" fill="var(--wash)"/>`;
+
+let MI = MONTHS.length - 1;
+let PILF = { form: -1, chap: 2 };
+const inMonth = (M) => S.filter((s) => s.i >= M.d0 && s.i <= M.d1);
+
+// ------------------------------------------------------------------ I. Coin
+function coin(M, big = false) {
+  const N = M.d1 - M.d0 + 1, L = LOAD.slice(M.d0, M.d1 + 1), ms = inMonth(M);
+  const mL = mean(L), terms = [];
+  for (let k = 1; k <= 7; k++) { let re = 0, im = 0; L.forEach((v, n) => { re += (v - mL) * Math.cos(2 * Math.PI * k * n / N); im -= (v - mL) * Math.sin(2 * Math.PI * k * n / N); }); terms.push({ k, a: Math.hypot(re, im) / N, ph: Math.atan2(im, re) }); }
+  const amax = sum(terms.map((t) => t.a)) || 1;
+  const W = 400, C = 200, R0 = 112, A = 34;
+  let d = '';
+  for (let j = 0; j <= 720; j++) { const th = (j / 720) * 2 * Math.PI; let r = R0; for (const t of terms) r += (A * t.a / amax) * Math.cos(t.k * th + t.ph); const x = C + r * Math.sin(th), y = C - r * Math.cos(th); d += `${j ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
+  // a second, finer engraving: the same curve, scaled in
+  let d2 = ''; for (let j = 0; j <= 720; j++) { const th = (j / 720) * 2 * Math.PI; let r = R0 * .78; for (const t of terms) r += (A * .55 * t.a / amax) * Math.cos(t.k * th + t.ph + Math.PI / 7); d2 += `${j ? 'L' : 'M'}${(C + r * Math.sin(th)).toFixed(1)} ${(C - r * Math.cos(th)).toFixed(1)}`; }
+  const fsM = ms.filter((s) => s.fs != null).map((s) => s.fs), form = fsM.length ? Math.round(mean(fsM)) : '–';
+  const hrs = sum(ms.map((s) => s.min)) / 60;
+  let svg = svgOpen(W, W, `Coin for ${MNAME[M.m]} ${M.y}: ${ms.length} sessions, ${Math.round(hrs)} hours, form ${form}`);
+  svg += `<defs><path id="rimT${big ? 'b' : 's'}" d="M${C} ${C - 176}a176 176 0 1 1 -0.1 0"/></defs>`;
+  svg += `<circle cx="${C}" cy="${C}" r="190" fill="none" stroke="var(--ink)" stroke-width="1.3"/><circle cx="${C}" cy="${C}" r="186" fill="none" stroke="var(--ink)" stroke-width=".5"/><circle cx="${C}" cy="${C}" r="160" fill="none" stroke="var(--ink)" stroke-width=".6"/>`;
+  svg += `<text font-size="14.5" class="t-ink serif"><textPath href="#rimT${big ? 'b' : 's'}" startOffset="0" textLength="1095" lengthAdjust="spacing">${esc(`${MNAME[M.m].toUpperCase()} · ${roman(M.y)} · ${ms.length} SESSIONS · ${Math.round(hrs)} HOURS · FORM ${form} ·`)}</textPath></text>`;
+  // beads: one per session on the rim ring, by day
+  for (const s of ms) { const th = ((s.i - M.d0 + s.hour / 24) / N) * 2 * Math.PI; const r = 152; svg += `<g>${glyph(s.p, C + r * Math.sin(th), C - r * Math.cos(th), 3.4)}${tip(s)}</g>`; }
+  svg += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.4"/><path d="${d2}" fill="none" stroke="var(--ink)" stroke-width=".6" opacity=".75"/>`;
+  for (let a = 0; a < 360; a += 90) { const r1 = 60, x = C + r1 * Math.sin(a * Math.PI / 180), y = C - r1 * Math.cos(a * Math.PI / 180); svg += crossMark(x, y, 4); }
+  svg += `<text x="${C}" y="${C + 14}" text-anchor="middle" font-size="58" class="t-ink serif" font-weight="600">${ROMAN[M.m]}</text>`;
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ II. Sunflower
+function sunflower(M) {
+  const W = 400, C = 200, all = S, n = all.length, c = 182 / Math.sqrt(n);
+  const maxL = Math.max(...all.map((s) => s.load));
+  let svg = svgOpen(W, W, `The year as a sunflower: ${n} sessions, ${MNAME[M.m]} in colour`);
+  svg += `<circle cx="${C}" cy="${C}" r="194" fill="none" stroke="var(--rule)"/>`;
+  all.forEach((s, k) => {
+    const th = k * 137.50776 * Math.PI / 180, r = c * Math.sqrt(k + .5), x = C + r * Math.cos(th), y = C + r * Math.sin(th);
+    const rad = 1.4 + 3.4 * Math.sqrt(s.load / maxL), on = s.i >= M.d0 && s.i <= M.d1;
+    svg += on ? `<g>${glyph(s.p, x, y, rad + .4)}${tip(s)}</g>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(rad * .75).toFixed(1)}" fill="var(--ink)" opacity=".28"><title>${esc(s.d.toLocaleDateString())} · ${esc(s.title)}</title></circle>`;
+  });
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ III. Sky
+function sky(M) {
+  const W = 400, C = 200, ms = inMonth(M), N = M.d1 - M.d0 + 1;
+  const R = (h) => 34 + ((h - 5) / 18) * 150, A = (s) => ((s.i - M.d0 + .5) / N) * 2 * Math.PI;
+  let svg = svgOpen(W, W, `Star chart of ${MNAME[M.m]}: each session a star, brighter for a higher Field score`);
+  [6, 12, 18].forEach((h) => { svg += `<circle cx="${C}" cy="${C}" r="${R(h)}" fill="none" stroke="var(--rule)" stroke-width=".7"/><text x="${C + 3}" y="${C - R(h) - 3}" font-size="11">${h}:00</text>`; });
+  svg += `<circle cx="${C}" cy="${C}" r="190" fill="none" stroke="var(--ink)" stroke-width=".9"/>`;
+  for (let k = 0; k < N; k++) { const th = (k / N) * 2 * Math.PI, long = k % 7 === 0; svg += `<line x1="${C + 190 * Math.sin(th)}" y1="${C - 190 * Math.cos(th)}" x2="${C + (long ? 178 : 184) * Math.sin(th)}" y2="${C - (long ? 178 : 184) * Math.cos(th)}" stroke="var(--ink)" stroke-width=".7"/>`; }
+  for (let p = 0; p < 4; p++) { const pts = ms.filter((s) => s.p === p); if (pts.length > 1) svg += `<polyline points="${pts.map((s) => `${(C + R(s.hour) * Math.sin(A(s))).toFixed(1)},${(C - R(s.hour) * Math.cos(A(s))).toFixed(1)}`).join(' ')}" fill="none" stroke="${col(p)}" stroke-width=".8" opacity=".75"/>`; }
+  for (const s of ms) {
+    const x = C + R(s.hour) * Math.sin(A(s)), y = C - R(s.hour) * Math.cos(A(s));
+    if (s.fs == null) { svg += `<g>${glyph(4, x, y, 3)}${tip(s)}</g>`; continue; }
+    const mag = 3 - 1.086 * ((s.fs - 100) / 15), r = 1.2 + 4.6 * 10 ** (-0.2 * mag);
+    svg += `<g>${glyph(s.p, x, y, r)}${s.fs >= 120 ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r + 4).toFixed(1)}" fill="none" stroke="${col(s.p)}" stroke-width=".6"/>` : ''}${tip(s)}</g>`;
+  }
+  svg += `<text x="${C}" y="${C + 5}" text-anchor="middle" font-size="13" class="t-ink">${MNAME[M.m].slice(0, 3)}</text>`;
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ IV. Codex
+function codex(M) {
+  const first = (dayDate(M.d0).getDay() + 6) % 7, N = M.d1 - M.d0 + 1, rows = Math.ceil((first + N) / 7);
+  const cw = 52, ch = 50, x0 = 34, y0 = 26, W = x0 + 7 * cw + 104, H = y0 + rows * ch + 10;
+  const maxL = Math.max(...S.map((s) => s.load));
+  let svg = svgOpen(W, H, `Calendar codex for ${MNAME[M.m]}, with weekly monotony`);
+  DOW.forEach((d, k) => { svg += `<text x="${x0 + k * cw + cw / 2}" y="${y0 - 9}" text-anchor="middle" font-size="12">${d}</text>`; });
+  svg += `<text x="${x0 + 7 * cw + 12}" y="${y0 - 9}" font-size="12">Monotony</text>`;
+  for (let r = 0; r < rows; r++) {
+    const days = [];
+    for (let c = 0; c < 7; c++) {
+      const k = r * 7 + c - first, x = x0 + c * cw, y = y0 + r * ch;
+      svg += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="none" stroke="var(--rule)" stroke-width=".7"/>`;
+      if (k < 0 || k >= N) continue;
+      const i = M.d0 + k, ss = S.filter((s) => s.i === i);
+      days.push(LOAD[i]);
+      svg += `<text x="${x + 4}" y="${y + 13}" font-size="11">${k + 1}</text>`;
+      if (!ss.length) svg += `<circle cx="${x + cw / 2}" cy="${y + ch / 2 + 4}" r="5" fill="none" stroke="var(--ink)" stroke-width=".9" opacity=".7"><title>${esc(dayDate(i).toDateString())} · rest</title></circle>`;
+      ss.forEach((s, j) => { svg += `<g>${glyph(s.p, x + cw / 2 + (j - (ss.length - 1) / 2) * 15, y + ch / 2 + 4, 2.4 + 5.2 * Math.sqrt(s.load / maxL))}${tip(s)}</g>`; });
+    }
+    if (days.length >= 4) {
+      const mono = sd(days) ? mean(days) / sd(days) : 0, y = y0 + r * ch + ch / 2 + 5;
+      svg += `<text x="${x0 + 7 * cw + 12}" y="${y}" font-size="15" class="${mono > 1.5 ? 't-ink' : ''}" font-weight="${mono > 1.5 ? 600 : 400}">${f1(mono)}</text>`;
+      if (mono > 1.5) svg += `<text x="${x0 + 7 * cw + 44}" y="${y}" font-size="11.5">too even</text>`;
+    }
+  }
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ V. Rose
+function rose(M) {
+  const W = 400, C = 200, ms = inMonth(M), mins = PIL.map((_, p) => sum(ms.filter((s) => s.p === p).map((s) => s.min)));
+  const prev = MONTHS.slice(Math.max(0, MONTHS.indexOf(M) - 3), MONTHS.indexOf(M));
+  const base = PIL.map((_, p) => prev.length ? mean(prev.map((q) => sum(inMonth(q).filter((s) => s.p === p).map((s) => s.min)))) : 0);
+  const big = Math.max(...mins, ...base, 1), Rmax = 150, dth = 2 * Math.PI / 5;
+  const r = (v) => Rmax * Math.sqrt(v / big);
+  const wedge = (p, rr, attrs) => { const a0 = p * dth - Math.PI / 2 + .04, a1 = (p + 1) * dth - Math.PI / 2 - .04; return `<path d="M${C} ${C}L${(C + rr * Math.cos(a0)).toFixed(1)} ${(C + rr * Math.sin(a0)).toFixed(1)}A${rr.toFixed(1)} ${rr.toFixed(1)} 0 0 1 ${(C + rr * Math.cos(a1)).toFixed(1)} ${(C + rr * Math.sin(a1)).toFixed(1)}Z" ${attrs}/>`; };
+  let svg = svgOpen(W, W, `Rose of the five pillars for ${MNAME[M.m]}, by minutes, against the previous three months`);
+  [.25, .5, 1].forEach((f) => { svg += `<circle cx="${C}" cy="${C}" r="${Rmax * Math.sqrt(f)}" fill="none" stroke="var(--rule)" stroke-width=".6"/>`; });
+  PIL.forEach((n, p) => {
+    svg += wedge(p, r(mins[p]), `fill="${col(p)}" fill-opacity=".85"`);
+    if (base[p]) svg += wedge(p, r(base[p]), `fill="none" stroke="var(--ink)" stroke-width="1" stroke-dasharray="1 3"`);
+    const am = (p + .5) * dth - Math.PI / 2, lr = Rmax + 26;
+    svg += `<text x="${(C + lr * Math.cos(am)).toFixed(1)}" y="${(C + lr * Math.sin(am) + 4).toFixed(1)}" text-anchor="middle" font-size="13" class="t-ink">${n}</text><text x="${(C + lr * Math.cos(am)).toFixed(1)}" y="${(C + lr * Math.sin(am) + 19).toFixed(1)}" text-anchor="middle" font-size="11.5">${Math.round(mins[p] / 60 * 10) / 10} h</text>`;
+  });
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ VI. Strata
+function strata(M) {
+  const W = 560, rowH = 26, top = 40, H = top + MONTHS.length * rowH + 40, x0 = 66, x1 = W - 16;
+  const X = (v) => x0 + ((v - 55) / 90) * (x1 - x0), grid = []; for (let v = 55; v <= 145; v += 1) grid.push(v);
+  let svg = svgOpen(W, H, `Strata: the spread of Field scores for each of 12 months`);
+  svg += `<line x1="${X(100)}" x2="${X(100)}" y1="${top - 20}" y2="${H - 34}" stroke="var(--rule)"/>`;
+  MONTHS.forEach((Q, k) => {
+    const v = inMonth(Q).map((s) => s.fs).filter((x) => x != null); if (v.length < 3) return;
+    const ys = kde(v, null, grid, Math.max(4, silverman(v))), mx = Math.max(...ys), base = top + k * rowH + rowH, on = Q === M;
+    const d = grid.map((g, j) => `${j ? 'L' : 'M'}${X(g).toFixed(1)} ${(base - (ys[j] / mx) * rowH * 1.7).toFixed(1)}`).join('');
+    svg += `<path d="${d}L${X(145)} ${base}L${X(55)} ${base}Z" fill="var(--bg)" stroke="none"/><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="${on ? 2 : .8}" opacity="${on ? 1 : .75}"/>`;
+    svg += `<text x="${x0 - 8}" y="${base - 2}" text-anchor="end" font-size="12" class="${on ? 't-ink' : ''}" font-weight="${on ? 600 : 400}">${MNAME[Q.m].slice(0, 3)}</text>`;
+  });
+  svg += axisX(x0, x1, H - 34, [55, 70, 85, 100, 115, 130, 145].map((v) => [v, X(v)]));
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ VII. Terrain (2-D KDE contours, marching squares)
+function terrain(M) {
+  const W = 560, H = 300, x0 = 40, x1 = W - 12, y0 = 16, y1 = H - 34;
+  const X = (i) => x0 + (i / DAYS) * (x1 - x0), Y = (v) => y1 - ((v - 55) / 90) * (y1 - y0);
+  const pts = S.filter((s) => s.fs != null), gx = 110, gy = 54, hx = 12, hy = 7;
+  const Z = []; let zmax = 0;
+  for (let b = 0; b <= gy; b++) { Z[b] = []; for (let a = 0; a <= gx; a++) { const di = (a / gx) * DAYS, v = 55 + (b / gy) * 90; let t = 0; for (const s of pts) t += Math.exp(-0.5 * (((s.i - di) / hx) ** 2 + ((s.fs - v) / hy) ** 2)); Z[b][a] = t; zmax = Math.max(zmax, t); } }
+  let svg = svgOpen(W, H, 'Terrain: contour lines of where Field scores gathered through the year');
+  svg += monthBand(M, X, y0, y1);
+  const levels = [.08, .18, .3, .44, .58, .72, .86];
+  const px = (a) => x0 + (a / gx) * (x1 - x0), py = (b) => y1 - (b / gy) * (y1 - y0);
+  levels.forEach((lv, li) => {
+    const t = lv * zmax; let d = '';
+    for (let b = 0; b < gy; b++) for (let a = 0; a < gx; a++) {
+      const v = [Z[b][a], Z[b][a + 1], Z[b + 1][a + 1], Z[b + 1][a]];
+      const corners = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]], cross = [];
+      for (let e = 0; e < 4; e++) { const p = v[e], q = v[(e + 1) % 4]; if ((p < t) !== (q < t)) { const f = (t - p) / (q - p), A = corners[e], B = corners[(e + 1) % 4]; cross.push([A[0] + f * (B[0] - A[0]), A[1] + f * (B[1] - A[1])]); } }
+      for (let k = 0; k + 1 < cross.length; k += 2) d += `M${px(cross[k][0]).toFixed(1)} ${py(cross[k][1]).toFixed(1)}L${px(cross[k + 1][0]).toFixed(1)} ${py(cross[k + 1][1]).toFixed(1)}`;
+    }
+    svg += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="${li === levels.length - 1 ? 1.4 : .75}" opacity="${.45 + li * .08}"/>`;
+  });
+  svg += `<line x1="${x0}" x2="${x1}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--rule)"/><text x="${x0 - 6}" y="${Y(100) + 4}" text-anchor="end" font-size="11">100</text><text x="${x0 - 6}" y="${Y(130) + 4}" text-anchor="end" font-size="11">130</text><text x="${x0 - 6}" y="${Y(70) + 4}" text-anchor="end" font-size="11">70</text>`;
+  svg += axisX(x0, x1, y1, monthTicks(X), (Q) => MNAME[Q.m].slice(0, 1));
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ VIII. True form (Kalman local-level filter)
+function kalman(pts, q = 1.6, r = 15 ** 2) {
+  let x = 100, P = 15 ** 2, last = pts[0]?.i ?? 0; const out = [];
+  for (const s of pts) { P += q * Math.max(0, s.i - last); last = s.i; const K = P / (P + r); x += K * (s.fs - x); P *= (1 - K); out.push({ i: s.i, x, P }); }
+  return out;
+}
+function formPlate(M) {
+  const W = 560, H = 270, x0 = 40, x1 = W - 12, y0 = 14, y1 = H - 34;
+  const X = (i) => x0 + (i / DAYS) * (x1 - x0), Y = (v) => y1 - ((v - 70) / 60) * (y1 - y0);
+  const pts = S.filter((s) => s.fs != null && (PILF.form < 0 || s.p === PILF.form)), kf = kalman(pts);
+  let svg = svgOpen(W, H, 'True form: a Kalman-filtered Field score with an 80% band');
+  svg += monthBand(M, X, y0, y1);
+  [80, 100, 120].forEach((v) => { svg += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)" stroke-width="${v === 100 ? 1 : .5}"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11">${v}</text>`; });
+  const up = kf.map((k) => `${X(k.i).toFixed(1)},${Y(Math.min(130, k.x + 1.28 * Math.sqrt(k.P))).toFixed(1)}`), dn = kf.map((k) => `${X(k.i).toFixed(1)},${Y(Math.max(70, k.x - 1.28 * Math.sqrt(k.P))).toFixed(1)}`).reverse();
+  svg += `<polygon points="${up.concat(dn).join(' ')}" fill="var(--ink)" opacity=".1"/>`;
+  for (const s of pts) svg += `<g>${glyph(s.p, X(s.i), Y(Math.max(70, Math.min(130, s.fs))), 1.5, 'opacity=".55"')}${tip(s)}</g>`;
+  svg += `<polyline points="${kf.map((k) => `${X(k.i).toFixed(1)},${Y(k.x).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  const end = kf[kf.length - 1]; if (end) svg += `<text x="${x1}" y="${Y(end.x + 1.28 * Math.sqrt(end.P)) - 8}" text-anchor="end" font-size="13" class="t-ink halo" font-weight="600">${Math.round(end.x)} ± ${Math.round(1.28 * Math.sqrt(end.P))}</text>`;
+  svg += axisX(x0, x1, y1, monthTicks(X), (Q) => MNAME[Q.m].slice(0, 1));
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ IX. Chapters (optimal partitioning, BIC-style penalty)
+function chapters(p) {
+  const wk = []; for (let w = 0; w * 7 < DAYS; w++) { const v = S.filter((s) => s.fs != null && s.p === p && Math.floor(s.i / 7) === w).map((s) => s.fs); if (v.length) wk.push({ w, y: mean(v) }); }
+  const n = wk.length, y = wk.map((o) => o.y), cs = [0], cs2 = [0];
+  y.forEach((v, k) => { cs.push(cs[k] + v); cs2.push(cs2[k] + v * v); });
+  const cost = (a, b) => { const m = b - a, s = cs[b] - cs[a]; return cs2[b] - cs2[a] - s * s / m; };
+  const diffs = y.slice(1).map((v, k) => Math.abs(v - y[k])).sort((a, b) => a - b), sig = (diffs[Math.floor(diffs.length / 2)] * 1.4826) / Math.SQRT2;
+  const beta = 2.2 * sig * sig * Math.log(n), MINL = 3, F = [-beta], back = [0];
+  for (let t = 1; t <= n; t++) { F[t] = Infinity; for (let s = 0; s <= t - MINL; s++) { if (s > 0 && s < MINL) continue; const v = F[s] + cost(s, t) + beta; if (v < F[t]) { F[t] = v; back[t] = s; } } }
+  const segs = []; let t = n; while (t > 0) { const s = back[t]; segs.unshift({ a: s, b: t, m: (cs[t] - cs[s]) / (t - s) }); t = s; }
+  return { wk, segs };
+}
+function chapterPlate(M) {
+  const W = 560, H = 270, x0 = 40, x1 = W - 12, y0 = 14, y1 = H - 34, p = PILF.chap;
+  const X = (i) => x0 + (i / DAYS) * (x1 - x0), Y = (v) => y1 - ((v - 70) / 60) * (y1 - y0);
+  const { wk, segs } = chapters(p);
+  let svg = svgOpen(W, H, `Chapters of ${PIL[p]}: weekly Field score split where the level changed`);
+  svg += monthBand(M, X, y0, y1);
+  [80, 100, 120].forEach((v) => { svg += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)" stroke-width="${v === 100 ? 1 : .5}"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11">${v}</text>`; });
+  svg += `<polyline points="${wk.map((o) => `${X(o.w * 7 + 3).toFixed(1)},${Y(Math.max(70, Math.min(130, o.y))).toFixed(1)}`).join(' ')}" fill="none" stroke="${col(p)}" stroke-width="1" opacity=".7"/>`;
+  wk.forEach((o) => { svg += glyph(p, X(o.w * 7 + 3), Y(Math.max(70, Math.min(130, o.y))), 2.2); });
+  segs.forEach((g, k) => {
+    const xa = X(wk[g.a].w * 7), xb = X(wk[g.b - 1].w * 7 + 7), yy = Y(g.m);
+    svg += `<line x1="${xa.toFixed(1)}" x2="${xb.toFixed(1)}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="var(--ink)" stroke-width="2.2"/>`;
+    if (k) svg += `<line x1="${xa.toFixed(1)}" x2="${xa.toFixed(1)}" y1="${y0}" y2="${y1}" stroke="var(--ink)" stroke-width=".7"/>`;
+    svg += `<text x="${((xa + xb) / 2).toFixed(1)}" y="${y0 + 14}" text-anchor="middle" font-size="16" class="t-ink serif" font-weight="600">${roman(k + 1)}</text>`;
+  });
+  svg += axisX(x0, x1, y1, monthTicks(X), (Q) => MNAME[Q.m].slice(0, 1));
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ X. Tide (Banister fitness–fatigue)
+function tideSeries() { const a = 1 - Math.exp(-1 / 42), b = 1 - Math.exp(-1 / 7); let F = 0, G = 0; return LOAD.map((L, i) => { F += (L - F) * a; G += (L - G) * b; return { i, F, G, form: F - G }; }); }
+function tide(M) {
+  const W = 560, H = 300, x0 = 44, x1 = W - 12, T = tideSeries(), top = 14, mid = 190, bot = H - 34;
+  const X = (i) => x0 + (i / DAYS) * (x1 - x0), mx = Math.max(...T.map((t) => Math.max(t.F, t.G))), Y = (v) => mid - (v / mx) * (mid - top);
+  const fm = Math.max(...T.map((t) => Math.abs(t.form))), YF = (v) => (mid + 18 + bot - 10) / 2 - (v / fm) * ((bot - 10 - mid - 18) / 2);
+  let svg = svgOpen(W, H, 'Tide: fitness (42-day) and fatigue (7-day) from daily load, and form = fitness − fatigue');
+  svg += monthBand(M, X, top, bot);
+  svg += `<line x1="${x0}" x2="${x1}" y1="${mid}" y2="${mid}" stroke="var(--rule)"/>`;
+  svg += `<polyline points="${T.map((t) => `${X(t.i).toFixed(1)},${Y(t.G).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width=".8" opacity=".55"/>`;
+  svg += `<polyline points="${T.map((t) => `${X(t.i).toFixed(1)},${Y(t.F).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  svg += `<text x="${x0 + 4}" y="${top + 10}" font-size="12" class="halo">fitness (bold) · fatigue (thin) · load units</text>`;
+  svg += `<line x1="${x0}" x2="${x1}" y1="${YF(0)}" y2="${YF(0)}" stroke="var(--rule)"/><text x="${x0 - 6}" y="${YF(0) + 4}" text-anchor="end" font-size="11">0</text><text x="${x0 + 4}" y="${mid + 30}" font-size="12" class="halo">form: fresh above the line, tired below</text>`;
+  svg += `<polyline points="${T.map((t) => `${X(t.i).toFixed(1)},${YF(t.form).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.2"/>`;
+  svg += axisX(x0, x1, bot, monthTicks(X), (Q) => MNAME[Q.m].slice(0, 1));
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ XI. Rhythm (circular statistics)
+function circ(hours) { const th = hours.map((h) => (h / 24) * 2 * Math.PI), C = mean(th.map(Math.cos)), Sn = mean(th.map(Math.sin)); let a = Math.atan2(Sn, C); if (a < 0) a += 2 * Math.PI; return { R: Math.hypot(C, Sn), h: (a / (2 * Math.PI)) * 24, n: hours.length }; }
+function rhythm(M) {
+  const W = 400, C = 200, ms = inMonth(M), N = M.d1 - M.d0 + 1, Rmax = 160;
+  const pos = (h, r) => [C + r * Math.sin((h / 24) * 2 * Math.PI), C - r * Math.cos((h / 24) * 2 * Math.PI)];
+  let svg = svgOpen(W, W, `Rhythm clock for ${MNAME[M.m]}: when each session started, and each pillar's mean time`);
+  svg += `<circle cx="${C}" cy="${C}" r="${Rmax}" fill="none" stroke="var(--ink)" stroke-width=".9"/><circle cx="${C}" cy="${C}" r="${Rmax / 2}" fill="none" stroke="var(--rule)" stroke-width=".6"/>`;
+  for (let h = 0; h < 24; h++) { const [a, b] = pos(h, Rmax), [c, d] = pos(h, Rmax - (h % 6 ? 5 : 11)); svg += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--ink)" stroke-width=".7"/>`; if (h % 6 === 0) { const [tx, ty] = pos(h, Rmax + 16); svg += `<text x="${tx}" y="${ty + 4}" text-anchor="middle" font-size="12">${h}:00</text>`; } }
+  for (const s of ms) { const [x, y] = pos(s.hour, 30 + ((s.i - M.d0) / N) * (Rmax - 40)); svg += `<g>${glyph(s.p, x, y, 2.6)}${tip(s)}</g>`; }
+  const out = [];
+  for (let p = 0; p < 5; p++) {
+    const hs = ms.filter((s) => s.p === p).map((s) => s.hour); if (hs.length < 2) continue;
+    const c = circ(hs), [x, y] = pos(c.h, c.R * Rmax);
+    svg += `<line x1="${C}" y1="${C}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col(p)}" stroke-width="2"/>${glyph(p, x, y, 4.2)}`;
+    out.push({ p, ...c });
+  }
+  svg += `<circle cx="${C}" cy="${C}" r="2.4" fill="var(--ink)"/>`;
+  rhythm.last = out;
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ XII. Proportion (compositional data, Aitchison distance)
+const TARGET = [0.26, 0.30, 0.16, 0.20, 0.08];
+function clr(x) { const z = x.map((v) => Math.max(v, 1e-3)), t = sum(z), y = z.map((v) => v / t), g = Math.exp(mean(y.map(Math.log))); return y.map((v) => Math.log(v / g)); }
+const aitch = (a, b) => Math.sqrt(sum(clr(a).map((v, k) => (v - clr(b)[k]) ** 2)));
+function proportion(M) {
+  const W = 560, rowH = 22, top = 30, H = top + MONTHS.length * rowH + 30, x0 = 46, x1 = 410, dx0 = 438, dx1 = W - 14;
+  let svg = svgOpen(W, H, 'Proportion: each month\'s time by pillar, and its Aitchison distance from the planned proportion');
+  const rows = MONTHS.map((Q) => { const m = PIL.map((_, p) => sum(inMonth(Q).filter((s) => s.p === p).map((s) => s.min))); return { Q, m, d: aitch(m.map((v) => v + 15), TARGET) }; });
+  const dmax = Math.max(...rows.map((r) => r.d), 1);
+  svg += `<text x="${x0}" y="${top - 12}" font-size="12">Share of minutes</text><text x="${dx0}" y="${top - 12}" font-size="12">Distance from plan</text>`;
+  const D = (v) => dx0 + (v / dmax) * (dx1 - dx0);
+  svg += `<line x1="${dx0}" x2="${dx0}" y1="${top - 4}" y2="${top + MONTHS.length * rowH}" stroke="var(--rule)"/>`;
+  // planned proportion as the reference strip
+  rows.forEach((r, k) => {
+    const y = top + k * rowH, t = sum(r.m) || 1, on = r.Q === M; let x = x0;
+    r.m.forEach((v, p) => { const w = (v / t) * (x1 - x0); if (w > 2.5) svg += `<rect x="${x.toFixed(1)}" y="${y + 4}" width="${(w - 2).toFixed(1)}" height="${rowH - 9}" fill="${col(p)}" opacity="${on ? 1 : .55}"><title>${MNAME[r.Q.m]} · ${PIL[p]} · ${Math.round(v / t * 100)}%</title></rect>`; x += w; });
+    svg += `<text x="${x0 - 6}" y="${y + rowH - 7}" text-anchor="end" font-size="12" class="${on ? 't-ink' : ''}" font-weight="${on ? 600 : 400}">${MNAME[r.Q.m].slice(0, 3)}</text>`;
+    svg += `<line x1="${dx0}" x2="${D(r.d).toFixed(1)}" y1="${y + rowH / 2}" y2="${y + rowH / 2}" stroke="var(--ink)" stroke-width="${on ? 2 : 1}" opacity="${on ? 1 : .6}"/><circle cx="${D(r.d).toFixed(1)}" cy="${y + rowH / 2}" r="${on ? 3.2 : 2.2}" fill="var(--ink)"/>`;
+    if (on) svg += `<text x="${Math.min(dx1 - 2, D(r.d) + 8).toFixed(1)}" y="${y + rowH / 2 - 6}" text-anchor="${D(r.d) + 30 > dx1 ? 'end' : 'start'}" font-size="12" class="t-ink" font-weight="600">${f1(r.d)}</text>`;
+  });
+  let x = x0; const y = top + MONTHS.length * rowH + 6;
+  TARGET.forEach((v, p) => { const w = v * (x1 - x0); svg += `<rect x="${x.toFixed(1)}" y="${y}" width="${(w - 2).toFixed(1)}" height="5" fill="${col(p)}"/>`; x += w; });
+  svg += `<text x="${x1 + 6}" y="${y + 6}" font-size="11">plan</text>`;
+  proportion.rows = rows;
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ XIII. Hill numbers
+function hillOf(mins, q) { const t = sum(mins); const p = mins.filter((v) => v > 0).map((v) => v / t); if (!p.length) return 0; if (Math.abs(q - 1) < 1e-6) return Math.exp(-sum(p.map((v) => v * Math.log(v)))); return sum(p.map((v) => v ** q)) ** (1 / (1 - q)); }
+const SPORTS = [...new Set(S.map((s) => s.sport))];
+const sportMins = (Q) => SPORTS.map((sp) => sum(inMonth(Q).filter((s) => s.sport === sp).map((s) => s.min)));
+function hill(M) {
+  const W = 560, H = 260, x0 = 40, x1 = W - 150, y0 = 18, y1 = H - 36, qs = []; for (let q = 0; q <= 3.001; q += .05) qs.push(q);
+  const X = (q) => x0 + (q / 3) * (x1 - x0), Y = (v) => y1 - (v / SPORTS.length) * (y1 - y0);
+  let svg = svgOpen(W, H, `Diversity profile: effective number of sports for each month, ${MNAME[M.m]} in bold`);
+  for (let v = 1; v <= SPORTS.length; v++) svg += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)" stroke-width=".5"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11">${v}</text>`;
+  MONTHS.forEach((Q) => { if (Q === M) return; const m = sportMins(Q); svg += `<polyline points="${qs.map((q) => `${X(q).toFixed(1)},${Y(hillOf(m, q)).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width=".6" opacity=".35"/>`; });
+  const m = sportMins(M);
+  svg += `<polyline points="${qs.map((q) => `${X(q).toFixed(1)},${Y(hillOf(m, q)).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.2"/>`;
+  [0, 1, 2].forEach((q) => { svg += `<circle cx="${X(q)}" cy="${Y(hillOf(m, q))}" r="3.4" fill="var(--ink)"/>`; });
+  svg += axisX(x0, x1, y1, [0, 1, 2, 3].map((q) => [q, X(q)]), (q) => (q === 0 ? 'q = 0 · count' : q === 1 ? '1 · Shannon' : q === 2 ? '2 · Simpson' : '3'));
+  const D1 = hillOf(m, 1);
+  svg += `<text x="${W - 12}" y="${y0 + 46}" text-anchor="end" font-size="52" class="t-ink serif" font-weight="600">${f1(D1)}</text><text x="${W - 12}" y="${y0 + 70}" text-anchor="end" font-size="13">effective sports</text><text x="${W - 12}" y="${y0 + 88}" text-anchor="end" font-size="13">of ${m.filter((v) => v).length} played</text>`;
+  hill.D1 = D1; hill.n = m.filter((v) => v).length;
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ XIV. Laurels (records vs harmonic expectation)
+function laurels(M) {
+  const W = 560, H = 260, x0 = 40, x1 = W - 12, y0 = 14, y1 = H - 34, pts = S.filter((s) => s.raw != null);
+  let act = 0, exp = 0; const A = [], E = [];
+  for (const s of pts) { if (s.nth > 1) exp += 1 / s.nth; if (s.record) act++; A.push({ i: s.i, v: act, s }); E.push({ i: s.i, v: exp }); }
+  const X = (i) => x0 + (i / DAYS) * (x1 - x0), mx = Math.max(act, exp) * 1.08, Y = (v) => y1 - (v / mx) * (y1 - y0);
+  let svg = svgOpen(W, H, 'Laurels: personal records earned against the number expected by chance alone');
+  svg += monthBand(M, X, y0, y1);
+  for (let v = 10; v < mx; v += 10) svg += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)" stroke-width=".5"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11">${v}</text>`;
+  svg += `<polyline points="${E.map((e) => `${X(e.i).toFixed(1)},${Y(e.v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/>`;
+  svg += `<path d="${A.map((a, k) => `${k ? 'H' + X(a.i).toFixed(1) + 'V' : 'M' + X(a.i).toFixed(1) + ' '}${Y(a.v).toFixed(1)}`).join('')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  A.filter((a) => a.s.record).forEach((a) => { svg += `<g>${glyph(a.s.p, X(a.i), Y(a.v), 2.3)}${tip(a.s)}</g>`; });
+  svg += `<text x="${x1}" y="${Y(act) - 8}" text-anchor="end" font-size="13" class="t-ink halo" font-weight="600">${act} earned</text><text x="${x1}" y="${Y(exp) + 18}" text-anchor="end" font-size="12" class="halo">${f1(exp)} expected by chance</text>`;
+  svg += axisX(x0, x1, y1, monthTicks(X), (Q) => MNAME[Q.m].slice(0, 1));
+  const inM = pts.filter((s) => s.i >= M.d0 && s.i <= M.d1); laurels.m = { act: inM.filter((s) => s.record).length, exp: sum(inM.filter((s) => s.nth > 1).map((s) => 1 / s.nth)) };
+  laurels.tot = { act, exp };
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ XV. Spectrum (periodogram of daily load)
+function spectrum(M) {
+  const W = 560, H = 250, x0 = 40, x1 = W - 24, y0 = 30, y1 = H - 36, m = mean(LOAD), periods = [];
+  for (let p = 2; p <= 60; p *= 1.012) periods.push(p);
+  const pow = periods.map((p) => { let re = 0, im = 0; LOAD.forEach((v, n) => { re += (v - m) * Math.cos(2 * Math.PI * n / p); im += (v - m) * Math.sin(2 * Math.PI * n / p); }); return (re * re + im * im) / LOAD.length; });
+  const mx = Math.max(...pow), lx = (p) => x0 + (Math.log(p / 2) / Math.log(30)) * (x1 - x0), Y = (v) => y1 - (v / mx) * (y1 - y0);
+  let svg = svgOpen(W, H, 'Spectrum of daily training load: the strongest rhythms by period in days');
+  svg += `<polyline points="${periods.map((p, k) => `${lx(p).toFixed(1)},${Y(pow[k]).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>`;
+  // label local peaks above 18% of max
+  const peaks = [];
+  for (let k = 1; k < pow.length - 1; k++) if (pow[k] > pow[k - 1] && pow[k] >= pow[k + 1] && pow[k] > .18 * mx) peaks.push({ p: periods[k], v: pow[k] });
+  peaks.sort((a, b) => b.v - a.v).slice(0, 4).forEach((pk) => { svg += `<circle cx="${lx(pk.p).toFixed(1)}" cy="${Y(pk.v).toFixed(1)}" r="3" fill="var(--ink)"/><text x="${lx(pk.p).toFixed(1)}" y="${(Y(pk.v) - 8).toFixed(1)}" text-anchor="middle" font-size="12" class="t-ink">${f1(pk.p)} d</text>`; });
+  spectrum.peaks = peaks.sort((a, b) => b.v - a.v);
+  svg += axisX(x0, x1, y1, [2, 3.5, 7, 14, 28, 60].map((p) => [p, lx(p)]), (p) => `${p} d`);
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ XVI. Odds of improvement (Normal posterior of the month's mean)
+const Phi = (x) => { const t = 1 / (1 + .2316419 * Math.abs(x)), d = .3989423 * Math.exp(-x * x / 2), p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
+function odds(M) {
+  const W = 560, H = 240, x0 = 24, x1 = W - 24, y0 = 30, y1 = H - 36, k = MONTHS.indexOf(M), P = k > 0 ? MONTHS[k - 1] : null, p = PILF.chap;
+  const get = (Q) => { const v = inMonth(Q).filter((s) => s.p === p && s.fs != null).map((s) => s.fs); return { n: v.length, m: mean(v), se: v.length > 1 ? sd(v) / Math.sqrt(v.length) : 15 }; };
+  let svg = svgOpen(W, H, `Odds that ${PIL[p]} improved from last month`);
+  if (!P) { odds.pr = null; return svg + `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14">Pick a later month to compare.</text></svg>`; }
+  const a = get(P), b = get(M), lo = Math.min(a.m - 4 * a.se, b.m - 4 * b.se), hi = Math.max(a.m + 4 * a.se, b.m + 4 * b.se);
+  const X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0), dens = (o, v) => Math.exp(-0.5 * ((v - o.m) / o.se) ** 2) / o.se, top = Math.max(1 / a.se, 1 / b.se), Y = (d) => y1 - (d / top) * (y1 - y0);
+  const curve = (o, sw, op) => { let d = ''; for (let j = 0; j <= 160; j++) { const v = lo + (j / 160) * (hi - lo); d += `${j ? 'L' : 'M'}${X(v).toFixed(1)} ${Y(dens(o, v)).toFixed(1)}`; } return `<path d="${d}" fill="none" stroke="${col(p)}" stroke-width="${sw}" opacity="${op}"/>`; };
+  svg += curve(a, 1, .55) + curve(b, 2.2, 1);
+  svg += `<text x="${X(a.m)}" y="${Y(1 / a.se) - 8}" text-anchor="middle" font-size="12">${MNAME[P.m].slice(0, 3)}</text><text x="${X(b.m)}" y="${Y(1 / b.se) - 8}" text-anchor="middle" font-size="12" class="t-ink" font-weight="600">${MNAME[M.m].slice(0, 3)}</text>`;
+  const ticks = []; for (let v = Math.ceil(lo / 5) * 5; v <= hi; v += 5) ticks.push([v, X(v)]);
+  svg += axisX(x0, x1, y1, ticks);
+  odds.pr = a.n && b.n ? Phi((b.m - a.m) / Math.sqrt(a.se ** 2 + b.se ** 2)) : null;
+  return svg + '</svg>';
+}
+
+// ------------------------------------------------------------------ plates: text, maths, findings
+const PLATES = [
+  { id: 'coin', name: 'The coin', draw: (M) => coin(M), month: true,
+    tex: String.raw`\begin{aligned}r(\theta)&=R_0+\sum_{k=1}^{7}\frac{|X_k|}{N}\cos\!\left(k\theta+\arg X_k\right)\\ X_k&=\sum_{n=0}^{N-1}(L_n-\bar L)\,e^{-2\pi i kn/N}\end{aligned}`,
+    what: 'The month\'s daily load is turned into a Fourier series and drawn as a closed outline, like the edge of a struck coin. Heavy weeks bulge it; a rest week pulls it in. The rim carries one bead per session, and the legend is inscribed around the edge.',
+    why: 'Unique to every person and month, instantly recognisable as "yours", and as calm as an ancient drachma. The best candidate for the monthly share card.',
+    find: (M) => { const ms = inMonth(M); return `${MNAME[M.m]} ${M.y}: ${ms.length} sessions struck into one seal.`; }, data: 'Yes', build: 'S', share: 'Very high' },
+  { id: 'sun', name: 'The sunflower', draw: (M) => sunflower(M),
+    tex: String.raw`\theta_n=n\cdot 137.508^\circ,\qquad r_n=c\sqrt{n}\qquad\text{(Vogel, 1979)}`,
+    what: 'Every session of the year placed by the golden angle, oldest at the centre, newest at the rim. Dot size is load. The chosen month lights up in its pillars\' colours; the rest of the year stays in ink.',
+    why: 'Phyllotaxis packs hundreds of sessions without overlap into a shape people find beautiful on sight. A year poster or app icon in waiting.',
+    find: (M) => `${S.length} sessions in a year; ${inMonth(M).length} of them in ${MNAME[M.m]}.`, data: 'Yes', build: 'S', share: 'High' },
+  { id: 'sky', name: 'The sky', draw: (M) => sky(M), month: true,
+    tex: String.raw`\begin{aligned}m&=m_0-2.5\log_{10}\frac{F}{F_0},\quad F=e^{z}\\ \Rightarrow\ m&=m_0-1.086\,z,\quad z=\frac{\text{Field}-100}{15}\end{aligned}`,
+    what: 'An astrolabe of the month. Angle is the day, distance from the centre is the time of day (morning inside), and each session is a star whose brightness follows the astronomers\' magnitude scale from its Field score. Each pillar\'s sessions join into a constellation.',
+    why: 'Turns "good sessions" into bright stars, which needs no explaining. Fits the ancient + technical brand exactly.',
+    find: (M) => { const b = inMonth(M).filter((s) => s.fs != null).sort((a, c) => c.fs - a.fs)[0]; return b ? `Brightest star: ${b.title} on ${b.d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, Field ${b.fs}.` : 'A quiet sky.'; }, data: 'Yes', build: 'M', share: 'High' },
+  { id: 'codex', name: 'The codex page', draw: (M) => codex(M), month: true,
+    tex: String.raw`\begin{aligned}\text{monotony}_w&=\frac{\overline{L}_{\text{day}}}{s_{L,\text{day}}}\\ \text{strain}_w&=\Big(\sum_{d\in w}L_d\Big)\times\text{monotony}_w\end{aligned}`,
+    what: 'A calendar page. Each session is a small mark sized by load; rest days are drawn as an open circle, part of the record. Beside each week, Foster\'s monotony: high when every day is the same medium effort, a known pattern before staleness.',
+    why: 'The most familiar shape there is, with one serious number that turns into plain advice: "too even, make the easy days easy".',
+    find: (M) => { const r = Array.from({ length: 7 }, (_, k) => LOAD.slice(M.d0, M.d1 + 1).filter((_, j) => (dayDate(M.d0 + j).getDay() + 6) % 7 === k && LOAD[M.d0 + j] === 0).length); const mx = Math.max(...r); return `Most rest fell on ${['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][r.indexOf(mx)]}. Rest is drawn, not hidden.`; }, data: 'Yes', build: 'S', share: 'Medium' },
+  { id: 'rose', name: 'The rose', draw: (M) => rose(M), month: true,
+    tex: String.raw`A_p\propto \text{minutes}_p,\qquad r_p=\sqrt{\frac{2A_p}{\Delta\theta}},\qquad \Delta\theta=\frac{2\pi}{5}`,
+    what: 'Florence Nightingale\'s coxcomb, one wedge per pillar. Area, not radius, is proportional to time, so the eye isn\'t fooled. The dotted outline is your average of the previous three months.',
+    why: 'A classical figure that shows proportion at a glance, and compares this month with your usual without a second chart.',
+    find: (M) => { const ms = inMonth(M), m = PIL.map((_, p) => sum(ms.filter((s) => s.p === p).map((s) => s.min))); const t = sum(m) || 1; const top = m.indexOf(Math.max(...m)); return `${PIL[top]} took ${Math.round(m[top] / t * 100)}% of the month's time.`; }, data: 'Yes', build: 'S', share: 'High' },
+  { id: 'strata', name: 'The strata', draw: (M) => strata(M),
+    tex: String.raw`\begin{aligned}\hat f(x)&=\frac{1}{nh}\sum_{i=1}^{n}K\!\left(\frac{x-x_i}{h}\right)\\ h&=0.9\,\min\!\left(\hat\sigma,\tfrac{\mathrm{IQR}}{1.34}\right)n^{-1/5}\end{aligned}`,
+    what: 'Twelve ridgelines, one per month, each the smoothed distribution of that month\'s Field scores (kernel density, Silverman\'s bandwidth). Read down the page like rock layers: a ridge leaning right is a month above your normal.',
+    why: 'The whole year on one page, month by month, in thin lines. The classic "Unknown Pleasures" look, earned by the data.',
+    find: (M) => { const v = inMonth(M).map((s) => s.fs).filter((x) => x != null); return v.length ? `${MNAME[M.m]}'s median session: ${Math.round([...v].sort((a, b) => a - b)[Math.floor(v.length / 2)])}.` : ''; }, data: 'Yes', build: 'S', share: 'High' },
+  { id: 'terrain', name: 'The terrain', draw: (M) => terrain(M),
+    tex: String.raw`\begin{aligned}\hat f(t,v)&=\frac{1}{n h_t h_v}\sum_i \phi\!\left(\frac{t-t_i}{h_t}\right)\phi\!\left(\frac{v-v_i}{h_v}\right)\\ \text{contours}&=\{(t,v):\hat f=c_k\}\end{aligned}`,
+    what: 'A two-dimensional density of every session over the year (day by Field score), drawn as contour lines like a survey map. Ridges are stretches of consistent form; a ridge climbing to the right is a season of improvement.',
+    why: 'Your actual climb, drawn as a mountain survey. It ties the data straight to Olympus and the camps.',
+    find: () => 'The year as a survey map: follow the ridge.', data: 'Yes', build: 'M', share: 'High' },
+  { id: 'form', name: 'True form', draw: (M) => formPlate(M), chips: 'form',
+    tex: String.raw`\begin{aligned}x_t&=x_{t-1}+w_t,\; w_t\sim\mathcal N(0,q\,\Delta t)\\ y_t&=x_t+v_t,\; v_t\sim\mathcal N(0,r)\\ K_t&=\frac{P_t^-}{P_t^-+r},\quad x_t\leftarrow x_t^-+K_t(y_t-x_t^-)\end{aligned}`,
+    what: 'A Kalman filter reads every Field score as a noisy glimpse of an underlying "true form" and keeps an honest uncertainty: the band widens through a gap (holiday, illness) and narrows as sessions arrive.',
+    why: 'Replaces "average of last week" with a number that knows how sure it is: "Form 106 ± 4". The ± is a trust feature no rival shows.',
+    find: () => { const pts = S.filter((s) => s.fs != null && (PILF.form < 0 || s.p === PILF.form)), k = kalman(pts).pop(); return k ? `Form now: ${Math.round(k.x)} ± ${Math.round(1.28 * Math.sqrt(k.P))}${PILF.form >= 0 ? ` in ${PIL[PILF.form]}` : ''}.` : ''; }, data: 'Yes', build: 'S', share: 'Medium' },
+  { id: 'chap', name: 'Chapters', draw: (M) => chapterPlate(M), chips: 'chap',
+    tex: String.raw`\begin{aligned}&\min_{\tau_1<\dots<\tau_m}\ \sum_{j=0}^{m}\ \sum_{t=\tau_j}^{\tau_{j+1}-1}\big(y_t-\bar y_j\big)^2+\beta\,m\\ &\beta=2\hat\sigma^2\ln n\end{aligned}`,
+    what: 'Changepoint detection (optimal partitioning, as in PELT) cuts a pillar\'s weekly scores where the level truly shifted, and nowhere else. Each segment is a chapter of the anthology, numbered in Roman numerals. Bayesian online changepoint detection could do the same live, week by week.',
+    why: 'Literally an anthology of chapters. One sentence per chapter is the most digestible form of "what changed this year".',
+    find: () => { const { wk, segs } = chapters(PILF.chap); const g = segs[segs.length - 1]; if (!g) return ''; const d = dayDate(wk[g.a].w * 7); return `${PIL[PILF.chap]}, chapter ${roman(segs.length)}: from ${d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}, level ${Math.round(g.m)}.`; }, data: 'Yes', build: 'M', share: 'Medium' },
+  { id: 'tide', name: 'The tide', draw: (M) => tide(M),
+    tex: String.raw`\begin{aligned}F_t&=F_{t-1}+\left(L_t-F_{t-1}\right)\!\left(1-e^{-1/42}\right)\\ G_t&=G_{t-1}+\left(L_t-G_{t-1}\right)\!\left(1-e^{-1/7}\right)\\ \text{form}_t&=F_t-G_t\end{aligned}`,
+    what: 'Banister\'s fitness–fatigue model from daily load: a slow 42-day tide of fitness, a fast 7-day swell of fatigue, and form as the gap between them. Fresh above the line, tired below.',
+    why: 'Well known among endurance athletes, but never shown for lifters and tennis players together. Use it descriptively, not as a prediction.',
+    find: (M) => { const T = tideSeries(), t = T[M.d1]; return `End of ${MNAME[M.m]}: ${t.form >= 0 ? 'fresh' : 'carrying fatigue'} (form ${Math.round(t.form)}).`; }, data: 'Yes', build: 'S', share: 'Low' },
+  { id: 'rhythm', name: 'The rhythm clock', draw: (M) => rhythm(M), month: true,
+    tex: String.raw`\bar R=\frac1n\Big|\sum_{j=1}^{n}e^{i\theta_j}\Big|,\quad \bar\theta=\arg\sum_j e^{i\theta_j},\quad \theta_j=2\pi\,\frac{\text{hour}_j}{24}`,
+    what: 'A 24-hour clock. Each session sits at its start time (earlier in the month nearer the centre). Each pillar gets a mean-direction arrow from circular statistics: its angle is that pillar\'s typical time, its length how regular it is (1 = always the same time).',
+    why: 'Answers "does training fit my life?" directly: "Strength lives at 7:05, very regular. Tennis drifts." Per-pillar arrows avoid the trap of averaging a 7 am habit with a 6 pm one.',
+    find: () => { const ls = (rhythm.last || []).filter((a) => a.n >= 4).sort((a, b) => b.R - a.R), l = ls[0], w = ls[ls.length - 1]; return l ? `${PIL[l.p]} lives at ${fmtH(l.h)}, regularity ${l.R.toFixed(2)}${w && w !== l ? `; ${PIL[w.p]} drifts most (${w.R.toFixed(2)})` : ''}.` : ''; }, data: 'Yes', build: 'S', share: 'High' },
+  { id: 'prop', name: 'Proportion', draw: (M) => proportion(M),
+    tex: String.raw`\begin{aligned}\operatorname{clr}(x)_i&=\ln\frac{x_i}{g(x)},\quad g(x)=\Big(\prod_{i=1}^{5}x_i\Big)^{1/5}\\ d_A(x,y)&=\big\lVert\operatorname{clr}(x)-\operatorname{clr}(y)\big\rVert_2\end{aligned}`,
+    what: 'Each month\'s time split across the five pillars, against the planned proportion from the Routine page. The distance uses Aitchison geometry, the correct way to compare shares that must add to 100% (used in 24-hour time-use research).',
+    why: '"Excellence, in proportion" as a number: how far this month was from your own design. Zero would be exactly in proportion.',
+    find: (M) => { const r = (proportion.rows || []).find((x) => x.Q === M); return r ? `${MNAME[M.m]} sat ${f1(r.d)} from your planned proportion.` : ''; }, data: 'Yes', build: 'S', share: 'Medium' },
+  { id: 'hill', name: 'Effective sports', draw: (M) => hill(M),
+    tex: String.raw`{}^{q}\!D=\Big(\sum_{i=1}^{S}p_i^{\,q}\Big)^{\frac{1}{1-q}},\qquad {}^{1}\!D=\exp\!\Big(-\sum_i p_i\ln p_i\Big)`,
+    what: 'Hill numbers from ecology measure how many sports you "effectively" played, weighting by time. q = 0 counts every sport; q = 1 (Shannon) counts typical ones; q = 2 (Simpson) counts dominant ones. The bold curve is the chosen month; faint curves are the others.',
+    why: 'A single, quotable identity number: "a 3.4-sport athlete this month". It rewards breadth without rewarding volume.',
+    find: (M) => { hill(M); return `${MNAME[M.m]}: effectively a ${f1(hill.D1)}-sport athlete.`; }, data: 'Yes', build: 'S', share: 'High' },
+  { id: 'laurel', name: 'Laurels', draw: (M) => laurels(M),
+    tex: String.raw`\begin{aligned}\Pr(\text{session } n \text{ is a record})&=\frac1n\\ \Rightarrow\ \mathbb E[R_n]=H_n&=\sum_{k=1}^{n}\frac1k\ \approx\ \ln n+0.577\end{aligned}`,
+    what: 'If you never improved, records would still happen by luck: the n-th attempt is a record with probability 1/n. The dotted line is that expectation, summed over every kind of session; the solid steps are the laurels actually earned.',
+    why: 'Honest celebration: the gap between the lines is real improvement, not luck. "14 laurels this year; 9 would have come by chance."',
+    find: (M) => { laurels(M); return `${laurels.tot.act} laurels this year; ${f1(laurels.tot.exp)} would have come by chance.`; }, data: 'Yes', build: 'S', share: 'Medium' },
+  { id: 'spec', name: 'The spectrum', draw: (M) => spectrum(M),
+    tex: String.raw`P(T)=\frac1N\Big|\sum_{n=0}^{N-1}\big(L_n-\bar L\big)e^{-2\pi i n/T}\Big|^2`,
+    what: 'The year\'s daily load as a signal, decomposed into rhythms. Peaks show the cycles your training actually follows: a weekly schedule appears as a family of peaks (7, 3.5 and 2.3 days, the week and its harmonics), and the four-week block shows up near 28. With gaps in the log, the Lomb–Scargle periodogram does the same job.',
+    why: 'Reveals structure people feel but can\'t see: "your training has a strong 7-day rhythm and a 28-day block cycle". A powerful caption, a plain chart.',
+    find: () => { spectrum(MONTHS[0]); const p = spectrum.peaks || []; return p.length ? `Strongest rhythm: every ${f1(p[0].p)} days${p[1] ? `; then ${f1(p[1].p)}` : ''}.` : ''; }, data: 'Yes', build: 'S', share: 'Low' },
+  { id: 'odds', name: 'Odds of improvement', draw: (M) => odds(M), chips: 'chap',
+    tex: String.raw`\begin{aligned}\mu_M\mid y&\sim\mathcal N\!\Big(\bar y_M,\ \tfrac{s_M^2}{n_M}\Big)\\ \Pr(\mu_M>\mu_{M-1}\mid y)&=\Phi\!\left(\frac{\bar y_M-\bar y_{M-1}}{\sqrt{s_M^2/n_M+s_{M-1}^2/n_{M-1}}}\right)\end{aligned}`,
+    what: 'Two posterior curves for a pillar\'s true monthly level, last month and this. Their overlap becomes one plain probability. With hierarchical shrinkage across months it gets more careful still.',
+    why: 'People understand "87% likely you improved" far better than p-values or ±. It also stops celebrating noise.',
+    find: (M) => { odds(M); return odds.pr == null ? 'Pick a later month to compare.' : `${Math.round(odds.pr * 100)}% likely ${PIL[PILF.chap]} improved on last month.`; }, data: 'Yes', build: 'S', share: 'Medium' },
+];
+
+const IDEAS = [
+  ['Latent "g" across sports (item response theory)', 'Treat each session as a test item with its own difficulty, and estimate one underlying ability across all sports, the way IQ tests estimate g. A principled successor to averaging Field scores.'],
+  ['Rating with deviation (Glicko-2)', 'Give the Field index a rating deviation that grows when you stop training and shrinks as you log. Inactivity becomes uncertainty, not a penalty, which suits "no streaks".'],
+  ['Gaussian-process trends', 'A smooth trend with a credible band that handles irregular gaps naturally, and can separate a long-term career curve from in-season cycles.'],
+  ['Polarisation index', 'Treff\'s PI = log10(Z1 ÷ (Z2 × Z3) × 100) from heart-rate zones. Above 2 is polarised; below means too much middle. Needs per-second heart rate from the Garmin export.'],
+  ['Surprise of a session', 'Self-information, −log2 p, under your own distribution: "the most surprising session of the month" is a natural caption, rare in either direction.'],
+  ['Month archetypes (clustering)', 'Describe each month by its proportion, load and rhythm, then cluster: "a Builder month, like March and June", "a Restorative month". Names people repeat.'],
+  ['Routine as a Markov chain', 'Transition probabilities between session types: "after a hard day you rested 70% of the time". A gentle measure of discipline that never uses streaks.'],
+  ['Return after a break (survival curves)', 'Kaplan–Meier curves of days until the next session after illness or holiday: "you usually return within 4 days". Kind, and useful.'],
+  ['Lorenz curve and Gini of effort', 'How unevenly load is spread across days. Complements monotony: a few huge days versus many medium ones.'],
+  ['Extreme-value odds of a record', 'Fit a generalised extreme value distribution to recent bests and estimate the chance of a new laurel next session.'],
+  ['Smallest worthwhile change', 'Hopkins\' rule of thumb: about half the typical session-to-session variation. Only call a change "real" when it clears this, and say so in the caption.'],
+  ['Mutual information with sleep', 'Once Health data arrives, which signals actually predict a good session for you: sleep, resting heart rate, time of day. Shown as a ranked list.'],
+];
+
+// ------------------------------------------------------------------ render
+const grid = $('#grid');
+grid.innerHTML = PLATES.map((p, k) => `<article class="plate" id="plate-${p.id}">
+  <div class="no">Plate ${roman(k + 1)}</div><h3>${p.name}</h3>
+  <p class="find" id="find-${p.id}"></p>
+  ${p.chips ? `<div class="chips" role="group" aria-label="Pillar" data-chips="${p.chips}"></div>` : ''}
+  <div class="fig" id="fig-${p.id}"></div>
+  <div class="math"><span class="tex" data-tex="${esc(p.tex)}"></span></div>
+  <p>${p.what}</p><p><b>Why it lands.</b> ${p.why}</p>
+  <div class="meta"><span>Data now: <b>${p.data}</b></span><span>Build: <b>${{ S: 'small', M: 'medium', L: 'large' }[p.build]}</b></span><span>Share value: <b>${p.share}</b></span></div>
+</article>`).join('');
+$('#ideas').innerHTML = IDEAS.map(([t, d]) => `<div><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join('');
+$('#cmp tbody').innerHTML = PLATES.map((p, k) => `<tr><td>${roman(k + 1)}. ${esc(p.name)}</td><td>${esc(p.why.split('.')[0])}</td><td>${p.data}</td><td>${{ S: 'Small', M: 'Medium', L: 'Large' }[p.build]}</td><td>${p.share}</td></tr>`).join('');
+$('#legend').innerHTML = PIL.map((n, p) => `<span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${glyph(p, 7, 7.5, 4.5)}</svg>${n}</span>`).join('');
+$('#picker').innerHTML = MONTHS.map((Q, k) => `<button type="button" data-mi="${k}" aria-pressed="${k === MI}" aria-label="${MNAME[Q.m]} ${Q.y}">${MNAME[Q.m].slice(0, 3)}</button>`).join('');
+function chipsHtml(which) { const opts = which === 'form' ? [[-1, 'All'], [0, 'Strength'], [1, 'Endurance'], [2, 'Speed'], [3, 'Skill']] : [[0, 'Strength'], [1, 'Endurance'], [2, 'Speed'], [3, 'Skill']]; return opts.map(([v, n]) => `<button type="button" data-pf="${which}" data-v="${v}" aria-pressed="${PILF[which] === v}">${n}</button>`).join(''); }
+function draw() {
+  const M = MONTHS[MI];
+  $('#heroCoin').innerHTML = coin(M, true);
+  for (const p of PLATES) {
+    try {
+      const fig = document.getElementById('fig-' + p.id);
+      fig.innerHTML = p.draw(M);
+      document.getElementById('find-' + p.id).textContent = p.find(M);
+    } catch (e) { console.error(p.id, e); }
+  }
+  document.querySelectorAll('[data-chips]').forEach((el) => { el.innerHTML = chipsHtml(el.dataset.chips); });
+  document.querySelectorAll('#picker button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.mi === MI)));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mi != null) { MI = +b.dataset.mi; draw(); }
+  else if (b.dataset.pf) { PILF[b.dataset.pf] = +b.dataset.v; draw(); }
+});
+document.addEventListener('keydown', (e) => {
+  if (!e.target.closest('#picker') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  MI = Math.max(0, Math.min(MONTHS.length - 1, MI + (e.key === 'ArrowRight' ? 1 : -1))); draw();
+  document.querySelector(`#picker button[data-mi="${MI}"]`)?.focus();
+});
+draw();
+document.querySelectorAll('[data-tex]').forEach((el) => {
+  try { if (window.katex) katex.render(el.dataset.tex, el, { displayMode: true, throwOnError: false }); else el.textContent = el.dataset.tex; }
+  catch (e) { el.textContent = el.dataset.tex; }
+});
+}
+</script>
+</body>
+</html>
