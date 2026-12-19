@@ -7,7 +7,6 @@
 // from, otherwise by sport.
 
 import { sportById } from './sports.js';
-import { addDays } from './fieldscore.js';
 
 // The training mix: where the time goes.
 export const KINDS = [
@@ -70,40 +69,4 @@ export function mixOf(w, minutes = (w.durationSec || 0) / 60) {
   out[k] += minutes * (1 - a);
   out.accessory += minutes * a;
   return out;
-}
-
-// The routine's planned minutes per week, by kind.
-export function planMix(templates) {
-  const out = { endurance: 0, strength: 0, technique: 0, accessory: 0 };
-  for (const t of templates) {
-    const n = (t.days || []).length;
-    if (!n || !t.durationMin) continue;
-    const m = mixOf(t, t.durationMin * n);
-    for (const k in out) out[k] += m[k];
-  }
-  return out;
-}
-
-// One week of the plan against what was done. weekStartMs is a Monday at midnight.
-// Returns 7 days: { dayMs, planned: [{ t, w }], extra: [w] }.
-export function matchWeek(templates, workouts, weekStartMs) {
-  const days = [];
-  for (let i = 0; i < 7; i++) {
-    const dayMs = addDays(weekStartMs, i), end = addDays(weekStartMs, i + 1);
-    const ws = workouts.filter((w) => w.startMs >= dayMs && w.startMs < end).sort((a, b) => a.startMs - b.startMs);
-    // A workout is on the plan from the day it was written, so a new one doesn't mark past weeks as missed.
-    const planned = templates.filter((t) => (t.days || []).includes(i) && !(t.createdMs >= end)).map((t) => ({ t, w: null }));
-    const used = new Set();
-    for (const p of planned) {
-      const w = ws.find((x) => !used.has(x.id) && x.templateId === p.t.id);
-      if (w) { p.w = w; used.add(w.id); }
-    }
-    for (const p of planned) {
-      if (p.w) continue;
-      const w = ws.find((x) => !used.has(x.id) && !x.templateId && x.sport === p.t.sport);
-      if (w) { p.w = w; used.add(w.id); }
-    }
-    days.push({ dayMs, planned, extra: ws.filter((w) => !used.has(w.id)) });
-  }
-  return days;
 }

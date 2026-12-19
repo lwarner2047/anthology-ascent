@@ -24,6 +24,8 @@ service cloud.firestore {
           && request.resource.data.size() < 40;
       }
 
+      // Goals. 'run' is any time over a distance (with a sport: run, swim, bike…),
+      // 'lift' a heavier single lift, 'reps' more reps in one set.
       match /goals/{goalId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
@@ -38,10 +40,14 @@ service cloud.firestore {
               && request.resource.data.exercise is string
               && request.resource.data.targetKg is number
               && request.resource.data.targetKg > 0)
+            || (request.resource.data.kind == 'reps'
+              && request.resource.data.exercise is string
+              && request.resource.data.targetReps is number
+              && request.resource.data.targetReps > 0)
           );
       }
 
-      // Routine workouts: premade sessions placed on days of the week.
+      // Routine workouts: the person's premade sessions. days stays an empty list (no weekly plan).
       match /templates/{templateId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)

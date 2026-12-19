@@ -1,26 +1,27 @@
 // Anthology Ascent: pages, sheets and events.
 import * as store from './store.js';
 import { SPORTS, sportById, MODES } from './sports.js';
-import { scoreAll, weekStart, addDays, MIN_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
-import { DISTANCES, goalStatus, defaultGoalName, fmtRace, parseRace, raceTime, vdot } from './climb.js';
+import { scoreAll, MIN_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
+import { fmtRace, parseRace } from './climb.js';
+import * as G from './goals.js';
 import { garminToWorkouts } from './garmin.js';
-import { KINDS, kindById, intentionsFor, intentionOf, kindOfWorkout, kindOfTemplate, mixOf, planMix, matchWeek } from './routine.js';
+import { KINDS, kindById, intentionsFor, intentionOf, kindOfWorkout, kindOfTemplate } from './routine.js';
 import * as stats from './stats.js';
 import * as charts from './charts.js';
 import { ic, sportIcon } from './icons.js';
 import { createLive } from './live.js';
 import {
   setUnits, esc, distUnit, wUnit, kgTo, toKg, fmtW, upUnit, upTo, fromUp, perUnit, signed, fmtDuration, fmtClock, fmtDist, fmtPace,
-  fmtDate, fmtShort, fmtDayNum, fmtTime, isoWeek, fmtRange, toLocalInput, parseDuration, numOr, titleOf, DAY,
+  fmtDate, fmtShort, fmtDayNum, fmtTime, toLocalInput, parseDuration, numOr, titleOf, DAY,
 } from './fmt.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.0';
+const VERSION = 'v2.1';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
-  routineOffset: 0, tpl: null, goalIdx: 0, filter: 'all', showMonths: 3, form: null, imp: null,
+  tpl: null, goalIdx: 0, filter: 'all', showMonths: 3, form: null, imp: null,
 };
 const scores = () => (state.scores ||= scoreAll(state.workouts, state.profile));
 const invalidate = () => { state.scores = null; };
@@ -97,8 +98,6 @@ function homeView() {
   const fix = needsFix();
   const z = P.fsList.length ? ((P.fsList.reduce((a, b) => a + b, 0) / P.fsList.length - 100) / 15).toFixed(1) : null;
   const all = allFs();
-  const plan = planMix(state.templates), planTot = Object.values(plan).reduce((a, b) => a + b, 0);
-  const planPct = planTot ? Object.fromEntries(KINDS.map((k) => [k.id, (plan[k.id] / planTot) * 100])) : null;
   const last = [...P.list].reverse().slice(0, 8);
   const html = `
   <h1 class="sr-only">Current period</h1>
@@ -114,8 +113,8 @@ function homeView() {
       : empty('Not enough yet', 'Your normal takes shape after a few scored sessions.'))}
   ${sec(6, `Field index · ${dates}`, 'Field index.', 'The 7-day index, day by day around the circle from the top. Thin spokes are single sessions; the red dot is today.',
     `<div class="card">${charts.loopChart(P.loop, P.index, (d) => fmtShort(P.start + d * DAY))}</div><div class="key"><span><i class="thick"></i>7-day index</span><span><i></i>A session</span><span><i class="o"></i>Rest day</span></div>`)}
-  ${sec(7, 'Four kinds · 28 days', 'Training mix.', P.minutes ? (planPct ? 'Where the time went, against the plan in your routine. Rings at 10, 25 and 50%.' : 'Where the time went. Rings at 10, 25 and 50%. Write a routine to see your plan here.') : '',
-    P.minutes ? `<div class="card">${charts.mixChart(P.pct, planPct, P.ticks, P.minutes, KINDS)}</div><div class="key"><span><i class="thick"></i>Your 28 days</span>${planPct ? '<span><i class="d"></i>Routine plan</span>' : ''}</div>`
+  ${sec(7, 'Four kinds · 28 days', 'Training mix.', P.minutes ? 'Where the time went. Rings at 10, 25 and 50%.' : '',
+    P.minutes ? `<div class="card">${charts.mixChart(P.pct, null, P.ticks, P.minutes, KINDS)}</div>`
       : empty('No sessions yet', 'Tap + to start one, or import from Garmin in the menu.'))}
   ${sec(8, 'Last sessions', 'Sessions.', '', last.length ? `<table class="tb"><thead><tr><th>Date</th><th>Session</th><th class="n">Min</th><th class="n">Score</th></tr></thead><tbody>${last.map((w) => {
     const s = sc.get(w.id) || {};
@@ -174,45 +173,30 @@ function historyView() {
 }
 
 // ------------------------------------------------------------ start a session
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dayStart = stats.dayStart;
-const sortedTemplates = () => [...state.templates].sort((a, b) => (Math.min(7, ...(a.days || [])) - Math.min(7, ...(b.days || []))) || (a.createdMs || 0) - (b.createdMs || 0));
-const daysText = (days) => (days?.length ? (days.length === 7 ? 'Every day' : days.map((d) => DAYS[d]).join(' · ')) : 'Not on the week');
+const sortedTemplates = () => [...state.templates].sort((a, b) => (a.createdMs || 0) - (b.createdMs || 0));
 const intentText = (t) => intentionOf(t.sport, t.intention)?.name || sportById(t.sport).name;
 function lastOf(t) {
   return [...state.workouts].filter((w) => w.templateId === t.id || (!w.templateId && w.sport === t.sport && titleOf(w) === t.name)).sort((a, b) => b.startMs - a.startMs)[0] || null;
 }
-function tplLi(t) {
-  const lw = lastOf(t), s = lw ? scores().get(lw.id) || {} : null, k = kindById(kindOfTemplate(t));
-  return `<button type="button" class="li" data-act="live-tpl" data-tpl="${esc(t.id)}"><span class="av">${ic(sportIcon(t.sport, sportById(t.sport).kind), 19)}</span><div><b>${esc(t.name)}</b><span>${esc([intentText(t), t.durationMin ? `${t.durationMin} min` : null, k.name].filter(Boolean).join(' · '))}</span></div><em>${lw ? `${scoreHtml(s)}<small>${esc(fmtDayNum(lw.startMs))}</small>` : '<small>new</small>'}</em>${ic('chev', 16)}</button>`;
+// One routine workout as a list row. act = what a tap does.
+function tplLi(t, act = 'live-tpl') {
+  const lw = lastOf(t), s = lw ? scores().get(lw.id) || {} : null;
+  return `<button type="button" class="li" data-act="${act}" data-tpl="${esc(t.id)}"><span class="av">${ic(sportIcon(t.sport, sportById(t.sport).kind), 19)}</span><div><b>${esc(t.name)}</b><span>${esc([intentText(t), t.durationMin ? `${t.durationMin} min` : null].filter(Boolean).join(' · '))}</span></div><em>${lw ? `${scoreHtml(s)}<small>${esc(fmtDayNum(lw.startMs))}</small>` : '<small>new</small>'}</em>${ic('chev', 16)}</button>`;
 }
+// Routine workouts grouped by kind.
+const tplGroups = (act) => KINDS.map((k) => [k, sortedTemplates().filter((t) => kindOfTemplate(t) === k.id)]).filter(([, a]) => a.length)
+  .map(([k, a]) => `<div class="group"><b>${k.name}</b><span>${a.length}</span></div><div class="list">${a.map((t) => tplLi(t, act)).join('')}</div>`).join('');
 
 function startView() {
-  const now = Date.now(), dow = (new Date().getDay() + 6) % 7;
-  const week = matchWeek(state.templates, state.workouts, weekStart(now));
-  const todays = week[dow].planned;
+  const now = Date.now();
   const head = `<div class="btns" style="margin:6px 0 0;justify-content:space-between"><a class="btn t" href="#/home" style="padding-left:0">${ic('close', 18)}Close</a></div>`;
-  let cards;
-  if (!state.templates.length) {
-    cards = `<div class="today">${lab('Your routine', 1)}<div class="tn">No routine yet.</div><div class="tm">Write your regular workouts once, with their targets. They’ll wait here on their days.</div><div class="tf"><span></span><a class="btn p" href="#/routine">Write a routine</a></div></div>`;
-  } else if (!todays.length) {
-    cards = `<div class="today">${lab(`Today in your routine · ${fmtDayNum(now)}`, 1)}<div class="tn">Rest day.</div><div class="tm">Nothing planned today. Rest. Part of the work.</div></div>`;
-  } else {
-    cards = todays.map(({ t, w }, i) => {
-      const k = kindById(kindOfTemplate(t)), lw = lastOf(t), ls = lw ? scores().get(lw.id) : null;
-      return `<div class="today${w ? ' done' : ''}">${lab(`Today in your routine · ${fmtDayNum(now)}`, i + 1)}
-        <div class="tn">${esc(t.name)}</div><div class="tm">${esc([intentText(t), t.durationMin ? `${t.durationMin} min` : null, k.name].filter(Boolean).join(' · '))}</div>
-        ${t.target ? `<div class="goal">${esc(t.target)}</div>` : ''}
-        <div class="tf"><span>${w ? `Done · ${scoreHtml(scores().get(w.id) || {})}` : ls?.fs != null ? `Last time ${ls.fs}` : ''}</span>
-        ${w ? `<button type="button" class="start" data-act="open" data-id="${esc(w.id)}">${ic('check', 15)}Open</button>` : `<button type="button" class="start" data-act="live-tpl" data-tpl="${esc(t.id)}">${ic('play', 15)}Start</button>`}</div></div>`;
-    }).join('');
-  }
-  const tpls = sortedTemplates().filter((t) => !todays.some((p) => p.t.id === t.id && !p.w));
-  const groups = KINDS.map((k) => [k, tpls.filter((t) => kindOfTemplate(t) === k.id)]).filter(([, a]) => a.length);
-  const html = `<h1 class="sr-only">Start a session</h1>${head}${cards}
-  ${tpls.length ? `<section class="sec">${lab('Or pick from your routine', 2)}<h2 class="hd sm">Your sessions.</h2>${groups.map(([k, a]) => `<div class="group"><b>${k.name}</b><span>${a.length}</span></div><div class="list">${a.map(tplLi).join('')}</div>`).join('')}</section>` : ''}
-  <section class="sec">${lab('Or start one fresh', 3)}<h2 class="hd sm">Fresh.</h2>
-    <div class="chips">${SPORTS.filter((s) => s.id !== 'other').map((s) => `<button type="button" class="chip" data-act="live-sport" data-sport="${s.id}">${ic(sportIcon(s.id, s.kind), 15)}${esc(s.name)}</button>`).join('')}</div>
+  const routine = state.templates.length
+    ? `<section class="sec" style="margin-top:12px">${lab('From your routine', 1)}<h2 class="hd sm">Your workouts.</h2><p class="sub">Tap one to do it live, or to log it after.</p>${tplGroups('start-tpl')}</section>`
+    : `<div class="today">${lab('Your routine', 1)}<div class="tn">No workouts yet.</div><div class="tm">Write the workouts you do, with their targets, and start them from here.</div><div class="tf"><span></span><a class="btn p" href="#/routine">Write a workout</a></div></div>`;
+  const html = `<h1 class="sr-only">Start a session</h1>${head}${routine}
+  <section class="sec">${lab('Or start one fresh', 2)}<h2 class="hd sm">Fresh.</h2>
+    <div class="chips">${SPORTS.filter((s) => s.id !== 'other').map((s) => `<button type="button" class="chip" data-act="start-sport" data-sport="${s.id}">${ic(sportIcon(s.id, s.kind), 15)}${esc(s.name)}</button>`).join('')}</div>
     <div class="list" style="margin-top:16px">
       <button type="button" class="li" data-act="log-past"><span class="av">${ic('edit', 19)}</span><div><b>Log a past session</b><span>Type in one you’ve already done</span></div><em></em>${ic('chev', 16)}</button>
       <button type="button" class="li" data-act="import"><span class="av">${ic('import', 19)}</span><div><b>Import from Garmin</b><span>From an Activities CSV</span></div><em></em>${ic('chev', 16)}</button>
@@ -221,89 +205,62 @@ function startView() {
   return { html, ctx: `<b>${esc(fmtDate(now))}</b>` };
 }
 
+// Live or log: the choice when starting from the Start page.
+function startChoice({ t, sport }) {
+  const sp = sportById(t ? t.sport : sport);
+  const what = t ? [intentText(t), t.durationMin ? `${t.durationMin} min` : null, kindById(kindOfTemplate(t)).name].filter(Boolean).join(' · ') : kindById(sp.kind === 'lift' ? 'strength' : sp.kind === 'sport' ? 'technique' : 'endurance').name;
+  const liveText = sp.kind === 'lift' ? 'Log sets as you go, with a rest timer.' : sp.kind === 'sport' ? 'A running clock and the score as you play.' : 'A running clock, with steps or reps to tap through.';
+  const data = t ? `data-tpl="${esc(t.id)}"` : `data-sport="${esc(sport)}"`;
+  openSheet(`<div class="sheet-top"><span class="lb ink">${t ? 'From your routine' : 'Fresh session'}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+    <h2>${esc(t ? t.name : sp.name)}</h2><p class="why" style="margin-top:2px">${esc(what)}</p>
+    ${t?.target ? `<p class="note">${esc(t.target)}</p>` : ''}
+    <div class="list" style="margin-top:16px">
+      <button type="button" class="li" data-act="${t ? 'live-tpl' : 'live-sport'}" ${data}><span class="av" style="background:var(--ac);color:var(--onac)">${ic('play', 19)}</span><div><b>Start live</b><span>${liveText}</span></div><em></em>${ic('chev', 16)}</button>
+      <button type="button" class="li" data-act="${t ? 'tpl-log' : 'log-sport'}" ${data}><span class="av">${ic('edit', 19)}</span><div><b>Just log it</b><span>${t ? 'Fill in what you did; its targets are already in.' : 'Type in the time, distance and the rest.'}</span></div><em></em>${ic('chev', 16)}</button>
+    </div>`, t ? t.name : sp.name);
+}
+
 // ------------------------------------------------------------ goals
 const CAMPS = [[0, 'Base camp'], [0.25, 'Camp I'], [0.5, 'Camp II'], [0.75, 'Camp III'], [1, 'Summit']];
 const CAMP_SHORT = ['Base', 'Camp I', 'Camp II', 'Camp III', 'Summit'];
-const e1rm = (kg, reps, rir = 0) => kg * (1 + (reps + (rir || 0)) / 30);
 const normName = (s) => String(s || '').trim().toLowerCase();
-
-function liftBest(name, sinceMs) {
-  let best = null;
-  for (const w of state.workouts) {
-    if (w.startMs < sinceMs) continue;
-    for (const ex of w.exercises || []) {
-      if (normName(ex.name) !== normName(name)) continue;
-      for (const s of ex.sets || []) if (s.kg > 0 && s.reps > 0 && s.reps <= 10) { const v = e1rm(s.kg, s.reps, s.rir); if (!best || v > best.kg) best = { kg: v, w }; }
-    }
-  }
-  return best;
-}
-function goalInfo(g) {
-  if (g.kind === 'lift') {
-    const best = liftBest(g.exercise, Date.now() - 60 * DAY);
-    const cur = Math.max(g.startKg, best?.kg || 0);
-    const span = g.targetKg - g.startKg;
-    const progress = span <= 0 ? 1 : Math.max(0, Math.min(1, (cur - g.startKg) / span));
-    return { progress, at: (f) => fmtW(g.startKg + f * span), now: fmtW(cur), nowLabel: 'est. 1RM, last 60 days', start: fmtW(g.startKg), target: fmtW(g.targetKg) };
-  }
-  const st = goalStatus(g, state.workouts);
-  return {
-    progress: st.progress, st,
-    at: (f) => fmtRace(raceTime(g.distanceM, st.startV + f * (st.goalV - st.startV))),
-    now: fmtRace(st.predictedSec), nowLabel: 'predicted, from your best recent run', start: fmtRace(g.startSec), target: fmtRace(g.targetSec),
-  };
-}
+const goalInfo = (g) => G.goalInfo(g, state.workouts, fmtW);
 const nextCamp = (p) => CAMPS.find(([f]) => p < f);
 const campName = (p) => CAMPS.filter(([f]) => p >= f).pop()[1];
-
-// Sessions that moved a goal: each new best, newest first.
-function movers(g) {
-  const out = [];
-  const list = [...state.workouts].sort((a, b) => a.startMs - b.startMs);
-  if (g.kind === 'lift') {
-    let best = g.startKg;
-    for (const w of list) {
-      const ex = (w.exercises || []).find((e) => normName(e.name) === normName(g.exercise));
-      if (!ex) continue;
-      const top = Math.max(0, ...ex.sets.filter((s) => s.kg > 0 && s.reps > 0 && s.reps <= 10).map((s) => e1rm(s.kg, s.reps, s.rir)));
-      const topSet = ex.sets.filter((s) => s.reps > 0).sort((a, b) => (b.kg || 0) - (a.kg || 0))[0];
-      out.push({ w, txt: topSet ? `${topSet.kg ? fmtW(topSet.kg, 1) : 'bw'} × ${topSet.reps}${topSet.rir != null ? `, RIR ${topSet.rir}` : ''}` : '', d: top > best ? kgTo(top - best) : 0, v: top ? fmtW(top) : '–' });
-      if (top > best) best = top;
-    }
-  } else {
-    let best = vdot(g.distanceM, g.startSec);
-    for (const w of list) {
-      if (!(w.sport === 'run' && w.distanceM >= 1000 && w.durationSec >= 240)) continue;
-      const v = vdot(w.distanceM, w.durationSec);
-      out.push({ w, txt: `${fmtDist(w.distanceM, 'run')} in ${fmtClock(w.durationSec)}`, d: v > best ? v - best : 0, v: v.toFixed(1) });
-      if (v > best) best = v;
-    }
-  }
-  return out.filter((m) => m.d > 0).reverse().slice(0, 5).concat(out.filter((m) => !m.d).reverse()).slice(0, 5);
-}
+const fmtSecs = (sec) => (sec < 60 ? `${sec.toFixed(sec < 10 ? 2 : 1)} s` : fmtRace(sec));
 
 function goalsView() {
   const gs = state.goals;
   if (!gs.length) {
     return { ctx: '<b>No climbs</b>', html: `<h1 class="sr-only">Goals</h1><section class="sec" style="margin-top:12px">${lab('Goals', 1)}<h2 class="hd">Set a summit.</h2>
-      <p class="sub">A race time or a lift. Every session is then placed on the way up, camp by camp.</p>
+      <p class="sub">A time over a distance, a heavier lift or more reps. Every session is then placed on the way up, camp by camp.</p>
       <div class="card" style="padding:0;overflow:hidden">${charts.mountain(0.12, ['', '', '', '', ''], '', ['', '', '', '', ''])}</div>
       <div class="btns"><button class="btn p" type="button" data-act="goal-new">${ic('plus', 16)}New goal</button></div></section>` };
   }
-  const i = Math.min(state.goalIdx, gs.length - 1), g = gs[i];
+  const i = Math.min(state.goalIdx, gs.length - 1), g = gs[i], kind = G.goalKind(g);
   const gi = goalInfo(g), p = gi.progress, nc = nextCamp(p);
   const daysLeft = g.targetDateMs ? Math.ceil((g.targetDateMs - Date.now()) / DAY) : null;
   const camps = CAMPS.map(([f]) => (f === 0 ? gi.start : f === 1 ? gi.target : gi.at(f)));
-  const kindLine = g.kind === 'lift' ? `Lift · ${esc(g.exercise)}` : `Run · ${esc(DISTANCES.find((d) => Math.abs(d.m - g.distanceM) < 1)?.name || `${Math.round(g.distanceM)} m`)}`;
+  const kindLine = kind === 'lift' ? `Lift · ${esc(g.exercise)}` : kind === 'reps' ? `Reps · ${esc(g.exercise)}` : `${esc(sportById(G.goalSport(g)).name)} · ${esc(G.distName(g))}`;
   const when = g.targetDateMs ? fmtShort(g.targetDateMs) : 'no date';
   const since = g.createdMs ? Math.max(1, Math.round((Date.now() - g.createdMs) / (7 * DAY))) : null;
-  const mv = movers(g);
+  const mv = G.movers(g, state.workouts, fmtW, kgTo);
   let rest = '';
-  if (g.kind !== 'lift') {
-    rest += sec(6, 'Run goal · zones', 'Training paces.', '', `<table class="tb"><thead><tr><th>Zone</th><th class="n">Now</th><th class="n">At the summit</th></tr></thead><tbody>${gi.st.paces.map((z) => `<tr><td>${esc(z.zone.name)}</td><td class="n">${fmtClock((z.now * perUnit()) / 1000)}</td><td class="n"><b>${fmtClock((z.goal * perUnit()) / 1000)}</b></td></tr>`).join('')}</tbody></table><div class="hint">Per ${distUnit()}. From Jack Daniels’ VDOT and your best run in the last 60 days.</div>`);
+  if (gi.paces) {
+    rest += sec(6, 'Run goal · zones', 'Training paces.', '', `<table class="tb"><thead><tr><th>Zone</th><th class="n">Now</th><th class="n">At the summit</th></tr></thead><tbody>${gi.paces.map((z) => `<tr><td>${esc(z.zone.name)}</td><td class="n">${fmtClock((z.now * perUnit()) / 1000)}</td><td class="n"><b>${fmtClock((z.goal * perUnit()) / 1000)}</b></td></tr>`).join('')}</tbody></table><div class="hint">Per ${distUnit()}. From Jack Daniels’ VDOT and your best run in the last 60 days.</div>`);
+  } else if (kind === 'time') {
+    const sp = G.splitOf(g), per = (t) => fmtSecs((t * sp.m) / g.distanceM);
+    const nowSec = parseRace(gi.now);
+    const rows = [['Now', nowSec], ...CAMPS.slice(1).filter(([f]) => f > p).map(([f, n]) => [n, parseRace(gi.at(f))])];
+    rest += sec(6, 'Even pace', 'Splits.', '', `<table class="tb"><thead><tr><th>Stage</th><th class="n">Time</th><th class="n">${esc(sp.label.replace('per ', 'Per '))}</th></tr></thead><tbody>
+      ${rows.map(([n, t], j) => `<tr><td>${n}</td><td class="n">${esc(G.fmtT(t))}</td><td class="n">${j === rows.length - 1 ? `<b>${per(t)}</b>` : per(t)}</td></tr>`).join('')}</tbody></table>
+      <div class="hint">The even split for each camp on the way to the summit.</div>`);
   }
-  rest += sec(7, 'Newest first', 'What moved you.', '', mv.length ? `<table class="tb"><tbody>${mv.map((m) => `<tr data-act="open" data-id="${esc(m.w.id)}"><td>${fmtDayNum(m.w.startMs)}</td><td>${esc(titleOf(m.w))}<span>${esc(m.txt)}</span></td><td class="n"><b>${m.d ? `+${m.d.toFixed(1)}` : m.v}</b></td></tr>`).join('')}</tbody></table><div class="hint">${g.kind === 'lift' ? `Change in estimated 1RM, ${wUnit()}.` : 'Change in running fitness (VDOT).'}</div>`
-    : empty('Nothing yet', g.kind === 'lift' ? `Log ${esc(g.exercise)} and it shows here.` : 'Log a run of a mile or more and it shows here.'));
+  const unitHint = kind === 'lift' ? `Gain in estimated 1RM, ${wUnit()}.` : kind === 'reps' ? 'More reps than your best before.' : `Seconds off your predicted ${esc(G.distName(g))} time. Efforts at other distances are converted.`;
+  const fmtD = (d) => (kind === 'time' ? `−${fmtSecs(d)}` : kind === 'reps' ? `+${Math.round(d)}` : `+${d.toFixed(1)}`);
+  const emptyText = kind === 'time' ? `Log a ${esc(sportById(G.goalSport(g)).name.toLowerCase())} with a distance and time, or reps near ${esc(G.distName(g))}, and it shows here.` : `Log ${esc(g.exercise)} and it shows here.`;
+  rest += sec(7, 'Newest first', 'What moved you.', '', mv.length ? `<table class="tb"><tbody>${mv.map((m) => `<tr data-act="open" data-id="${esc(m.w.id)}"><td>${fmtDayNum(m.w.startMs)}</td><td>${esc(titleOf(m.w))}<span>${esc(m.txt)}</span></td><td class="n"><b>${m.d ? fmtD(m.d) : esc(m.v)}</b></td></tr>`).join('')}</tbody></table><div class="hint">${unitHint}</div>`
+    : empty('Nothing yet', emptyText));
   const html = `<h1 class="sr-only">Goals</h1>
   <div class="tabs" role="group" aria-label="Goals">${gs.map((x, k) => `<button type="button" data-act="goal-pick" data-idx="${k}" aria-pressed="${k === i}">${esc(x.name)}</button>`).join('')}<button type="button" data-act="goal-new">+ New</button></div>
   <div style="margin-top:16px">${lab(`${kindLine} · ${esc(when)}`, 1)}</div>
@@ -320,57 +277,121 @@ function goalsView() {
   return { html, ctx: `<b>${gs.length}</b> climb${gs.length === 1 ? '' : 's'}` };
 }
 
+const TIME_HINT = { run: ['4:40', '5:15'], sprint: ['11.8', '12.6'], swim: ['1:15', '1:24'], bike: ['32:00', '36:00'], hike: ['55:00', '1:02:00'], walk: ['55:00', '1:02:00'] };
 function goalSheet(existing) {
-  const g = existing || { kind: 'run', distanceM: 1609.344 };
-  const lift = g.kind === 'lift';
+  const g = existing ? { ...existing } : { kind: 'run', sport: 'run', distanceM: 1609.344, unit: 'mi' };
+  const kind = G.goalKind(g), sport = G.goalSport(g);
   const exNames = exerciseNames();
+  const kgVal = (v) => (v ? Math.round(kgTo(v)) : '');
   openSheet(`
   <div class="sheet-top"><span class="lb ink">${existing ? 'Edit goal' : 'New goal'}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
   <form class="form" id="goalForm" novalidate>
-    <div class="field"><label class="lb" for="gKind">Kind</label><select id="gKind" name="kind"><option value="run" ${!lift ? 'selected' : ''}>Race time</option><option value="lift" ${lift ? 'selected' : ''}>Lift</option></select></div>
-    <div class="field"><label class="lb" for="gName">Name (optional)</label><input id="gName" name="name" value="${esc(existing?.name || '')}" placeholder="${lift ? 'Bench 225' : 'The 4:40 mile'}"></div>
-    <div data-kind="run" ${lift ? 'hidden' : ''} class="form" style="margin:0">
-      <div class="field"><label class="lb" for="gDist">Distance</label><select id="gDist" name="distanceM">${DISTANCES.map((d) => `<option value="${d.m}" ${Math.abs(d.m - (g.distanceM || 0)) < 1 ? 'selected' : ''}>${d.name}</option>`).join('')}</select></div>
-      <div class="grid2"><div class="field"><label class="lb" for="gTarget">Summit time</label><input id="gTarget" name="targetSec" inputmode="numeric" placeholder="4:40" value="${g.targetSec ? fmtRace(g.targetSec) : ''}"></div>
-      <div class="field"><label class="lb" for="gStart">Base camp (best now)</label><input id="gStart" name="startSec" inputmode="numeric" placeholder="5:15" value="${g.startSec ? fmtRace(g.startSec) : ''}"></div></div>
+    <fieldset><legend class="lb">What kind of summit?</legend><div class="chips" style="margin-top:2px">${[['time', 'Time over a distance'], ['lift', 'Heavier lift'], ['reps', 'More reps']].map(([k, n]) => `<button type="button" class="chip" data-gk="${k}" aria-pressed="${k === kind}">${n}</button>`).join('')}</div></fieldset>
+    <div data-kind="time" ${kind !== 'time' ? 'hidden' : ''} class="form" style="margin:0">
+      <div class="grid2"><div class="field"><label class="lb" for="gSport">Sport</label><select id="gSport" name="sport">${G.TIME_SPORTS.map((s) => `<option value="${s}" ${s === sport ? 'selected' : ''}>${esc(sportById(s).name)}</option>`).join('')}</select></div>
+      <div class="field"><label class="lb" for="gDist">Distance</label><select id="gDist" name="preset"></select></div></div>
+      <div class="grid2" id="gCustom" hidden><div class="field"><label class="lb" for="gDistN">Custom distance</label><input id="gDistN" name="distN" inputmode="decimal" placeholder="300"></div>
+      <div class="field"><label class="lb" for="gUnit">Unit</label><select id="gUnit" name="unit">${Object.keys(G.UNITS).map((u) => `<option value="${u}">${{ m: 'metres', yd: 'yards', km: 'kilometres', mi: 'miles' }[u]}</option>`).join('')}</select></div></div>
+      <div class="grid2"><div class="field"><label class="lb" for="gTarget">Summit time</label><input id="gTarget" name="targetSec" inputmode="decimal" value="${g.targetSec ? G.fmtT(g.targetSec) : ''}"></div>
+      <div class="field"><label class="lb" for="gStart">Base camp (best now)</label><input id="gStart" name="startSec" inputmode="decimal" value="${g.startSec ? G.fmtT(g.startSec) : ''}"></div></div>
+      <span class="hint" id="gTimeHint">Minutes and seconds like 1:15, or just seconds like 75.</span>
     </div>
-    <div data-kind="lift" ${!lift ? 'hidden' : ''} class="form" style="margin:0">
-      <div class="field"><label class="lb" for="gEx">Exercise</label><input id="gEx" name="exercise" list="exNames" value="${esc(g.exercise || '')}" placeholder="Bench press"></div>
-      <div class="grid2"><div class="field"><label class="lb" for="gStartKg">Base camp 1RM (${wUnit()})</label><input id="gStartKg" name="startKg" inputmode="decimal" value="${g.startKg ? Math.round(kgTo(g.startKg)) : ''}"><span class="hint" id="gSuggest"></span></div>
-      <div class="field"><label class="lb" for="gTargetKg">Summit (${wUnit()})</label><input id="gTargetKg" name="targetKg" inputmode="decimal" value="${g.targetKg ? Math.round(kgTo(g.targetKg)) : ''}"></div></div>
+    <div data-kind="lift reps" ${kind === 'time' ? 'hidden' : ''} class="form" style="margin:0">
+      <div class="field"><label class="lb" for="gEx">Exercise</label><input id="gEx" name="exercise" list="exNames" value="${esc(g.exercise || '')}" placeholder="${kind === 'reps' ? 'Pull-up' : 'Bench press'}"></div>
     </div>
+    <div data-kind="lift" ${kind !== 'lift' ? 'hidden' : ''} class="grid2">
+      <div class="field"><label class="lb" for="gStartKg">Base camp 1RM (${wUnit()})</label><input id="gStartKg" name="startKg" inputmode="decimal" value="${kgVal(g.startKg)}"></div>
+      <div class="field"><label class="lb" for="gTargetKg">Summit 1RM (${wUnit()})</label><input id="gTargetKg" name="targetKg" inputmode="decimal" value="${kgVal(g.targetKg)}"></div>
+    </div>
+    <div data-kind="reps" ${kind !== 'reps' ? 'hidden' : ''} class="grid2">
+      <div class="field"><label class="lb" for="gStartR">Base camp (reps now)</label><input id="gStartR" name="startReps" inputmode="numeric" value="${g.startReps ?? ''}"></div>
+      <div class="field"><label class="lb" for="gTargetR">Summit (reps in one set)</label><input id="gTargetR" name="targetReps" inputmode="numeric" value="${g.targetReps ?? ''}"></div>
+    </div>
+    <span class="hint" id="gSuggest"></span>
+    <div class="field"><label class="lb" for="gName">Name (optional)</label><input id="gName" name="name" value="${esc(existing?.name || '')}"></div>
     <div class="field"><label class="lb" for="gDate">Target date (optional)</label><input id="gDate" type="date" name="targetDate" value="${g.targetDateMs ? new Date(g.targetDateMs - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : ''}"></div>
     <datalist id="exNames">${exNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
     <p class="err" id="goalErr" role="alert"></p>
     <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save goal</button>${existing ? `<button class="btn t" type="button" data-act="goal-delete" data-id="${esc(existing.id)}">Delete</button>` : ''}</div>
   </form>`, existing ? 'Edit goal' : 'New goal');
   const f = $('#goalForm');
-  const suggest = () => {
-    const b = liftBest(f.exercise.value, Date.now() - 60 * DAY);
-    $('#gSuggest').textContent = b ? `Your best lately: ${Math.round(kgTo(b.kg))} ${wUnit()}` : '';
-    if (b && !f.startKg.value) f.startKg.value = Math.round(kgTo(b.kg));
+  let k = kind;
+  // the distance as the form stands: a preset, or the custom number and unit
+  const distOf = () => {
+    if (f.preset.value !== 'custom') { const pr = G.PRESETS[f.sport.value][+f.preset.value]; return pr ? { distanceM: pr.m, unit: pr.unit } : null; }
+    const n = numOr(f.distN.value);
+    return n > 0 ? { distanceM: n * G.UNITS[f.unit.value], unit: f.unit.value } : null;
   };
-  f.kind.addEventListener('change', () => { $$('[data-kind]', f).forEach((el) => (el.hidden = el.dataset.kind !== f.kind.value)); });
+  const fillPresets = (keep) => {
+    const list = G.PRESETS[f.sport.value];
+    const at = keep ? list.findIndex((pr) => Math.abs(pr.m - g.distanceM) < 0.5 && (!g.unit || pr.unit === g.unit)) : 0;
+    f.preset.innerHTML = list.map((pr, j) => `<option value="${j}">${esc(pr.name)}</option>`).join('') + '<option value="custom">Custom distance…</option>';
+    if (keep && at < 0 && g.distanceM) { f.preset.value = 'custom'; f.unit.value = g.unit || 'm'; f.distN.value = +(g.distanceM / G.UNITS[f.unit.value]).toFixed(2); }
+    else f.preset.value = String(Math.max(0, at));
+    $('#gCustom').hidden = f.preset.value !== 'custom';
+    const [t, st] = TIME_HINT[f.sport.value]; f.targetSec.placeholder = t; f.startSec.placeholder = st;
+  };
+  const suggest = () => {
+    const out = $('#gSuggest'); out.textContent = '';
+    const use = (field, v, text) => { out.innerHTML = `${esc(text)} <button type="button" class="chip" data-fill="${field}" data-v="${esc(v)}" style="padding:3px 10px;margin-left:4px">Use ${esc(v)}</button>`; };
+    if (k === 'time') {
+      const d = distOf(); if (!d) return;
+      const tmp = { kind: 'run', sport: f.sport.value, ...d, startSec: 1e9, targetSec: 1 };
+      const best = G.timeEfforts(tmp, state.workouts).filter((e) => e.w.startMs >= Date.now() - 60 * DAY).sort((a, b) => a.pred - b.pred)[0];
+      if (best) use('startSec', G.fmtT(best.pred), 'From your last 60 days, about');
+    } else if (k === 'lift') {
+      const b = G.liftBest(state.workouts, f.exercise.value, Date.now() - 60 * DAY);
+      if (b) use('startKg', Math.round(kgTo(b.kg)), `Your best lately, estimated 1RM in ${wUnit()}:`);
+    } else {
+      const b = G.repsBest(state.workouts, f.exercise.value, Date.now() - 60 * DAY);
+      if (b) use('startReps', b.reps, 'Your best lately, reps in a set:');
+    }
+  };
+  const showKind = () => {
+    $$('[data-gk]', f).forEach((b) => b.setAttribute('aria-pressed', b.dataset.gk === k));
+    $$('[data-kind]', f).forEach((el) => (el.hidden = !el.dataset.kind.split(' ').includes(k)));
+    f.exercise.placeholder = k === 'reps' ? 'Pull-up' : 'Bench press';
+    suggest();
+  };
+  fillPresets(true);
+  showKind();
+  f.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-gk]'); if (b) { k = b.dataset.gk; showKind(); }
+    const u = e.target.closest('[data-fill]'); if (u) f[u.dataset.fill].value = u.dataset.v;
+  });
+  f.sport.addEventListener('change', () => { fillPresets(false); suggest(); });
+  f.preset.addEventListener('change', () => { $('#gCustom').hidden = f.preset.value !== 'custom'; suggest(); });
+  f.distN.addEventListener('change', suggest);
+  f.unit.addEventListener('change', suggest);
   f.exercise.addEventListener('change', suggest);
-  if (lift) suggest();
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const kind = f.kind.value;
-    const out = { id: existing?.id, kind, targetDateMs: f.targetDate.value ? new Date(f.targetDate.value + 'T12:00').getTime() : null };
-    if (kind === 'run') {
-      out.distanceM = Number(f.distanceM.value);
+    const err = (t) => ($('#goalErr').textContent = t);
+    const out = { id: existing?.id, targetDateMs: f.targetDate.value ? new Date(f.targetDate.value + 'T12:00').getTime() : null };
+    if (k === 'time') {
+      const d = distOf();
+      if (!d) return err('Enter the distance.');
+      Object.assign(out, { kind: 'run', sport: f.sport.value, ...d }); // 'run' is how the rules name every time goal
       out.targetSec = parseRace(f.targetSec.value); out.startSec = parseRace(f.startSec.value);
-      if (!out.targetSec || !out.startSec) return ($('#goalErr').textContent = 'Enter both times, like 4:40 and 5:15.');
-      if (out.targetSec >= out.startSec) return ($('#goalErr').textContent = 'The summit time should be faster than base camp.');
+      if (!out.targetSec || !out.startSec) return err(`Enter both times, like ${TIME_HINT[out.sport][0]} and ${TIME_HINT[out.sport][1]}.`);
+      if (out.targetSec >= out.startSec) return err('The summit time should be faster than base camp.');
+    } else if (k === 'lift') {
+      Object.assign(out, { kind: 'lift', exercise: f.exercise.value.trim(), startKg: toKg(numOr(f.startKg.value)), targetKg: toKg(numOr(f.targetKg.value)) });
+      if (!out.exercise || !(out.startKg > 0) || !(out.targetKg > 0)) return err('Enter the exercise, your 1RM now and the summit weight.');
+      if (out.targetKg <= out.startKg) return err('The summit should be heavier than base camp.');
+      out.targetLabel = `${Math.round(kgTo(out.targetKg))}`;
     } else {
-      out.exercise = f.exercise.value.trim();
-      out.startKg = toKg(numOr(f.startKg.value)); out.targetKg = toKg(numOr(f.targetKg.value));
-      if (!out.exercise || !(out.startKg > 0) || !(out.targetKg > 0)) return ($('#goalErr').textContent = 'Enter the exercise, your 1RM now and the summit weight.');
-      if (out.targetKg <= out.startKg) return ($('#goalErr').textContent = 'The summit should be heavier than base camp.');
+      Object.assign(out, { kind: 'reps', exercise: f.exercise.value.trim(), startReps: Math.round(numOr(f.startReps.value) ?? 0), targetReps: Math.round(numOr(f.targetReps.value) ?? 0) });
+      if (!out.exercise || !(out.targetReps > 0)) return err('Enter the exercise and how many reps you’re aiming for.');
+      if (out.targetReps <= out.startReps) return err('The summit should be more reps than base camp.');
     }
-    out.name = f.name.value.trim() || (kind === 'run' ? defaultGoalName(out) : `${out.exercise} ${Math.round(kgTo(out.targetKg))}`);
+    out.name = f.name.value.trim() || G.defaultGoalName(out);
+    delete out.targetLabel;
     try { await store.saveGoal(out); closeSheet(); toast('Goal saved'); if (!existing) state.goalIdx = state.goals.length; render(); }
-    catch (err) { console.error(err); $('#goalErr').textContent = "Couldn't save. Try again."; }
+    catch (ex) {
+      console.error(ex);
+      err(k === 'reps' && ex?.code === 'permission-denied' ? 'Reps goals need the updated Firestore rules. See the README.' : "Couldn't save. Try again.");
+    }
   });
 }
 
@@ -431,44 +452,12 @@ function insightsView() {
 
 // ------------------------------------------------------------ routine
 function routineView() {
-  const now = Date.now(), today = dayStart(now);
-  const ws = addDays(weekStart(now), 7 * state.routineOffset);
-  const current = state.routineOffset === 0;
-  if (!state.templates.length) {
-    return { ctx: 'Routine', html: `<h1 class="sr-only">Routine</h1><section class="sec" style="margin-top:12px">${lab('Your week, planned', 1)}<h2 class="hd">Routine.</h2>
-      ${empty('No workouts yet', 'Write your regular workouts once, with their targets, and place them on the week. They wait on the Start page on their days, and the week ticks itself off as sessions arrive.', '<button class="btn p" type="button" data-act="tpl-new">New workout</button>')}</section>` };
-  }
-  const days = matchWeek(state.templates, state.workouts, ws);
-  const planned = days.reduce((a, d) => a + d.planned.length, 0);
-  const done = days.reduce((a, d) => a + d.planned.filter((p) => p.w).length, 0);
-  const rows = [];
-  for (const [i, d] of days.entries()) {
-    const isToday = d.dayMs === today, past = d.dayMs < today, future = d.dayMs > today;
-    const dayLb = isToday ? 'Today' : `${DAYS[i]} ${new Date(d.dayMs).getDate()}`;
-    for (const { t, w } of d.planned) {
-      const s = w ? scores().get(w.id) || {} : null;
-      rows.push(`<button type="button" class="li${w ? ' done' : ''}${past && !w ? ' miss' : ''}" data-act="plan-open" data-tpl="${esc(t.id)}" data-day="${d.dayMs}"${w ? ` data-id="${esc(w.id)}"` : ''}><span class="av">${w ? ic('check', 19) : ic(sportIcon(t.sport, sportById(t.sport).kind), 19)}</span><div><b>${esc(t.name)}</b><span>${esc(dayLb)} · ${esc(intentText(t))}${past && !w ? ' · missed' : ''}</span></div><em>${w ? scoreHtml(s) : future ? '' : `<small>${isToday ? 'start' : 'log'}</small>`}</em>${ic('chev', 16)}</button>`);
-    }
-    for (const w of d.extra) rows.push(sessionLi(w).replace('<span>', `<span>${esc(dayLb)} · not planned · `).replace(/<span>([^<]*)· [A-Z][a-z]{2} \d+ · /, '<span>$1· '));
-    if (!d.planned.length && !d.extra.length) rows.push(`<div class="li rest"><span class="av">${ic('leaf', 19)}</span><div><b>Rest.</b><span>${esc(dayLb)} · part of the work</span></div><em></em><span></span></div>`);
-  }
-  const plan = planMix(state.templates);
-  const doneMix = { endurance: 0, strength: 0, technique: 0, accessory: 0 };
-  state.workouts.filter((w) => w.startMs >= ws && w.startMs < addDays(ws, 7)).forEach((w) => { const m = mixOf(w); for (const k in doneMix) doneMix[k] += m[k]; });
-  const max = Math.max(1, ...KINDS.map((k) => Math.max(plan[k.id], doneMix[k.id])));
-  const tpls = sortedTemplates();
-  const html = `<h1 class="sr-only">Routine</h1>
-  <div class="btns" style="margin-top:6px;justify-content:space-between"><button type="button" class="btn t" data-act="routine-prev" aria-label="Previous week" style="padding-left:0">${ic('back', 18)}Earlier</button>
-    <span class="lb">Wk ${isoWeek(ws)} · ${fmtRange(ws)}</span>
-    <button type="button" class="btn t" data-act="routine-next" aria-label="Next week" ${current ? 'disabled' : ''} style="padding-right:0">Later${ic('chev', 18)}</button></div>
-  <section class="sec" style="margin-top:12px">${lab(`${done} of ${planned} done`, 1)}<h2 class="hd">${current ? 'This week.' : 'That week.'}</h2><div class="list">${rows.join('')}</div></section>
-  <section class="sec">${lab('Planned and done · minutes', 2)}<h2 class="hd">Training mix.</h2>
-    <div class="mixbar">${KINDS.map((k) => `<div><span>${k.name}</span><span class="bar" role="img" aria-label="${k.name}: ${Math.round(doneMix[k.id])} of ${Math.round(plan[k.id])} minutes">${plan[k.id] ? `<u style="left:${(plan[k.id] / max) * 100}%"></u>` : ''}<i style="width:${(doneMix[k.id] / max) * 100}%"></i></span><span>${Math.round(doneMix[k.id])}<small> / ${Math.round(plan[k.id])}</small></span></div>`).join('')}</div>
-    <div class="key"><span><i class="thick"></i>Done</span><span><i class="d"></i>Planned</span></div></section>
-  <section class="sec">${lab('Your workouts', 3)}<h2 class="hd">Library.</h2>
-    <div class="list">${tpls.map((t) => `<button type="button" class="li" data-act="tpl-open" data-tpl="${esc(t.id)}"><span class="av">${ic(sportIcon(t.sport, sportById(t.sport).kind), 19)}</span><div><b>${esc(t.name)}</b><span>${esc(daysText(t.days))} · ${esc(intentText(t))}</span></div><em><small>${esc(kindById(kindOfTemplate(t)).name)}</small></em>${ic('chev', 16)}</button>`).join('')}</div>
+  const n = state.templates.length;
+  const html = `<h1 class="sr-only">Routine</h1><section class="sec" style="margin-top:12px">${lab('The workouts you do', 1)}<h2 class="hd">Routine.</h2>
+    ${n ? `<p class="sub">Write each workout once, with its targets. Start any of them from the red +.</p>${tplGroups('tpl-open')}`
+      : empty('No workouts yet', 'Write the workouts you do regularly, with their targets: an upper-body day, a long run, intervals. Start them from the red + and they fill in for you.')}
     <div class="btns"><button class="btn p" type="button" data-act="tpl-new">${ic('plus', 16)}New workout</button></div></section>`;
-  return { html, ctx: `Wk <b>${isoWeek(ws)}</b>` };
+  return { html, ctx: `<b>${n}</b> workout${n === 1 ? '' : 's'}` };
 }
 
 // ------------------------------------------------------------ profile
@@ -635,9 +624,7 @@ function renderForm() {
   const tpl = d.templateId ? state.templates.find((t) => t.id === d.templateId) : null;
   let body = '';
   if (!d.existingId && state.templates.length) {
-    const dow = (new Date().getDay() + 6) % 7;
-    const list = [...state.templates].sort((a, b) => ((b.days || []).includes(dow) - (a.days || []).includes(dow)) || (a.createdMs || 0) - (b.createdMs || 0));
-    body += `<fieldset><legend class="lb">From your routine</legend><div class="chips" style="margin-top:2px">${list.map((t) => `<button type="button" class="chip" data-act="tpl-fill" data-tpl="${esc(t.id)}" aria-pressed="${t.id === d.templateId}">${esc(t.name)}${(t.days || []).includes(dow) ? ' · today' : ''}</button>`).join('')}</div></fieldset>`;
+    body += `<fieldset><legend class="lb">From your routine</legend><div class="chips" style="margin-top:2px">${sortedTemplates().map((t) => `<button type="button" class="chip" data-act="tpl-fill" data-tpl="${esc(t.id)}" aria-pressed="${t.id === d.templateId}">${esc(t.name)}</button>`).join('')}</div></fieldset>`;
   }
   if (tpl) body += `<p class="note" style="margin:0">${esc(tpl.name)}: targets filled in. Change what was different.${tpl.repSec ? ` Aim ${tpl.repSec} s per ${tpl.repM} m rep.` : ''}${tpl.target ? `\n${esc(tpl.target)}` : ''}</p>`;
   body += `
@@ -877,7 +864,7 @@ function tplSheet(id) {
     <table class="extable"><tbody>${t.exercises.map((e) => `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}${e.sets.map((s) => `<span class="lb">${esc(setText(s))}</span>`).join('')}</td><td>${e.sets.length}</td></tr>`).join('')}</tbody></table></section>` : '';
   const kv = [
     ['Sport', sp.name], ['Intention', intentText(t)], ['Kind', kindById(kindOfTemplate(t)).name],
-    ['Days', daysText(t.days)], t.durationMin ? ['Time', `${t.durationMin} min`] : null,
+    t.durationMin ? ['Time', `${t.durationMin} min`] : null,
     t.distanceM ? ['Distance', fmtDist(t.distanceM, t.sport)] : null,
     t.repM ? ['Reps', `${t.repCount ? `${t.repCount} × ` : ''}${t.repM} m`] : null,
     t.repSec ? ['Aim per rep', `${t.repSec} s`] : null,
@@ -893,7 +880,7 @@ function tplSheet(id) {
 
 // Template editor. Weights in the draft are in display units, like the log form.
 function tplEditSheet(existing) {
-  const t = existing ? JSON.parse(JSON.stringify(existing)) : { sport: 'lift', intention: 'max', days: [], exercises: [] };
+  const t = existing ? JSON.parse(JSON.stringify(existing)) : { sport: 'lift', intention: 'max', exercises: [] };
   t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '' })) }));
   state.tpl = t;
   openSheet(`<div class="sheet-top"><span class="lb ink">${existing ? 'Edit workout' : 'New workout'}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
@@ -916,7 +903,6 @@ function renderTplForm() {
   <div class="field"><label class="lb" for="tName">Name</label><input id="tName" data-k="name" value="${esc(t.name || '')}" placeholder="${sp.kind === 'lift' ? 'Upper' : sp.kind === 'sport' ? sp.name : 'Long run'}"></div>
   <div class="grid2"><div class="field"><label class="lb" for="tSport">Sport</label><select id="tSport" data-k="sport">${SPORTS.map((s) => `<option value="${s.id}" ${s.id === t.sport ? 'selected' : ''}>${s.name}</option>`).join('')}</select></div>
   <div class="field"><label class="lb" for="tInt">Intention</label><select id="tInt" data-k="intention">${intentionsFor(t.sport).map((i) => `<option value="${i.id}" ${i.id === t.intention ? 'selected' : ''}>${i.name}</option>`).join('')}</select><span class="hint">Counts as ${esc(kindById(it?.kind).name)}</span></div></div>
-  <fieldset><legend class="lb">Days · leave all off to keep it in the library only</legend><div class="scale days">${DAYS.map((n, i) => `<button type="button" data-act="tday" data-n="${i}" aria-pressed="${(t.days || []).includes(i)}">${n}</button>`).join('')}</div></fieldset>
   <div class="field"><label class="lb" for="tDur">Planned time (minutes)</label><input id="tDur" data-k="durationMin" inputmode="numeric" value="${t.durationMin ?? ''}" placeholder="60"></div>`;
   if (sp.kind === 'cardio' && !speed) body += `<div class="field"><label class="lb" for="tDist">Distance (${dUnit}, optional)</label><input id="tDist" data-k="dist" inputmode="decimal" value="${distVal}"></div>`;
   if (speed) body += `<fieldset><legend class="lb">Reps</legend><div class="grid3"><div class="field"><label class="lb" for="tRepN">How many</label><input id="tRepN" data-k="repCount" inputmode="numeric" placeholder="6" value="${t.repCount ?? ''}"></div>
@@ -973,13 +959,6 @@ function onTplClick(e) {
   if (!b) return;
   const t = state.tpl, act = b.dataset.act;
   if (act === 'close') { closeSheet(); return; }
-  if (act === 'tday') {
-    const n = +b.dataset.n, days = new Set(t.days || []);
-    days.has(n) ? days.delete(n) : days.add(n);
-    t.days = [...days].sort();
-    b.setAttribute('aria-pressed', days.has(n));
-    return;
-  }
   if (act === 'set-add') { const ex = t.exercises[+b.dataset.ex]; const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ kg: last.kg ?? '', reps: last.reps ?? '', rir: last.rir ?? '' }); renderTplForm(); return; }
   if (act === 'set-del') { const ex = t.exercises[+b.dataset.ex]; ex.sets.splice(+b.dataset.set, 1); if (!ex.sets.length) ex.sets.push({ kg: '', reps: '', rir: '' }); renderTplForm(); return; }
   if (act === 'ex-add') { t.exercises.push({ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }); renderTplForm(); $$('#tForm .exname').pop()?.focus(); return; }
@@ -992,7 +971,7 @@ async function onTplSubmit(e) {
   const it = intentionOf(t.sport, t.intention);
   const speed = sp.kind === 'cardio' && (sp.speedOnly || it?.cardioMode === 'speed');
   const out = {
-    id: t.id, name: String(t.name || '').trim(), sport: t.sport, intention: it?.id || null, days: t.days || [],
+    id: t.id, name: String(t.name || '').trim(), sport: t.sport, intention: it?.id || null, days: [], // the rules still expect a list
     durationMin: t.durationMin > 0 ? Math.round(t.durationMin) : null, target: String(t.target || '').trim().slice(0, 500),
     distanceM: sp.kind === 'cardio' && !speed && t.distanceM > 0 ? t.distanceM : null,
     repM: speed && t.repM > 0 ? t.repM : null, repCount: speed && t.repCount > 0 ? Math.round(t.repCount) : null, repSec: speed && t.repSec > 0 ? t.repSec : null,
@@ -1084,16 +1063,15 @@ document.addEventListener('click', async (e) => {
   else if (act === 'theme') setTheme(getTheme() === 'night' ? 'day' : 'night');
   else if (act === 'fix-list') fixSheet();
   else if (act === 'score-info') scoreInfoSheet();
-  else if (act === 'routine-prev') { state.routineOffset--; render(); }
-  else if (act === 'routine-next') { if (state.routineOffset < 0) { state.routineOffset++; render(); } }
-  else if (act === 'plan-open') {
-    if (id) detailSheet(id);
-    else if (Number(el.dataset.day) > dayStart(Date.now())) tplSheet(el.dataset.tpl);
-    else if (Number(el.dataset.day) === dayStart(Date.now())) tplSheet(el.dataset.tpl);
-    else logFromTemplate(el.dataset.tpl, Number(el.dataset.day));
-  }
   else if (act === 'live-tpl') { const t = state.templates.find((x) => x.id === el.dataset.tpl); if (t) { closeSheet(); live.startTemplate(t); } }
-  else if (act === 'live-sport') live.startSport(el.dataset.sport);
+  else if (act === 'live-sport') { closeSheet(); live.startSport(el.dataset.sport); }
+  else if (act === 'start-tpl') { const t = state.templates.find((x) => x.id === el.dataset.tpl); if (t) startChoice({ t }); }
+  else if (act === 'start-sport') startChoice({ sport: el.dataset.sport });
+  else if (act === 'log-sport') {
+    const sp = sportById(el.dataset.sport), d = draftFrom(null);
+    Object.assign(d, { sport: sp.id, recovery: !!sp.recovery, intention: null, title: '' });
+    closeSheet(); formSheet(null, d);
+  }
   else if (act === 'log-past') formSheet();
   else if (act === 'tpl-open') tplSheet(el.dataset.tpl);
   else if (act === 'tpl-new') tplEditSheet();

@@ -199,6 +199,21 @@ export function createLive(ctx) {
       </form>`;
   }
 
+  // Last time you did this workout, or the session's load when it isn't from your routine.
+  function prevTile(w) {
+    const s = L.result || {};
+    if (L.templateId) {
+      const sc = ctx.scores();
+      const prev = ctx.state.workouts.filter((x) => x.id !== w.id && x.templateId === L.templateId && x.startMs < w.startMs && sc.get(x.id)?.fs != null).sort((a, b) => b.startMs - a.startMs)[0];
+      if (prev) {
+        const p = sc.get(prev.id).fs;
+        return tile(2, 'Last time', p, s.fs != null ? `${fmtDayNum(prev.startMs)} · ${signed(s.fs - p)} today` : fmtDayNum(prev.startMs));
+      }
+      return tile(2, 'Last time', '–', 'first time logging this workout');
+    }
+    return tile(2, 'Load', s.load || '–', 'effort × minutes');
+  }
+
   function savedView() {
     const s = L.result || {}, w = L.saved, sp = sportById(w.sport);
     const all = ctx.allScores();
@@ -208,7 +223,7 @@ export function createLive(ctx) {
     const cap = s.status === 'recovery' ? 'Recovery: counts toward load, not scored' : s.fs == null ? (s.why || 'Not scored yet') : `${signed(s.fs - 100)} on your normal${s.provisional ? ', calibrating' : ''}`;
     return `${strip(ic('check', 16), `<b>Saved</b>`, `<b>${fmtDayNum(w.startMs)}</b>`)}
       <h3 class="hd" style="margin-top:18px">Logged.</h3><p class="sub">${esc(w.title || sp.name)} · ${fmtDuration(w.durationSec)} · ${k.name}</p>
-      <div class="tiles">${tile(1, 'Field score', big, cap)}${tile(2, L.templateId ? 'Routine' : 'Load', L.templateId ? ic('check', 34) : (s.load || '–'), L.templateId ? 'ticked off this week' : 'effort × minutes')}</div>
+      <div class="tiles">${tile(1, 'Field score', big, cap)}${prevTile(w)}</div>
       ${s.fs != null ? `<div class="sec"><div class="lab"><span>Against your normal</span><span class="n">03</span></div><div class="card">${normalMini(all, s.fs)}</div></div>` : ''}
       ${mixRows ? `<div class="sec"><div class="lab"><span>Training mix · 28 days</span><span class="n">04</span></div><div class="mixbar">${mixRows}</div></div>` : ''}
       <div class="btns two"><button type="button" class="btn" data-live="open-saved">Open session</button><button type="button" class="btn p" data-live="done">Done</button></div>`;

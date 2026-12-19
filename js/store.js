@@ -53,7 +53,7 @@ function cleanTemplate(t) {
   out.target = out.target || '';
   return out;
 }
-const GOAL_FIELDS = ['kind', 'name', 'distanceM', 'targetSec', 'startSec', 'exercise', 'startKg', 'targetKg', 'targetDateMs'];
+const GOAL_FIELDS = ['kind', 'name', 'sport', 'distanceM', 'unit', 'targetSec', 'startSec', 'exercise', 'startKg', 'targetKg', 'startReps', 'targetReps', 'targetDateMs'];
 function cleanGoal(g) {
   const out = {};
   for (const k of GOAL_FIELDS) out[k] = g[k] ?? null;
