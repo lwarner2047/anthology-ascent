@@ -49,6 +49,46 @@ Busy people who take their training very seriously, as part of a well-rounded, r
 
 **Proposed visual:** five Doric columns side by side like a temple front. Height = that pillar's recent Field score; width or shading = time spent. Even columns mean well-rounded. Replaces the 12-week burst.
 
+**Superseded (decided, December 2026):** the owner dropped the five pillars for the **training mix**: four kinds, Endurance · Strength · Technique · Accessory, over the rolling period. This is what v2 builds. "Pillars" below means these four.
+
+## Pillar split: every session feeds all four
+
+**Proposed (the owner's idea, December 2026).** Today each session gets one kind from its intention, and all of its minutes count toward that kind. Instead, a session is made of parts, and each part feeds its own pillar with its own minutes and its own score.
+
+Example, a swim sprint session:
+
+| Part | Pillar | Scored by | Compared with |
+|---|---|---|---|
+| 6 × 50 m all-out | Strength (power and speed) | best rep speed | your past 50 m reps |
+| The whole swim | Technique | SWOLF, pace-adjusted (see below) | your stroke counts at similar paces |
+| Main set, or time with heart rate held up | Endurance | metres swum continuously, or minutes above your aerobic heart rate | your past endurance swims |
+| Pull buoy, kick, drills | Accessory | counted, not scored | — |
+
+The same pattern in other sports (proposed, to refine):
+
+| Sport | Endurance | Strength | Technique | Accessory |
+|---|---|---|---|---|
+| Run | pace per heartbeat (today's measure) | speed reps, hill reps | cadence, or holding pace steadily | strides, drills |
+| Bike | pace per heartbeat | sprints, short climbs | cadence | spin-ups |
+| Lift | high-rep density | heavy sets (estimated 1-rep max) | hitting the planned reps in reserve | exercises ticked as accessories (built) |
+| Tennis | minutes with heart rate held up | — | games won, or your rating | footwork drills |
+
+What it changes:
+- **Training mix counts minutes per pillar**, not one label per session. This settles the open question under Routine (time rather than sessions).
+- **A session's Field score combines its scored parts**, the way lift days already combine exercises (hard-set-weighted mean of z, re-scored against past sessions).
+
+Things to get right:
+- **SWOLF needs pace adjusting.** SWOLF is seconds plus strokes per length, so it improves just from swimming faster. Technique should be **strokes per length (SWOLF minus time) at a similar pace**, compared only within the same pool length.
+- **Data sources.** Garmin's activity export likely has average SWOLF (the app doesn't read it yet). Strava's activity summaries don't include it. Otherwise a live swim asks for strokes per length.
+- **Wrist heart rate in water is unreliable.** For swim endurance, prefer distance and steady pace over heart rate.
+- **Sessions need parts.** Today a cardio session is one record plus an optional best rep. Live workouts and routine workouts would record sets inside a session ("6 × 50 sprint, 400 pull"), each tagged with a pillar.
+
+**Open:**
+- Does Strength mean "power and speed" in every sport, so sprints and speed reps count as Strength rather than a kind of cardio?
+- Accessory: counted only (proposed, so nobody chases a score for pull-buoy sets) or scored too?
+- Session score: one combined number, or four small pillar scores per session?
+- Imports with no parts (Strava, Garmin): one pillar by intention as today, or split by heart-rate zone (hard minutes to Strength, steady minutes to Endurance)?
+
 ## Intention
 
 **Decided:** every session answers an intention question.
