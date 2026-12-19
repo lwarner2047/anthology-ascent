@@ -1,61 +1,77 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="day">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Anthology Ascent</title>
-<meta name="description" content="Every sport, one field. A workout log that scores each session against your own normal.">
+<meta name="description" content="Excellence, in proportion. A training log for every sport that scores each session against your own normal.">
 <meta name="apple-mobile-web-app-title" content="Ascent">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#536245">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#EAE1C8">
+<script>
+  // Set the theme before anything draws, so there's no flash of the wrong one.
+  (function () {
+    var t = null; try { t = localStorage.getItem('ascent.theme'); } catch (e) {}
+    if (t !== 'day' && t !== 'night') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
+    document.documentElement.dataset.theme = t;
+    document.querySelector('meta[name="theme-color"]').content = t === 'night' ? '#1C1D27' : '#EAE1C8';
+  })();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<!-- Turns the Matterhorn engraving into ink on a clear ground, in each theme's ink. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <filter id="ink" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.133  0 0 0 0 0.141  0 0 0 0 0.227  -0.34 -1.144 -0.116 0 1.5"/></filter>
+  <filter id="inkN" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.914  0 0 0 0 0.886  0 0 0 0 0.8  -0.27 -0.92 -0.09 0 1.2"/></filter>
+</defs></svg>
 
 <!-- Signed-out welcome -->
 <section id="welcome" class="welcome" hidden>
-  <div class="welcome-top lb ink"><span style="letter-spacing:.14em">Anthology Ascent</span><span id="welcomeMode"></span></div>
-  <h1>Every sport,<br>one field.</h1>
-  <p>Log swims, lifts, runs, matches. Each session is scored against your own normal, so 100 is you on an ordinary day, in every sport.</p>
-  <canvas id="welcomeArt" aria-hidden="true"></canvas>
-  <button class="btn btn-solid" id="signInBtn" type="button"><span id="signInLabel">Sign in with Google</span>&nbsp;→</button>
+  <div class="welcome-top"><b class="brand">Anthology Ascent</b><span id="welcomeMode"></span></div>
+  <h1>Excellence,<br><span>in proportion.</span></h1>
+  <p>Train seriously. Live well.</p>
+  <div class="art-wrap" aria-hidden="true"><img src="matterhorn.webp" alt=""></div>
+  <p class="sub">Log runs, lifts, swims and matches. Each session is scored against your own normal, so 100 is you on an ordinary day, in every sport.</p>
+  <div class="btns"><button class="btn p wide" id="signInBtn" type="button"><span id="signInLabel">Sign in with Google</span></button></div>
   <p class="err" id="signInErr" role="alert"></p>
 </section>
 
 <!-- Signed-in app -->
 <div id="app" class="app" hidden>
-  <header class="hd">
-    <a class="brand lb" href="#/home">Anthology Ascent</a>
-    <span class="hd-right">
-      <span class="lb" id="sheetNo"></span>
-      <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menuPanel">MENU ▾</button>
-    </span>
-    <nav class="menu-panel" id="menuPanel" aria-label="Pages" hidden>
-      <a href="#/home" data-route="home"><span class="n">01</span>Home</a>
-      <a href="#/sessions" data-route="sessions"><span class="n">02</span>Sessions</a>
-      <a href="#/goals" data-route="goals"><span class="n">03</span>Goals</a>
-      <a href="#/routine" data-route="routine"><span class="n">04</span>Routine</a>
-      <a href="#/friends" data-route="friends"><span class="n">05</span>Friends</a>
-      <hr>
-      <button type="button" data-act="import"><span class="n">↓</span>Import from Garmin</button>
-      <a href="#/me" data-route="me"><span class="n">·</span>Profile &amp; settings</a>
-    </nav>
+  <header class="top" id="top">
+    <button type="button" class="iconbtn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <a class="brand" href="#/home">Ascent</a>
+    <span></span>
+    <span class="ctx" id="ctx"></span>
   </header>
   <main id="view" class="view" tabindex="-1"></main>
-  <button class="fab" id="fab" type="button">+ LOG</button>
+  <div class="rudfade" id="rudfade" aria-hidden="true"></div>
+  <nav class="rud" id="rud" aria-label="Pages">
+    <a href="#/home" data-route="home" aria-label="Current period"><svg class="i" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M6 17a6 6 0 0 1 12 0"/><path d="M2.5 17h19M12 5.5v2.2M5.3 8.8l1.5 1.5M18.7 8.8l-1.5 1.5M2.5 20.5h19"/></svg></a>
+    <a href="#/history" data-route="history" aria-label="History"><svg class="i" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M3 17c3-4 5-1 8-4s5-6 10-5"/><path d="M3 12c3-3 5-1 8-3s5-4 10-3"/><path d="M3 21h18"/></svg></a>
+    <a href="#/start" data-route="start" class="go" aria-label="Start a session"><svg class="i" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+    <a href="#/goals" data-route="goals" aria-label="Goals"><svg class="i" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M6 21V3.5"/><path d="M6 4.5h11l-2.6 3.6L17 11.7H6"/></svg></a>
+    <a href="#/insights" data-route="insights" aria-label="Insights"><svg class="i" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.6 15.6 21 21"/><path d="M7 12.2l2.2-2.6 2 1.6 2.6-3.2"/></svg></a>
+  </nav>
 </div>
+
+<div class="scrim" id="scrim" hidden></div>
+<nav class="drawer" id="drawer" aria-label="Menu" tabindex="-1" hidden></nav>
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-panel" id="sheetPanel" role="dialog" aria-modal="true" tabindex="-1"></div>
 </div>
+
+<div class="live" id="live" role="dialog" aria-modal="true" aria-label="Live session" hidden></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
