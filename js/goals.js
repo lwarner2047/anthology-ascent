@@ -2,17 +2,16 @@
 //
 //   time  a time over a distance in any distance sport: a 4:40 mile, a 1:15 100 yd swim.
 //         Stored with kind 'run' (the name from v1, which the Firestore rules know) and a sport.
-//   lift  a heavier single lift (estimated 1RM).
+//   lift  a heavier weight: the most you've actually lifted for at least one rep.
 //   reps  more reps in one set: 20 pull-ups.
 //
-// Progress is the share of the way from base camp to the summit. Runs of 1500 m and up
-// use Jack Daniels' VDOT (running fitness); every other time goal uses speed over the
-// goal distance, with efforts at other distances converted by Riegel: t2 = t1 · (d2/d1)^1.06.
-import { vdot, raceTime, goalStatus, fmtRace } from './climb.js';
+// Only results you logged count, and only from the day the goal was set: a time at the
+// goal distance, a weight you lifted, reps you did. Nothing is estimated or converted,
+// so the summit is reached only when you log it.
+import { vdot, fmtRace, ZONES, zonePace } from './climb.js';
 import { sportById } from './sports.js';
 
 const DAY = 86400000;
-const RECENT = 60 * DAY;
 
 export const UNITS = { m: 1, yd: 0.9144, km: 1000, mi: 1609.344 };
 export const TIME_SPORTS = ['run', 'sprint', 'swim', 'bike', 'hike', 'walk'];
@@ -56,55 +55,57 @@ export function defaultGoalName(g) {
   return `The ${fmtT(g.targetSec)}${g.targetSec < 60 ? ' s' : ''} ${s === 'run' ? d.toLowerCase() : `${d} ${sportById(s).name.toLowerCase()}`}`;
 }
 
-// ---------------------------------------------------------------- time goals
-const vdotMode = (g) => goalSport(g) === 'run' && g.distanceM >= 1500;
-const related = (s) => (s === 'run' || s === 'sprint' ? ['run', 'sprint'] : s === 'hike' || s === 'walk' ? ['hike', 'walk'] : [s]);
+// Results count from the day the goal was set (goals from before this rule count everything).
+const sinceOf = (g) => (g.createdMs ? new Date(g.createdMs).setHours(0, 0, 0, 0) : 0);
 
-// Every timed effort that says something about the goal distance, oldest first,
-// each with the time it predicts at that distance.
-export function timeEfforts(g, workouts) {
-  const D = g.distanceM, sports = related(goalSport(g)), vm = vdotMode(g), out = [];
-  const predict = (d, t) => {
-    if (vm) return d >= 1000 && t >= 240 ? raceTime(D, vdot(d, t)) : null;
-    return d >= D / 2.5 && d <= D * 2.5 ? t * (D / d) ** 1.06 : null;
-  };
+// ---------------------------------------------------------------- time goals
+const related = (s) => (s === 'run' || s === 'sprint' ? ['run', 'sprint'] : s === 'hike' || s === 'walk' ? ['hike', 'walk'] : [s]);
+// How close a logged distance must be to the goal's. Pools and tracks are exact;
+// GPS distances wander a little.
+const fits = (g, d, exact) => {
+  const tol = exact || ['swim', 'sprint'].includes(goalSport(g)) ? 0.01 : 0.03;
+  return Math.abs(d - g.distanceM) <= g.distanceM * tol;
+};
+
+// Every logged effort over the goal distance, oldest first: whole sessions of that
+// distance (elapsed time), best reps and live-session laps of that distance.
+export function timeEfforts(g, workouts, sinceMs = sinceOf(g)) {
+  const sports = related(goalSport(g)), out = [];
   for (const w of [...workouts].sort((a, b) => a.startMs - b.startMs)) {
-    if (!sports.includes(w.sport)) continue;
-    const cands = [];
-    const t = w.movingSec || w.durationSec;
-    if (w.distanceM > 0 && t > 0) cands.push([w.distanceM, t, `${effortDist(w.distanceM, g)} in ${fmtT(t)}`]);
-    if (w.repM > 0 && w.repSec > 0) cands.push([w.repM, w.repSec, `${effortDist(w.repM, g)} rep in ${fmtT(w.repSec)}`]);
-    // laps is a list of reps from live sessions; Garmin imports store a lap count instead
-    for (const l of Array.isArray(w.laps) ? w.laps : []) if (l?.m > 0 && l.sec > 0) cands.push([l.m, l.sec, `${effortDist(l.m, g)} rep in ${fmtT(l.sec)}`]);
+    if (!sports.includes(w.sport) || w.startMs < sinceMs) continue;
     let best = null;
-    for (const [d, sec, txt] of cands) {
-      const pred = predict(d, sec);
-      if (pred && (!best || pred < best.pred)) best = { w, pred, txt };
-    }
+    const take = (sec, txt) => { if (sec > 0 && (!best || sec < best.sec)) best = { w, sec, txt }; };
+    if (w.distanceM > 0 && fits(g, w.distanceM)) take(w.durationSec, `${effortDist(w.distanceM, g)} in ${fmtT(w.durationSec)}`);
+    if (w.repM > 0 && fits(g, w.repM, true)) take(w.repSec, `${effortDist(w.repM, g)} rep in ${fmtT(w.repSec)}`);
+    // laps is a list of reps from live sessions; Garmin imports store a lap count instead
+    for (const l of Array.isArray(w.laps) ? w.laps : []) if (l?.m > 0 && fits(g, l.m, true)) take(l.sec, `${effortDist(l.m, g)} rep in ${fmtT(l.sec)}`);
     if (best) out.push(best);
   }
   return out;
 }
 
-function timeInfo(g0, workouts, now) {
+function timeInfo(g0, workouts) {
   // a goal saved without a base camp starts 10% slower than its summit
   const g = g0.startSec > 0 ? g0 : { ...g0, startSec: g0.targetSec * 1.1 };
-  const D = g.distanceM, vm = vdotMode(g);
-  const M = (t) => (vm ? vdot(D, t) : D / t); // bigger is better
-  const fromM = (m) => (vm ? raceTime(D, m) : D / m);
+  const D = g.distanceM;
   const E = timeEfforts(g, workouts);
-  const recent = E.filter((e) => e.w.startMs >= now - RECENT && e.w.startMs >= (g.createdMs || 0) - RECENT);
-  const bestE = recent.reduce((b, e) => (!b || e.pred < b.pred ? e : b), null);
-  const cur = Math.min(g.startSec, bestE?.pred ?? Infinity);
-  const mS = M(g.startSec), mT = M(g.targetSec), span = mT - mS;
-  const progress = span <= 0 ? 1 : Math.max(0, Math.min(1, (M(cur) - mS) / span));
+  const bestE = E.reduce((b, e) => (!b || e.sec < b.sec ? e : b), null);
+  const cur = Math.min(g.startSec, bestE?.sec ?? Infinity);
+  // camps are even steps in speed between base camp and the summit
+  const sS = D / g.startSec, sT = D / g.targetSec, span = sT - sS;
+  const progress = cur <= g.targetSec ? 1 : span <= 0 ? 0 : Math.max(0, Math.min(0.999, (D / cur - sS) / span));
   const info = {
     kind: 'time', progress, best: bestE,
-    at: (f) => fmtT(fromM(mS + f * span)),
-    now: fmtT(cur), nowLabel: bestE ? 'predicted, from your best recent effort' : 'your base camp; no effort logged yet',
+    at: (f) => fmtT(f >= 1 ? g.targetSec : D / (sS + f * span)),
+    now: fmtT(cur),
+    nowLabel: bestE && bestE.sec < g.startSec ? 'your best logged since setting the goal' : `base camp; no faster ${distName(g)} logged yet`,
     start: fmtT(g.startSec), target: fmtT(g.targetSec),
   };
-  if (vm) info.paces = goalStatus(g, workouts, now).paces; // Daniels' training paces, now and at the summit
+  // Daniels' training paces for runs of 1500 m and up, from your best logged time
+  if (goalSport(g) === 'run' && D >= 1500) {
+    const vNow = vdot(D, cur), vGoal = vdot(D, g.targetSec);
+    info.paces = ZONES.map((z) => ({ zone: z, now: zonePace(vNow, z), goal: zonePace(vGoal, z) }));
+  }
   return info;
 }
 
@@ -118,21 +119,21 @@ export function splitOf(g) {
 
 // ---------------------------------------------------------------- strength goals
 const norm = (s) => String(s || '').trim().toLowerCase();
-export const e1rm = (kg, reps, rir = 0) => kg * (1 + (reps + (rir || 0)) / 30);
 const setsOf = (w, name) => (w.exercises || []).filter((e) => norm(e.name) === norm(name)).flatMap((e) => e.sets || []);
-const topE1rm = (sets) => Math.max(0, ...sets.filter((s) => s.kg > 0 && s.reps > 0 && s.reps <= 10).map((s) => e1rm(s.kg, s.reps, s.rir)));
+const topKg = (sets) => Math.max(0, ...sets.filter((s) => s.kg > 0 && s.reps >= 1).map((s) => s.kg));
 const topReps = (sets) => Math.max(0, ...sets.filter((s) => s.reps > 0).map((s) => s.reps));
 
-export function liftBest(workouts, name, sinceMs) {
+// The heaviest weight actually lifted (at least one rep), and the most reps in one set.
+export function liftBest(workouts, name, sinceMs = 0) {
   let best = null;
   for (const w of workouts) {
     if (w.startMs < sinceMs) continue;
-    const v = topE1rm(setsOf(w, name));
+    const v = topKg(setsOf(w, name));
     if (v && (!best || v > best.kg)) best = { kg: v, w };
   }
   return best;
 }
-export function repsBest(workouts, name, sinceMs) {
+export function repsBest(workouts, name, sinceMs = 0) {
   let best = null;
   for (const w of workouts) {
     if (w.startMs < sinceMs) continue;
@@ -144,33 +145,35 @@ export function repsBest(workouts, name, sinceMs) {
 
 // ---------------------------------------------------------------- one interface for the Goals page
 // fmtW formats kilograms in the person's unit.
-export function goalInfo(g, workouts, fmtW, now = Date.now()) {
+export function goalInfo(g, workouts, fmtW) {
   const k = goalKind(g);
-  if (k === 'time') return timeInfo(g, workouts, now);
-  const lin = (start, target, cur) => { const span = target - start; return span <= 0 ? 1 : Math.max(0, Math.min(1, (cur - start) / span)); };
+  if (k === 'time') return timeInfo(g, workouts);
+  // the summit only when it's logged; until then at most just short of it
+  const lin = (start, target, cur) => (cur >= target ? 1 : target <= start ? 0 : Math.max(0, Math.min(0.999, (cur - start) / (target - start))));
+  const since = sinceOf(g);
   if (k === 'lift') {
-    const best = liftBest(workouts, g.exercise, now - RECENT), cur = Math.max(g.startKg, best?.kg || 0);
-    return { kind: k, progress: lin(g.startKg, g.targetKg, cur), at: (f) => fmtW(g.startKg + f * (g.targetKg - g.startKg)), now: fmtW(cur), nowLabel: 'est. 1RM, last 60 days', start: fmtW(g.startKg), target: fmtW(g.targetKg) };
+    const best = liftBest(workouts, g.exercise, since), cur = Math.max(g.startKg, best?.kg || 0);
+    return { kind: k, progress: lin(g.startKg, g.targetKg, cur), at: (f) => fmtW(g.startKg + f * (g.targetKg - g.startKg)), now: fmtW(cur), nowLabel: best && best.kg > g.startKg ? 'heaviest you’ve lifted since setting the goal' : 'base camp; nothing heavier logged yet', start: fmtW(g.startKg), target: fmtW(g.targetKg) };
   }
-  const best = repsBest(workouts, g.exercise, now - RECENT), cur = Math.max(g.startReps || 0, best?.reps || 0);
+  const best = repsBest(workouts, g.exercise, since), cur = Math.max(g.startReps || 0, best?.reps || 0);
   const r = (n) => `${Math.round(n)} reps`;
-  return { kind: k, progress: lin(g.startReps || 0, g.targetReps, cur), at: (f) => r((g.startReps || 0) + f * (g.targetReps - (g.startReps || 0))), now: r(cur), nowLabel: 'most in one set, last 60 days', start: r(g.startReps || 0), target: r(g.targetReps) };
+  return { kind: k, progress: lin(g.startReps || 0, g.targetReps, cur), at: (f) => r((g.startReps || 0) + f * (g.targetReps - (g.startReps || 0))), now: r(cur), nowLabel: best && best.reps > (g.startReps || 0) ? 'most in one set since setting the goal' : 'base camp; no more logged yet', start: r(g.startReps || 0), target: r(g.targetReps) };
 }
 
-// Sessions that moved you: each new best, newest first, then other recent efforts.
+// Sessions that moved you: each new best, newest first, then other logged attempts.
 // Each: { w, txt, d (improvement, 0 if none), v (what it showed) }.
 export function movers(g, workouts, fmtW, kgTo) {
-  const k = goalKind(g), out = [];
+  const k = goalKind(g), out = [], since = sinceOf(g);
   if (k === 'time') {
-    let best = g.startSec;
-    for (const e of timeEfforts(g, workouts)) { out.push({ w: e.w, txt: e.txt, d: e.pred < best ? best - e.pred : 0, v: fmtT(e.pred) }); best = Math.min(best, e.pred); }
+    let best = g.startSec || Infinity;
+    for (const e of timeEfforts(g, workouts)) { out.push({ w: e.w, txt: e.txt, d: e.sec < best && best < Infinity ? best - e.sec : 0, v: fmtT(e.sec) }); best = Math.min(best, e.sec); }
   } else {
-    const list = [...workouts].sort((a, b) => a.startMs - b.startMs);
+    const list = [...workouts].filter((w) => w.startMs >= since).sort((a, b) => a.startMs - b.startMs);
     let best = k === 'lift' ? g.startKg : g.startReps || 0;
     for (const w of list) {
       const sets = setsOf(w, g.exercise);
       if (!sets.length) continue;
-      const v = k === 'lift' ? topE1rm(sets) : topReps(sets);
+      const v = k === 'lift' ? topKg(sets) : topReps(sets);
       const top = sets.filter((s) => s.reps > 0).sort((a, b) => (k === 'lift' ? (b.kg || 0) - (a.kg || 0) : b.reps - a.reps))[0];
       const txt = top ? `${top.kg ? fmtW(top.kg, 1) : 'bw'} × ${top.reps}${top.rir != null ? `, RIR ${top.rir}` : ''}` : '';
       out.push({ w, txt, d: v > best ? (k === 'lift' ? kgTo(v - best) : v - best) : 0, v: k === 'lift' ? (v ? fmtW(v) : '–') : `${v}` });

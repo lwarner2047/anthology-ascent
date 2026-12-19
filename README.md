@@ -72,8 +72,10 @@ The Load tile compares this week with your average over the last 4 weeks.
 
 A goal has a starting point (base camp), a target (summit) and three camps between, placed on the Matterhorn.
 
-- **Time over a distance**: run, sprint, swim, bike, hike or walk; a preset (Mile, 5K, 100 yd, 1650 yd, 40 km…) or a custom distance in m, yd, km or mi. Your current level comes from your best effort in the last 60 days: whole sessions, best reps and live-session laps near the goal distance (0.4× to 2.5× of it), converted with Riegel's formula. Runs of 1500 m and up use Jack Daniels' VDOT instead and list training paces; the others list even splits for each camp.
-- **Heavier lift**: an exercise and target weight, against your best estimated 1RM.
+Only results you log count, from the day the goal is set, and nothing is estimated: the summit is reached only when you log it. *Log an attempt* on the goal opens the log form set up for it.
+
+- **Time over a distance**: run, sprint, swim, bike, hike or walk; a preset (Mile, 5K, 100 yd, 1650 yd, 40 km…) or a custom distance in m, yd, km or mi. A time counts when its distance matches the goal's: a whole session (its elapsed time; within 3% for GPS sports, 1% for swims and sprints), a best rep, or a live-session lap. Runs of 1500 m and up also list Jack Daniels' training paces from your best logged time; other time goals list even splits for each camp.
+- **Heavier lift**: an exercise and target weight. Progress is the heaviest weight you've actually lifted for at least one rep.
 - **More reps**: an exercise and a rep target for one set, such as 20 pull-ups.
 
 ## Import from Garmin

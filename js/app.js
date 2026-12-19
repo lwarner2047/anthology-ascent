@@ -17,7 +17,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.3';
+const VERSION = 'v2.4';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -269,9 +269,9 @@ function goalsView() {
       ${rows.map(([n, t], j) => `<tr><td>${n}</td><td class="n">${esc(G.fmtT(t))}</td><td class="n">${j === rows.length - 1 ? `<b>${per(t)}</b>` : per(t)}</td></tr>`).join('')}</tbody></table>
       <div class="hint">The even split for each camp on the way to the summit.</div>`);
   }
-  const unitHint = kind === 'lift' ? `Gain in estimated 1RM, ${wUnit()}.` : kind === 'reps' ? 'More reps than your best before.' : `Seconds off your predicted ${esc(G.distName(g))} time. Efforts at other distances are converted.`;
+  const unitHint = kind === 'lift' ? `Heavier than your best before, in ${wUnit()}. Only what you lifted counts.` : kind === 'reps' ? 'More reps than your best before.' : `Seconds off your best ${esc(G.distName(g))}. Only times logged over ${esc(G.distName(g))} count.`;
   const fmtD = (d) => (kind === 'time' ? `−${fmtSecs(d)}` : kind === 'reps' ? `+${Math.round(d)}` : `+${d.toFixed(1)}`);
-  const emptyText = kind === 'time' ? `Log a ${esc(sportById(G.goalSport(g)).name.toLowerCase())} with a distance and time, or reps near ${esc(G.distName(g))}, and it shows here.` : `Log ${esc(g.exercise)} and it shows here.`;
+  const emptyText = kind === 'time' ? `Log a ${esc(G.distName(g))} ${esc(sportById(G.goalSport(g)).name.toLowerCase())} (a whole session or a rep of that distance) and it shows here.` : `Log ${esc(g.exercise)} and it shows here.`;
   rest += sec(7, 'Newest first', 'What moved you.', '', mv.length ? `<table class="tb"><tbody>${mv.map((m) => `<tr data-act="open" data-id="${esc(m.w.id)}"><td>${fmtDayNum(m.w.startMs)}</td><td>${esc(titleOf(m.w))}<span>${esc(m.txt)}</span></td><td class="n"><b>${m.d ? fmtD(m.d) : esc(m.v)}</b></td></tr>`).join('')}</tbody></table><div class="hint">${unitHint}</div>`
     : empty('Nothing yet', emptyText));
   const html = `<h1 class="sr-only">Goals</h1>
@@ -286,7 +286,7 @@ function goalsView() {
     ${tile(5, nc ? 'Next camp' : 'Summit', nc ? esc(gi.at(nc[0])) : esc(gi.target), nc ? nc[1] : 'reached. Well done.', 'inv')}
   </div>
   ${rest}
-  <div class="btns"><button class="btn" type="button" data-act="goal-edit" data-id="${esc(g.id)}">${ic('edit', 16)}Edit goal</button><button class="btn t" type="button" data-act="goal-new">${ic('plus', 16)}New goal</button></div>`;
+  <div class="btns"><button class="btn p" type="button" data-act="goal-log" data-id="${esc(g.id)}">${ic('flag', 16)}Log an attempt</button><button class="btn" type="button" data-act="goal-edit" data-id="${esc(g.id)}">${ic('edit', 16)}Edit goal</button><button class="btn t" type="button" data-act="goal-new">${ic('plus', 16)}New goal</button></div>`;
   return { html, ctx: `<b>${gs.length}</b> climb${gs.length === 1 ? '' : 's'}` };
 }
 
@@ -313,8 +313,8 @@ function goalSheet(existing) {
       <div class="field"><label class="lb" for="gEx">Exercise</label><input id="gEx" name="exercise" list="exNames" value="${esc(g.exercise || '')}" placeholder="${kind === 'reps' ? 'Pull-up' : 'Bench press'}"></div>
     </div>
     <div data-kind="lift" ${kind !== 'lift' ? 'hidden' : ''} class="grid2">
-      <div class="field"><label class="lb" for="gStartKg">Base camp 1RM (${wUnit()})</label><input id="gStartKg" name="startKg" inputmode="decimal" value="${kgVal(g.startKg)}"></div>
-      <div class="field"><label class="lb" for="gTargetKg">Summit 1RM (${wUnit()})</label><input id="gTargetKg" name="targetKg" inputmode="decimal" value="${kgVal(g.targetKg)}"></div>
+      <div class="field"><label class="lb" for="gStartKg">Base camp: heaviest now (${wUnit()})</label><input id="gStartKg" name="startKg" inputmode="decimal" value="${kgVal(g.startKg)}"></div>
+      <div class="field"><label class="lb" for="gTargetKg">Summit weight (${wUnit()})</label><input id="gTargetKg" name="targetKg" inputmode="decimal" value="${kgVal(g.targetKg)}"></div>
     </div>
     <div data-kind="reps" ${kind !== 'reps' ? 'hidden' : ''} class="grid2">
       <div class="field"><label class="lb" for="gStartR">Base camp (reps now)</label><input id="gStartR" name="startReps" inputmode="numeric" value="${g.startReps ?? ''}"></div>
@@ -350,14 +350,14 @@ function goalSheet(existing) {
     if (k === 'time') {
       const d = distOf(); if (!d) return;
       const tmp = { kind: 'run', sport: f.sport.value, ...d, startSec: 1e9, targetSec: 1 };
-      const best = G.timeEfforts(tmp, state.workouts).filter((e) => e.w.startMs >= Date.now() - 60 * DAY).sort((a, b) => a.pred - b.pred)[0];
-      if (best) use('startSec', G.fmtT(best.pred), 'From your last 60 days, about');
+      const best = G.timeEfforts(tmp, state.workouts, 0).sort((a, b) => a.sec - b.sec)[0];
+      if (best) use('startSec', G.fmtT(best.sec), `Your best logged (${fmtShort(best.w.startMs)}):`);
     } else if (k === 'lift') {
-      const b = G.liftBest(state.workouts, f.exercise.value, Date.now() - 60 * DAY);
-      if (b) use('startKg', Math.round(kgTo(b.kg)), `Your best lately, estimated 1RM in ${wUnit()}:`);
+      const b = G.liftBest(state.workouts, f.exercise.value, Date.now() - 60 * DAY); // the last 60 days
+      if (b) use('startKg', Math.round(kgTo(b.kg)), `Heaviest in the last 60 days, in ${wUnit()}:`);
     } else {
       const b = G.repsBest(state.workouts, f.exercise.value, Date.now() - 60 * DAY);
-      if (b) use('startReps', b.reps, 'Your best lately, reps in a set:');
+      if (b) use('startReps', b.reps, 'Most in one set, last 60 days:');
     }
   };
   const showKind = () => {
@@ -390,7 +390,7 @@ function goalSheet(existing) {
       if (out.targetSec >= out.startSec) return err('The summit time should be faster than base camp.');
     } else if (k === 'lift') {
       Object.assign(out, { kind: 'lift', exercise: f.exercise.value.trim(), startKg: toKg(numOr(f.startKg.value)), targetKg: toKg(numOr(f.targetKg.value)) });
-      if (!out.exercise || !(out.startKg > 0) || !(out.targetKg > 0)) return err('Enter the exercise, your 1RM now and the summit weight.');
+      if (!out.exercise || !(out.startKg > 0) || !(out.targetKg > 0)) return err('Enter the exercise, the heaviest you lift now and the summit weight.');
       if (out.targetKg <= out.startKg) return err('The summit should be heavier than base camp.');
       out.targetLabel = `${Math.round(kgTo(out.targetKg))}`;
     } else {
@@ -1180,6 +1180,21 @@ document.addEventListener('click', async (e) => {
   else if (act === 'more') { state.showMonths += 3; render(); }
   else if (act === 'goal-new') goalSheet();
   else if (act === 'goal-edit') goalSheet(state.goals.find((g) => g.id === id));
+  else if (act === 'goal-log') {
+    const g = state.goals.find((x) => x.id === id);
+    if (g) {
+      // the log form, set up for this goal; what you did is yours to fill in
+      const d = draftFrom(null);
+      if (G.goalKind(g) === 'time') {
+        const sp = sportById(G.goalSport(g));
+        Object.assign(d, { sport: sp.id, recovery: false, intention: null, title: `${G.distName(g)} attempt`, distanceM: g.distanceM, startMs: Date.now() - 1800000 });
+        if (sp.speedOnly) d.repM = Math.round(g.distanceM);
+      } else {
+        Object.assign(d, { sport: 'lift', recovery: false, intention: null, title: g.exercise, exercises: [{ name: g.exercise, acc: false, accTouched: true, sets: [{ kg: '', reps: '', rir: '' }] }] });
+      }
+      formSheet(null, d);
+    }
+  }
   else if (act === 'goal-pick') { state.goalIdx = Number(el.dataset.idx); render(); }
   else if (act === 'import') importSheet();
   else if (act === 'clear-samples') { await store.deleteSamples(); toast('Sample data removed'); }
