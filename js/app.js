@@ -17,7 +17,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.1';
+const VERSION = 'v2.2';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -73,7 +73,12 @@ function render() {
   $$('#rud a[data-route]').forEach((a) => (a.dataset.route === r ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   const view = $('#view');
   const views = { home: homeView, history: historyView, start: startView, goals: goalsView, insights: insightsView, routine: routineView, me: meView };
-  const out = views[r]();
+  let out;
+  try { out = views[r](); }
+  catch (e) {
+    console.error(e);
+    out = { html: `<section class="sec" style="margin-top:12px">${empty('This page hit a snag', 'Something in your data tripped it up. Your sessions are safe; try again after the next update.')}</section>` };
+  }
   $('#ctx').innerHTML = out.ctx || '';
   view.innerHTML = out.html;
   const noRud = r === 'start';
@@ -100,7 +105,7 @@ function homeView() {
   const all = allFs();
   const last = [...P.list].reverse().slice(0, 8);
   const html = `
-  <h1 class="sr-only">Current period</h1>
+  ${hero(dates)}
   <div class="tiles">
     ${tile(1, 'Field index', P.index ?? '–', P.index == null ? 'nothing scored yet' : P.prev != null ? `${signed(P.index - P.prev)} on the 28 days before` : `${P.scored} scored · 100 = normal`)}
     ${tile(2, 'Sessions', P.sessions, `${P.restDays} rest day${P.restDays === 1 ? '' : 's'} · ${P.scored} scored`)}
@@ -121,6 +126,14 @@ function homeView() {
     return `<tr data-act="open" data-id="${esc(w.id)}"><td>${fmtDayNum(w.startMs)}</td><td>${esc(titleOf(w))}<span>${esc(intentName(w) || kindById(kindOfWorkout(w)).name)}</span></td><td class="n">${Math.round((w.durationSec || 0) / 60)}</td><td class="n"><b>${s.status === 'unscored' && s.why ? '<span class="hi">Fix</span>' : scoreHtml(s)}</b></td></tr>`;
   }).join('')}</tbody></table><div class="more"><span>Showing ${last.length} of ${P.sessions}</span><a href="#/history">All in History →</a></div>` : empty('Nothing in 28 days', 'Rest. Part of the work.'))}`;
   return { html, ctx: `Rolling <b>28 days</b>` };
+}
+
+// The header on the page the app opens on: a greeting under the Matterhorn.
+function hero(dates) {
+  const h = new Date().getHours(), part = h < 5 ? 'evening' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+  const first = String(state.profile.name || state.user?.name || '').trim().split(/\s+/)[0];
+  return `<header class="hero"><div class="hero-art" aria-hidden="true"><img class="art" src="matterhorn.webp" alt=""></div>
+    <div class="hero-t">${lab(`Current period · ${dates}`)}<h1 class="hd">Good ${part}${first ? `,<br>${esc(first)}` : ''}.</h1></div></header>`;
 }
 
 function needsFix() {
@@ -552,7 +565,7 @@ function detailSheet(id) {
     w.distanceM ? ['Distance', fmtDist(w.distanceM, w.sport)] : null,
     fmtPace(w) && sp.kind !== 'sport' ? ['Pace', fmtPace(w)] : null,
     w.repM ? ['Best rep', `${w.repM} m · ${w.repSec}s`] : null,
-    w.laps?.length ? ['Reps', w.laps.map((l) => fmtClock(l.sec)).join(' · ')] : null,
+    Array.isArray(w.laps) && w.laps.length ? ['Reps', w.laps.map((l) => fmtClock(l.sec)).join(' · ')] : w.laps > 0 ? ['Laps', w.laps] : null,
     w.avgHr ? ['Avg HR', w.avgHr] : null,
     w.maxHr ? ['Max HR', w.maxHr] : null,
     w.ascentM ? ['Ascent', `${Math.round(upTo(w.ascentM))} ${upUnit()}`] : null,

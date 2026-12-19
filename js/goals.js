@@ -74,7 +74,8 @@ export function timeEfforts(g, workouts) {
     const t = w.movingSec || w.durationSec;
     if (w.distanceM > 0 && t > 0) cands.push([w.distanceM, t, `${effortDist(w.distanceM, g)} in ${fmtT(t)}`]);
     if (w.repM > 0 && w.repSec > 0) cands.push([w.repM, w.repSec, `${effortDist(w.repM, g)} rep in ${fmtT(w.repSec)}`]);
-    for (const l of w.laps || []) if (l.m > 0 && l.sec > 0) cands.push([l.m, l.sec, `${effortDist(l.m, g)} rep in ${fmtT(l.sec)}`]);
+    // laps is a list of reps from live sessions; Garmin imports store a lap count instead
+    for (const l of Array.isArray(w.laps) ? w.laps : []) if (l?.m > 0 && l.sec > 0) cands.push([l.m, l.sec, `${effortDist(l.m, g)} rep in ${fmtT(l.sec)}`]);
     let best = null;
     for (const [d, sec, txt] of cands) {
       const pred = predict(d, sec);
@@ -85,7 +86,9 @@ export function timeEfforts(g, workouts) {
   return out;
 }
 
-function timeInfo(g, workouts, now) {
+function timeInfo(g0, workouts, now) {
+  // a goal saved without a base camp starts 10% slower than its summit
+  const g = g0.startSec > 0 ? g0 : { ...g0, startSec: g0.targetSec * 1.1 };
   const D = g.distanceM, vm = vdotMode(g);
   const M = (t) => (vm ? vdot(D, t) : D / t); // bigger is better
   const fromM = (m) => (vm ? raceTime(D, m) : D / m);

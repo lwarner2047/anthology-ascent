@@ -285,6 +285,15 @@ legend { padding: 0; margin-bottom: 6px; }
 .today.done .start { background: var(--pf); color: var(--pfg); }
 .today::after { content: ""; position: absolute; right: -14px; top: -24px; bottom: -40px; width: 52%; background: url(../matterhorn.webp) 50% 18% / cover; opacity: .18; -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%); mask-image: linear-gradient(90deg, transparent, #000 60%); z-index: 0; }
 [data-theme="night"] .today::after { filter: invert(1) brightness(.75) contrast(1.1); opacity: .45; }
+/* the Matterhorn header on Current period */
+.hero { position: relative; margin: 0 -18px; aspect-ratio: 390 / 178; max-height: 240px; }
+.hero-art { position: absolute; inset: 0; overflow: hidden; container-type: inline-size;
+  -webkit-mask-image: linear-gradient(90deg, transparent 8%, #000 52%), linear-gradient(#000 55%, transparent); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 8%, #000 52%), linear-gradient(#000 55%, transparent); mask-composite: intersect; }
+.hero-art .art { position: absolute; display: block; width: 118cqi; left: 16cqi; top: -24cqi; filter: url(#ink); opacity: .9; }
+[data-theme="night"] .hero-art .art { filter: url(#inkN); opacity: .8; }
+.hero-t { position: absolute; left: 18px; right: 40%; bottom: 10px; }
+.hero-t .hd { margin-top: 8px; line-height: .98; }
 .mtn { position: relative; margin: 8px -18px 0; overflow: hidden; container-type: inline-size; -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); }
 .mtn .art { position: absolute; display: block; filter: url(#ink); }
 [data-theme="night"] .mtn .art { filter: url(#inkN); }
