@@ -1,0 +1,32 @@
+# Pulls new Garmin Connect activities into Anthology Ascent every 30 minutes.
+# Setup: README → "Garmin sync". Press "Run workflow" on this page to sync now.
+name: Garmin sync
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garmin-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/garmin/package-lock.json
+      - run: npm ci --prefix tools/garmin --no-audit --no-fund
+      - run: node tools/garmin/sync.mjs
+        env:
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

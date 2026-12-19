@@ -79,7 +79,7 @@ What it changes:
 
 Things to get right:
 - **SWOLF needs pace adjusting.** SWOLF is seconds plus strokes per length, so it improves just from swimming faster. Technique should be **strokes per length (SWOLF minus time) at a similar pace**, compared only within the same pool length.
-- **Data sources.** Garmin's activity export likely has average SWOLF (the app doesn't read it yet). Strava's activity summaries don't include it. Otherwise a live swim asks for strokes per length.
+- **Data sources.** Garmin sync (Personal API) now brings average SWOLF, pool length and strokes per length for swims, and minutes per heart-rate zone. Strava is no longer used. Otherwise a live swim asks for strokes per length.
 - **Wrist heart rate in water is unreliable.** For swim endurance, prefer distance and steady pace over heart rate.
 - **Sessions need parts.** Today a cardio session is one record plus an optional best rep. Live workouts and routine workouts would record sets inside a session ("6 × 50 sprint, 400 pull"), each tagged with a pillar.
 

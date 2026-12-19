@@ -17,11 +17,11 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.5';
+const VERSION = 'v2.6';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
-  tpl: null, goalIdx: 0, filter: 'all', showMonths: 3, form: null, imp: null, strava: null,
+  tpl: null, goalIdx: 0, filter: 'all', showMonths: 3, form: null, imp: null, garmin: null,
 };
 const scores = () => (state.scores ||= scoreAll(state.workouts, state.profile));
 const invalidate = () => { state.scores = null; };
@@ -510,7 +510,7 @@ function meView() {
   <section class="sec">${lab('Look', 2)}<h2 class="hd sm">Theme.</h2>
     <div class="card"><span class="lb">Look</span>${lookChips()}<span class="hint" style="display:block;margin:10px 0 0">${getLook() === 'frontier' ? 'Sand, copper and Martinique blue, with painted buttes and mesas.' : 'Cream paper, ink and one red, with the Matterhorn engraving.'}</span></div>
     <div class="card" style="display:flex;align-items:center;gap:12px;margin-top:12px">${ic(getTheme() === 'night' ? 'moon' : 'sun', 20)}<span style="flex:1">${themeName()}<span class="hint" style="display:block;margin:0">${getLook() === 'frontier' ? 'Day is sand and copper; dusk is deep blue.' : 'Day is soft paper; night is dark slate.'}</span></span><button type="button" class="tg" role="switch" aria-checked="${getTheme() === 'night'}" aria-label="Night theme" data-act="theme"><i></i></button></div></section>
-  ${stravaCard()}
+  ${garminCard()}
   <section class="sec">${lab('Data', 4)}<h2 class="hd sm">Your sessions.</h2>
   <div class="btns" style="margin-top:6px"><button class="btn" type="button" data-act="import">${ic('import', 16)}Import from Garmin</button>
   ${store.isDemo && hasSamples ? '<button class="btn t" type="button" data-act="clear-samples">Remove sample data</button>' : ''}
@@ -519,71 +519,35 @@ function meView() {
   <p class="why" style="margin-top:14px">${store.isDemo ? 'Demo mode: everything is saved in this browser only.' : 'Signed in: your sessions sync through Firebase.'} Anthology Ascent ${VERSION}.</p></section>`;
   return { html, ctx: 'Settings' };
 }
-// ------------------------------------------------------------ Strava
-// Connecting: the app sends you to Strava's sign-in page; Strava sends you back with a
-// one-time code, which is saved to users/{uid}/private/strava. The sync job in
-// tools/strava (GitHub Actions, every 30 minutes) swaps it for tokens and imports new activities.
-const STRAVA_ACTIONS = 'https://github.com/lwarner2047/anthology-ascent/actions/workflows/strava-sync.yml';
-const STRAVA_GUIDE = 'https://github.com/lwarner2047/anthology-ascent#strava-sync';
-const stravaState = () => { const s = state.strava; return !s ? 'off' : s.want === 'disconnect' ? 'leaving' : s.code ? 'pending' : s.state || 'off'; };
+// ------------------------------------------------------------ Garmin sync
+// Garmin's free Personal API: the key sits in a GitHub secret, and the sync job in tools/garmin
+// (GitHub Actions, every 30 minutes) imports new activities into the account linked here
+// (users/{uid}/private/garmin). Unlinking deletes that document.
+const SYNC_ACTIONS = 'https://github.com/lwarner2047/anthology-ascent/actions/workflows/garmin-sync.yml';
+const SYNC_GUIDE = 'https://github.com/lwarner2047/anthology-ascent#garmin-sync';
+const garminState = () => { const s = state.garmin; return !s ? 'off' : s.state === 'error' ? 'error' : s.lastSyncMs ? 'linked' : 'pending'; };
 
-function stravaCard() {
-  const s = state.strava || {}, id = state.profile.stravaClientId, st = stravaState();
+function garminCard() {
+  const s = state.garmin || {}, st = garminState();
   const when = (ms) => `${fmtDayNum(ms)}, ${fmtTime(ms)}`;
+  const guide = `<a href="${SYNC_GUIDE}" target="_blank" rel="noopener">setup steps in the README</a>`;
   let body;
-  if (store.isDemo) body = '<p class="why" style="margin:0">Strava sync needs a signed-in account. Demo mode keeps everything in this browser.</p>';
-  else if (!id) {
-    body = `<p class="why" style="margin:0 0 10px">New Strava activities, including the ones your Garmin uploads there, arrive here on their own. First, the one-time setup: <a href="${STRAVA_GUIDE}" target="_blank" rel="noopener">steps in the README</a>.</p>
-      <div class="field"><label class="lb" for="stravaId">Client ID from your Strava API page</label><input id="stravaId" inputmode="numeric" placeholder="123456" autocomplete="off"></div>
-      <div class="btns" style="margin-top:10px"><button class="btn p" type="button" data-act="strava-id">Save</button></div>`;
+  if (store.isDemo) body = '<p class="why" style="margin:0">Garmin sync needs a signed-in account. Demo mode keeps everything in this browser.</p>';
+  else if (st === 'off') {
+    body = `<p class="why" style="margin:0 0 4px">New activities from your Garmin arrive here on their own, about every 30 minutes, with SWOLF, heart-rate zones and more. It uses Garmin’s free Personal API: first do the one-time ${guide}, then link this account.</p>
+      <div class="btns" style="margin-top:10px"><button class="btn p" type="button" data-act="garmin-link">Link this account</button></div>`;
   } else if (st === 'pending') {
-    body = `<p style="margin:0"><b>One more step.</b></p><p class="why" style="margin:4px 0 0">Open GitHub and press <b>Run workflow</b> to finish connecting. Do it within a few minutes: Strava’s one-time code doesn’t last long.</p>
-      <div class="btns" style="margin-top:12px"><a class="btn p" href="${STRAVA_ACTIONS}" target="_blank" rel="noopener">Open GitHub</a><button class="btn t" type="button" data-act="strava-connect">Start over</button></div>`;
-  } else if (st === 'connected') {
-    body = `<p style="margin:0"><b>Connected${s.athlete ? ` as ${esc(s.athlete)}` : ''}.</b></p>
-      <p class="why" style="margin:4px 0 0">${s.lastSyncMs ? `Last checked ${esc(when(s.lastSyncMs))}: ${s.lastAdded || 0} new. ${s.total || 0} imported in all.` : 'The first sync runs within half an hour.'} New activities arrive about every 30 minutes.</p>
-      <div class="btns" style="margin-top:12px"><a class="btn" href="${STRAVA_ACTIONS}" target="_blank" rel="noopener">Sync now on GitHub</a><button class="btn t" type="button" data-act="strava-off">Disconnect</button></div>`;
-  } else if (st === 'leaving') {
-    body = '<p class="why" style="margin:0">Disconnecting at the next sync. Sessions already imported stay.</p>';
+    body = `<p style="margin:0"><b>Linked.</b></p><p class="why" style="margin:4px 0 0">The first sync brings in your last 60 days within half an hour. To start it now, open GitHub and press <b>Run workflow</b>.</p>
+      <div class="btns" style="margin-top:12px"><a class="btn p" href="${SYNC_ACTIONS}" target="_blank" rel="noopener">Open GitHub</a><button class="btn t" type="button" data-act="garmin-unlink">Unlink</button></div>`;
+  } else if (st === 'linked') {
+    body = `<p style="margin:0"><b>Syncing.</b></p>
+      <p class="why" style="margin:4px 0 0">Last checked ${esc(when(s.lastSyncMs))}: ${s.lastAdded || 0} new. ${s.total || 0} imported in all. New activities arrive about every 30 minutes.</p>
+      <div class="btns" style="margin-top:12px"><a class="btn" href="${SYNC_ACTIONS}" target="_blank" rel="noopener">Sync now on GitHub</a><button class="btn t" type="button" data-act="garmin-unlink">Unlink</button></div>`;
   } else {
-    body = `${st === 'error' ? `<p class="err" style="margin:0 0 8px">${esc(s.error || 'The Strava connection stopped.')}</p>` : '<p class="why" style="margin:0 0 4px">New Strava activities, including the ones your Garmin uploads there, arrive here on their own.</p>'}
-      <div class="btns" style="margin-top:10px"><button class="btn p" type="button" data-act="strava-connect">${st === 'error' ? 'Connect again' : 'Connect Strava'}</button><button class="btn t" type="button" data-act="strava-id-clear">Change Client ID</button></div>`;
+    body = `<p class="err" style="margin:0 0 8px">${esc(s.error || 'Garmin sync stopped.')}</p><p class="why" style="margin:0">Once it’s fixed, run the sync again on GitHub. See the ${guide}.</p>
+      <div class="btns" style="margin-top:12px"><a class="btn p" href="${SYNC_ACTIONS}" target="_blank" rel="noopener">Open GitHub</a><button class="btn t" type="button" data-act="garmin-unlink">Unlink</button></div>`;
   }
-  return `<section class="sec" id="strava">${lab('Automatic import', 3)}<h2 class="hd sm">Strava.</h2><div class="card">${body}</div></section>`;
-}
-
-function stravaConnect() {
-  const id = String(state.profile.stravaClientId || '').trim();
-  if (!id) return;
-  const nonce = Math.random().toString(36).slice(2, 10);
-  try { sessionStorage.setItem('ascent.stravaNonce', nonce); } catch (e) { /* private mode */ }
-  const q = new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'activity:read_all', state: `ascent-${nonce}` });
-  location.href = `https://www.strava.com/oauth/authorize?${q}`;
-}
-
-// Strava's sign-in page sends you back with ?code=…&scope=…&state=ascent-… (or ?error=access_denied).
-const stravaReturn = (() => {
-  const q = new URLSearchParams(location.search);
-  if (!(q.get('state') || '').startsWith('ascent')) {
-    try { const kept = sessionStorage.getItem('ascent.stravaReturn'); if (kept) return JSON.parse(kept); } catch (e) { /* none kept */ }
-    return null;
-  }
-  const r = q.get('error') ? { error: q.get('error') } : { code: q.get('code'), scope: q.get('scope') || '' };
-  // kept until it's saved, in case you have to sign in first
-  try { sessionStorage.setItem('ascent.stravaReturn', JSON.stringify(r)); } catch (e) { /* private mode */ }
-  history.replaceState(null, '', location.pathname + '#/me');
-  return r;
-})();
-async function consumeStravaReturn() {
-  if (!stravaReturn || store.isDemo) return;
-  try { sessionStorage.removeItem('ascent.stravaReturn'); } catch (e) { /* private mode */ }
-  location.hash = '#/me';
-  if (stravaReturn.error || !stravaReturn.code) return toast('Strava connection cancelled');
-  if (!/activity:read/.test(stravaReturn.scope)) return toast('Strava needs to let the app view your activities. Connect again and leave that box ticked.');
-  try {
-    await store.saveStrava({ code: stravaReturn.code, scope: stravaReturn.scope, codeMs: Date.now(), state: 'pending', error: null, want: null });
-    toast('Strava linked. One more step below.');
-  } catch (e) { console.error(e); toast("Couldn't save the Strava link. Publish the updated Firestore rules, then connect again."); }
+  return `<section class="sec" id="sync">${lab('Automatic import', 3)}<h2 class="hd sm">Garmin sync.</h2><div class="card">${body}</div></section>`;
 }
 
 async function saveMe(form) {
@@ -652,8 +616,11 @@ function detailSheet(id) {
     fmtPace(w) && sp.kind !== 'sport' ? ['Pace', fmtPace(w)] : null,
     w.repM ? ['Best rep', `${w.repM} m · ${w.repSec}s`] : null,
     Array.isArray(w.laps) && w.laps.length ? ['Reps', w.laps.map((l) => fmtClock(l.sec)).join(' · ')] : w.laps > 0 ? ['Laps', w.laps] : null,
+    w.swolf ? ['SWOLF', `${w.swolf}${w.poolM ? ` · ${w.poolM} m pool` : ''}`] : null,
+    w.strokesPerLen ? ['Strokes per length', w.strokesPerLen] : null,
     w.avgHr ? ['Avg HR', w.avgHr] : null,
     w.maxHr ? ['Max HR', w.maxHr] : null,
+    Array.isArray(w.hrZones) ? ['HR zones 1–5', w.hrZones.map((z) => `${Math.round(z / 60)}`).join(' · ') + ' min'] : null,
     w.ascentM ? ['Ascent', `${Math.round(upTo(w.ascentM))} ${upUnit()}`] : null,
     w.games ? ['Games', `${w.games.won}–${w.games.lost}`] : null,
     w.golf ? ['Golf', `${w.golf.score}${w.golf.rating ? ` · ${w.golf.rating}/${w.golf.slope}` : ''}`] : null,
@@ -1118,7 +1085,7 @@ function drawMenu() {
   $('#drawer').innerHTML = `<div class="who"><b>Ascent</b><span>${esc(state.user?.name || state.profile.name || '')}${store.isDemo ? ' · demo' : ''}</span></div>
     ${item('#/routine', 'cal', 'Routine', 'routine')}
     ${item('#/me', 'user', 'Profile and settings', 'me')}
-    <button type="button" class="item" data-act="strava-open">${ic('import', 20)}<span style="flex:1">Strava</span><small style="color:var(--mu)">${{ connected: 'Connected', pending: 'One more step', error: 'Needs you', leaving: 'Disconnecting' }[stravaState()] || 'Connect'}</small></button>
+    <button type="button" class="item" data-act="sync-open">${ic('import', 20)}<span style="flex:1">Garmin sync</span><small style="color:var(--mu)">${{ linked: 'On', pending: 'Starting', error: 'Needs you' }[garminState()] || 'Set up'}</small></button>
     <button type="button" class="item" data-act="import">${ic('import', 20)}Import from Garmin</button>
     <button type="button" class="item" data-act="score-info">${ic('info', 20)}How the score works</button>
     <hr>
@@ -1161,17 +1128,14 @@ document.addEventListener('click', async (e) => {
       closeSheet(); render();
     } catch (err) { console.error(err); toast("Couldn't delete. Try again."); }
   }
-  else if (act === 'strava-open') { if (route() !== 'me') location.hash = '#/me'; setTimeout(() => $('#strava')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }
-  else if (act === 'strava-connect') stravaConnect();
-  else if (act === 'strava-id') {
-    const v = String($('#stravaId')?.value || '').trim();
-    if (!/^\d{3,12}$/.test(v)) return toast('The Client ID is the number on your Strava API page.');
-    await store.saveProfile({ stravaClientId: v }); state.profile.stravaClientId = v; render();
+  else if (act === 'sync-open') { if (route() !== 'me') location.hash = '#/me'; setTimeout(() => $('#sync')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }
+  else if (act === 'garmin-link') {
+    try { await store.saveGarmin({ state: 'pending', linkedMs: Date.now(), error: null }); toast('Linked. The first sync runs within half an hour.'); }
+    catch (err) { console.error(err); toast("Couldn't link. Publish the updated Firestore rules, then try again."); }
   }
-  else if (act === 'strava-id-clear') { await store.saveProfile({ stravaClientId: null }); state.profile.stravaClientId = null; render(); }
-  else if (act === 'strava-off') {
-    if (el.dataset.armed !== '1') { el.dataset.armed = '1'; el.textContent = 'Tap again to disconnect'; el.classList.add('dng'); return; }
-    try { await store.saveStrava({ want: 'disconnect' }); toast('Disconnecting at the next sync'); } catch (err) { console.error(err); toast("Couldn't disconnect. Try again."); }
+  else if (act === 'garmin-unlink') {
+    if (el.dataset.armed !== '1') { el.dataset.armed = '1'; el.textContent = 'Tap again to unlink'; el.classList.add('dng'); return; }
+    try { await store.unlinkGarmin(); toast('Unlinked. Sessions already imported stay.'); } catch (err) { console.error(err); toast("Couldn't unlink. Try again."); }
   }
   else if (act === 'theme') setTheme(getTheme() === 'night' ? 'day' : 'night');
   else if (act === 'look') setLook(el.dataset.k);
@@ -1260,8 +1224,8 @@ const fontsReady = Promise.race([document.fonts?.ready || Promise.resolve(), new
 let resumed = false;
 
 store.init(async (user) => {
-  state.unsub?.(); state.goalUnsub?.(); state.tplUnsub?.(); state.stravaUnsub?.();
-  state.unsub = state.goalUnsub = state.tplUnsub = state.stravaUnsub = null; state.strava = null;
+  state.unsub?.(); state.goalUnsub?.(); state.tplUnsub?.(); state.garminUnsub?.();
+  state.unsub = state.goalUnsub = state.tplUnsub = state.garminUnsub = null; state.garmin = null;
   state.user = user;
   invalidate();
   if (!user) { state.workouts = []; state.goals = []; state.templates = []; state.profile = {}; await fontsReady; return showWelcome(); }
@@ -1280,11 +1244,10 @@ store.init(async (user) => {
     (list) => { state.goals = list; refresh(); },
     (err) => { console.error(err); toast("Couldn't load goals."); },
   );
-  state.stravaUnsub = store.watchStrava(
-    (s) => { state.strava = s; if (route() === 'me') refresh(); },
-    (err) => console.warn('Strava status unavailable', err),
+  state.garminUnsub = store.watchGarmin(
+    (s) => { state.garmin = s; if (route() === 'me') refresh(); },
+    (err) => console.warn('Garmin sync status unavailable', err),
   );
-  consumeStravaReturn();
   state.tplUnsub = store.watchTemplates(
     (list) => { state.templates = list; refresh(); },
     (err) => { console.error(err); toast("Couldn't load your routine."); },

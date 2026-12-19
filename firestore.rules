@@ -47,14 +47,12 @@ service cloud.firestore {
           );
       }
 
-      // Strava connection status. The app writes the one-time code after Strava's sign-in
-      // page and asks to disconnect; the sync job (tools/strava) writes the status back.
-      // The tokens themselves live in stravaTokens/{uid}, which no rule opens to the app.
-      match /private/strava {
+      // Garmin sync status. The app links the account (and unlinks it by deleting this);
+      // the sync job (tools/garmin) writes the status back. Its token and the ids it has
+      // imported live in garminSync/{uid}, which no rule opens to the app.
+      match /private/garmin {
         allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid)
-          && request.resource.data.size() < 20
-          && (request.resource.data.code == null || (request.resource.data.code is string && request.resource.data.code.size() < 200));
+        allow create, update: if isOwner(uid) && request.resource.data.size() < 20;
       }
 
       // Routine workouts: the person's premade sessions. days stays an empty list (no weekly plan).

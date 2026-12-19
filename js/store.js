@@ -38,14 +38,16 @@ export const watchTemplates = (cb, onErr) => backend.watchTemplates(cb, onErr);
 export const saveTemplate = (t) => backend.saveTemplate(t);
 export const deleteTemplate = (id) => backend.deleteTemplate(id);
 export const resetDemo = () => backend.resetDemo?.();
-// Strava connection status (users/{uid}/private/strava). Demo mode has none.
-export const watchStrava = (cb, onErr) => (backend.watchStrava ? backend.watchStrava(cb, onErr) : (cb(null), () => {}));
-export const saveStrava = (p) => backend.saveStrava?.(p);
+// Garmin sync status (users/{uid}/private/garmin). Demo mode has none.
+export const watchGarmin = (cb, onErr) => (backend.watchGarmin ? backend.watchGarmin(cb, onErr) : (cb(null), () => {}));
+export const saveGarmin = (p) => backend.saveGarmin?.(p);
+export const unlinkGarmin = () => backend.unlinkGarmin?.();
 
 const WORKOUT_FIELDS = [
   'sport', 'startMs', 'durationSec', 'movingSec', 'distanceM', 'ascentM', 'avgHr', 'maxHr', 'rpe',
   'kcal', 'bbDrain', 'bestPaceSec', 'repM', 'repSec', 'laps', 'title', 'notes', 'source', 'garminKey',
   'recovery', 'cardioMode', 'exercises', 'games', 'golf', 'perf', 'intention', 'templateId', 'stravaId',
+  'garminId', 'swolf', 'poolM', 'strokesPerLen', 'hrZones',
 ];
 const TEMPLATE_FIELDS = ['name', 'sport', 'intention', 'days', 'durationMin', 'target', 'distanceM', 'repM', 'repCount', 'repSec', 'exercises'];
 function cleanTemplate(t) {
@@ -165,10 +167,11 @@ async function firebaseBackend() {
       return snap.exists() ? snap.data() : {};
     },
     saveProfile: (p) => setDoc(doc(db, 'users', uid), p, { merge: true }),
-    watchStrava(cb, onErr) {
-      return onSnapshot(doc(db, 'users', uid, 'private', 'strava'), (snap) => cb(snap.exists() ? snap.data() : null), onErr);
+    watchGarmin(cb, onErr) {
+      return onSnapshot(doc(db, 'users', uid, 'private', 'garmin'), (snap) => cb(snap.exists() ? snap.data() : null), onErr);
     },
-    saveStrava: (p) => setDoc(doc(db, 'users', uid, 'private', 'strava'), { ...p, updatedMs: Date.now() }, { merge: true }),
+    saveGarmin: (p) => setDoc(doc(db, 'users', uid, 'private', 'garmin'), { ...p, updatedMs: Date.now() }, { merge: true }),
+    unlinkGarmin: () => deleteDoc(doc(db, 'users', uid, 'private', 'garmin')),
   };
 }
 

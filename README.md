@@ -89,30 +89,33 @@ The file is read in your browser. Activities already imported are skipped, so yo
 
 For everything Garmin has (laps, sets, sleep), request the full export at garmin.com → *Account → Data Management → Export Your Data*. Reading that archive is planned.
 
-## Strava sync
+## Garmin sync
 
-New Strava activities (including the ones your Garmin uploads there) arrive in the app about every 30 minutes. A small script in `tools/strava` does it, run by GitHub Actions (`.github/workflows/strava-sync.yml`), so it needs no paid Firebase plan and no server. Your keys stay in GitHub's encrypted secrets; the app never sees them.
+New activities from your Garmin arrive in the app about every 30 minutes, straight from Garmin Connect. A small script in `tools/garmin` does it, run by GitHub Actions (`.github/workflows/garmin-sync.yml`), using Garmin's free [Personal API](https://developer.garmin.com/gc-developer-program/personal/). It needs no paid plan anywhere and no server. Your keys stay in GitHub's encrypted secrets; the app never sees them.
+
+(Strava was the first plan, but since June 2026 Strava's API needs a paid subscription, so the app uses Garmin's own API instead.)
 
 One-time setup, about 10 minutes, easiest on a computer:
 
-1. **Strava API app.** At [strava.com/settings/api](https://www.strava.com/settings/api) create an app: any name and icon, category *Training*, website `https://lwarner2047.github.io/anthology-ascent/`, and **Authorization Callback Domain** `lwarner2047.github.io`. Keep the page open: you need its *Client ID* and *Client Secret*.
+1. **Garmin key.** In Garmin Connect on the web, open [Personal API Key](https://connect.garmin.com/app/settings/personalApiToken), choose *Create Key*, accept the terms and pick how long it lasts (up to a year). Copy it straight away: Garmin shows it only once.
 2. **Firebase key.** In the Firebase console open *Project settings → Service accounts* and click *Generate new private key*. A `.json` file downloads. It can read and write your whole database, so treat it like a password.
-3. **GitHub secrets.** In this repository open *Settings → Secrets and variables → Actions* and add three repository secrets:
-   - `STRAVA_CLIENT_ID`: the Client ID
-   - `STRAVA_CLIENT_SECRET`: the Client Secret
+3. **GitHub secrets.** In this repository open *Settings → Secrets and variables → Actions* and add two repository secrets:
+   - `GARMIN_API_KEY`: the Garmin key
    - `FIREBASE_SERVICE_ACCOUNT`: the whole contents of the `.json` file
 
    Then delete the `.json` file from your computer. Never commit it (`.gitignore` blocks the usual names).
-4. **Rules.** Publish the current `firestore.rules` in Firestore's *Rules* tab (it adds the Strava status and keeps the tokens unreadable).
-5. **Connect.** In the app: *Menu → Strava*, paste the Client ID, tap *Connect Strava* and authorize (leave "View data about your activities" ticked). Back in the app, tap *Open GitHub* and press **Run workflow** within a few minutes: Strava's one-time code is short-lived. If Strava opens in a browser instead of the app, sign in to Ascent there once.
-6. **Garmin → Strava** (optional): in Garmin Connect, *Settings → Connected Apps → Strava*, so your watch's activities flow through.
+4. **Rules.** Publish the current `firestore.rules` in Firestore's *Rules* tab (it adds the Garmin sync status and keeps the job's own data unreadable).
+5. **Link.** In the app: *Menu → Garmin sync → Link this account*. The first sync runs within half an hour; to start it now, tap *Open GitHub* and press **Run workflow**.
 
 How it behaves:
 - The first sync brings in the last 60 days. Sessions already in the app (same start time and sport, say from a Garmin CSV) are skipped, and one you delete isn't brought back.
-- Lifts come in without sets and tennis without games, like Garmin imports: add them to score the session. Walks, yoga and pilates come in as recovery.
-- *Sync now on GitHub* runs it straight away. *Disconnect* takes effect at the next run and also revokes the app's access on Strava.
+- Swims bring SWOLF, pool length and strokes per length; every session with heart rate brings minutes in each heart-rate zone.
+- Garmin keeps only totals for strength exercises (sets, reps, heaviest weight), not each set. They go in the session's notes, and the sets stay yours to add, so nothing is guessed. Tennis comes in without games. Walks, yoga and pilates come in as recovery.
+- One key reads one person's Garmin data, so only one account in the app can be linked.
+- *Sync now on GitHub* runs it straight away. *Unlink* stops it at once; sessions already imported stay.
+- **The key expires** after the time you chose. Garmin emails you about a week before: make a new key and replace the `GARMIN_API_KEY` secret. Until then the app's Garmin card shows what's wrong.
 - The repository is public, so the job's logs are too: they show counts only.
-- GitHub pauses scheduled jobs after 60 days with no commits to the repository. If syncing stops, open the Actions tab and re-enable *Strava sync*.
+- GitHub pauses scheduled jobs after 60 days with no commits to the repository. If syncing stops, open the Actions tab and re-enable *Garmin sync*.
 
 ## Set up Firebase (about 10 minutes)
 
@@ -140,7 +143,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 |---|---|
 | `index.html` | Page shell: welcome, header and menu, view, log button, sheet |
 | `css/style.css` | Two looks (Alps, Frontier), each with a day and a night theme, chosen in the side menu |
-| `js/app.js` | Pages (current period, history, start, goals, insights, routine, settings), the menu, and the log, goal, detail, import and Strava pieces |
+| `js/app.js` | Pages (current period, history, start, goals, insights, routine, settings), the menu, and the log, goal, detail, import and Garmin sync pieces |
 | `js/live.js` | Live sessions: run, lift and sport screens, finish and saved |
 | `js/goals.js` | Goal progress for time, lift and reps goals |
 | `js/charts.js`, `js/stats.js` | Charts and the statistics behind them |
@@ -153,7 +156,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 | `js/store.js` | Data: Firebase, or demo mode in localStorage |
 | `js/firebase-config.js` | Your Firebase keys (public by design) |
 | `firestore.rules` | Database security rules |
-| `tools/strava`, `.github/workflows/strava-sync.yml` | Strava sync job |
+| `tools/garmin`, `.github/workflows/garmin-sync.yml` | Garmin sync job |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline support and home-screen install |
 | `serve.py` | Local dev server with caching off |
 
@@ -166,5 +169,5 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 5. ~~Routine page: planned week, templates~~
 6. Friends: share scores, compare on the same 100 scale
 7. Garmin full export: laps, per-set data, swim lengths
-8. Strava sync (needs a Cloud Function)
+8. ~~Automatic Garmin sync (Garmin's Personal API, via GitHub Actions)~~
 9. Swim goals (CSS pace)

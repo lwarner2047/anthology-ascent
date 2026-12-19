@@ -1,7 +1,7 @@
 {
-  "name": "anthology-ascent-strava-sync",
+  "name": "anthology-ascent-garmin-sync",
   "private": true,
-  "description": "Pulls new Strava activities into Anthology Ascent. Run by .github/workflows/strava-sync.yml.",
+  "description": "Pulls new Garmin Connect activities into Anthology Ascent. Run by .github/workflows/garmin-sync.yml.",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": { "sync": "node sync.mjs" },
