@@ -358,7 +358,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .sets tr.done td { color: var(--mu); }
 .sets tr.now td { font-weight: 700; }
 .sets td:first-child, .sets th:first-child { text-align: left; }
-.exlist { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; margin: 10px -2px 0; }
+.exlist { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 2px 10px; margin: 10px -2px 0; }
 .exlist .chip { flex: none; }
 .exlist .chip.done { color: var(--mu); }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }

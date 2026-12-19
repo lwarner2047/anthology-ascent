@@ -1009,7 +1009,8 @@ function draftFromTemplate(t, dayMs) {
   const durationSec = t.durationMin ? t.durationMin * 60 : null;
   const today = dayStart(Date.now());
   const startMs = dayMs != null && dayMs < today ? dayMs + 12 * 3600000 : Date.now() - (durationSec || 3600) * 1000;
-  const d = draftFrom({ sport: t.sport, title: t.name, exercises: sp.kind === 'lift' ? t.exercises || [] : null, startMs, recovery: false });
+  const exercises = sp.kind === 'lift' ? (t.exercises || []).map((e) => (e.sets?.length ? e : { ...e, sets: lastSetsFor(e.name) || [{ kg: '', reps: '', rir: '' }] })) : null;
+  const d = draftFrom({ sport: t.sport, title: t.name, exercises, startMs, recovery: false });
   Object.assign(d, { intention: it ? it.id : null, templateId: t.id, durationSec, notes: '' });
   if (sp.kind === 'cardio') {
     if (it?.cardioMode && !sp.speedOnly && sp.id !== 'walk') d.cardioMode = it.cardioMode;
@@ -1031,7 +1032,7 @@ function tplSheet(id) {
   if (!t) return;
   const sp = sportById(t.sport);
   const ex = sp.kind === 'lift' && t.exercises?.length ? `<section class="sec" style="margin-top:18px">${lab('Exercises · sets')}
-    <table class="extable"><tbody>${t.exercises.map((e) => `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}${e.sets.map((s) => `<span class="lb">${esc(setText(s))}</span>`).join('')}</td><td>${e.sets.length}</td></tr>`).join('')}</tbody></table></section>` : '';
+    <table class="extable"><tbody>${t.exercises.map((e) => `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}${e.sets.length ? e.sets.map((s) => `<span class="lb">${esc(setText(s))}</span>`).join('') : '<span class="lb">sets from last time</span>'}</td><td>${e.sets.length || '–'}</td></tr>`).join('')}</tbody></table></section>` : '';
   const kv = [
     ['Sport', sp.name], ['Intention', intentText(t)], ['Kind', kindById(kindOfTemplate(t)).name],
     t.durationMin ? ['Time', `${t.durationMin} min`] : null,
@@ -1051,7 +1052,7 @@ function tplSheet(id) {
 // Template editor. Weights in the draft are in display units, like the log form.
 function tplEditSheet(existing) {
   const t = existing ? JSON.parse(JSON.stringify(existing)) : { sport: 'lift', intention: 'max', exercises: [] };
-  t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '' })) }));
+  t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: (e.sets?.length ? e.sets : [{}]).map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '' })) }));
   state.tpl = t;
   openSheet(`<div class="sheet-top"><span class="lb ink">${existing ? 'Edit workout' : 'New workout'}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
     <form class="form" id="tForm" novalidate><div id="tBody"></div><p class="err" id="tErr" role="alert"></p>
@@ -1152,7 +1153,7 @@ async function onTplSubmit(e) {
     out.exercises = t.exercises.filter((ex) => ex.name.trim()).map((ex) => ({
       name: ex.name.trim(), acc: !!ex.acc,
       sets: ex.sets.filter((s) => numOr(s.reps) > 0).map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: numOr(s.reps), rir: numOr(s.rir) })),
-    })).filter((ex) => ex.sets.length);
+    })); // a named exercise stays even with no sets yet: it starts from last time's sets
   }
   try {
     const id = await store.saveTemplate(out);
