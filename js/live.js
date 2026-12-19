@@ -8,6 +8,7 @@ import { intentionsFor, intentionOf, KINDS, kindById, kindOfWorkout } from './ro
 import { period } from './stats.js';
 import { normalMini } from './charts.js';
 import { ic } from './icons.js';
+import { pickerHtml, allNames, defaultGroup } from './exercises.js';
 import { esc, fmtClock, fmtDuration, fmtDayNum, fmtW, kgTo, toKg, wUnit, distUnit, perUnit, numOr, parseDuration, signed } from './fmt.js';
 
 const KEY = 'ascent.live';
@@ -127,7 +128,7 @@ export function createLive(ctx) {
   }
 
   function liftView() {
-    if (!L.ex.length) return `${liveStrip()}<h3 class="hd" style="margin-top:18px">First exercise.</h3><p class="sub">Name it and log your sets as you go.</p>${addExForm()}
+    if (!L.ex.length) return `${liveStrip()}<h3 class="hd" style="margin-top:18px">First exercise.</h3><p class="sub">Pick it or type it, then log your sets as you go.</p>${addExForm()}
       <div class="btns two">${pauseBtn()}<button type="button" class="btn p" data-live="to-finish">Finish</button></div>`;
     const e = L.ex[L.exIdx], si = e.sets.findIndex((s) => !s.done), cur = si >= 0 ? e.sets[si] : null;
     const tgt = e.sets[0], step = wUnit() === 'lb' ? 5 : 2.5;
@@ -135,8 +136,8 @@ export function createLive(ctx) {
     const resting = L.restUntil && L.restUntil > now();
     const next = L.ex.findIndex((x, i) => i !== L.exIdx && x.sets.some((s) => !s.done));
     return `${liveStrip()}
-      <div class="exlist">${L.ex.map((x, i) => `<button type="button" class="chip${x.sets.every((s) => s.done) ? ' done' : ''}" data-live="ex" data-i="${i}" aria-pressed="${i === L.exIdx}">${x.sets.every((s) => s.done) ? ic('check', 14) : ''}${esc(x.name)}${x.acc ? ' · acc' : ''}</button>`).join('')}<button type="button" class="chip" data-live="add-ex-open">${ic('plus', 14)}Exercise</button></div>
-      <div id="addEx" hidden>${addExForm()}</div>
+      <div class="exlist">${L.ex.map((x, i) => `<button type="button" class="chip${x.sets.every((s) => s.done) ? ' done' : ''}" data-live="ex" data-i="${i}" aria-pressed="${i === L.exIdx}">${x.sets.every((s) => s.done) ? ic('check', 14) : ''}${esc(x.name)}${x.acc ? ' · acc' : ''}</button>`).join('')}<button type="button" class="chip" data-live="add-ex-open" aria-expanded="${!!L.addOpen}">${ic(L.addOpen ? 'close' : 'plus', 14)}${L.addOpen ? 'Done adding' : 'Exercise'}</button></div>
+      ${L.addOpen ? `<div id="addEx">${addExForm()}</div>` : ''}
       <div class="lab" style="margin-top:8px"><span>Exercise ${L.exIdx + 1} of ${L.ex.length}${e.acc ? ' · accessory, not in the score' : ''}</span><span class="n">01</span></div>
       <h3 class="hd">${esc(e.name)}.</h3>
       <p class="sub">Target ${e.sets.length} × ${tgt.reps} at ${tgt.kg ? `${tgt.kg} ${wUnit()}` : 'bodyweight'}${tgt.rir !== '' && tgt.rir != null ? `, RIR ${tgt.rir}` : ''}.${lastTxt ? ` Last time: ${lastTxt}.` : ''}</p>
@@ -158,10 +159,11 @@ export function createLive(ctx) {
       </div>
       <div class="btns" style="justify-content:space-between;margin-top:14px">${pauseBtn()}<button type="button" class="btn t" data-live="to-finish">Finish session</button></div>`;
   }
-  const addExForm = () => `<div class="form" style="margin-top:12px"><div class="field"><label class="lb" for="liveExName">Exercise</label><input id="liveExName" list="liveExNames" placeholder="Bench press" autocomplete="off"></div>
+  const addExForm = () => `${pickerHtml({ group: L.pick || defaultGroup(ctx.exerciseNames()), yours: ctx.exerciseNames(), chosen: L.ex.map((e) => e.name), attr: 'data-live', hint: 'Tap to add. Tap one you’ve added to go to it.' })}
+    <div class="form" style="margin-top:12px"><div class="field"><label class="lb" for="liveExName">Or type one</label><input id="liveExName" list="liveExNames" placeholder="Bench press" autocomplete="off"></div>
     <label class="toggle"><input type="checkbox" id="liveExAcc"><span>Accessory <span class="hint">(not counted in the score)</span></span></label>
     <button type="button" class="btn" data-live="add-ex">${ic('plus', 16)}Add exercise</button>
-    <datalist id="liveExNames">${ctx.exerciseNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
+    <datalist id="liveExNames">${allNames(ctx.exerciseNames()).map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
 
   function sportView() {
     const sp = sportById(L.sport);
@@ -275,12 +277,19 @@ export function createLive(ctx) {
       const e = L.ex[L.exIdx]; if (!e) return;
       const last = e.sets[e.sets.length - 1] || { kg: 0, reps: 5, rir: 2 };
       e.sets.push({ kg: last.kg, reps: last.reps, rir: last.rir, done: false });
-    } else if (a === 'add-ex-open') { const box = $('#addEx'); box.hidden = !box.hidden; if (!box.hidden) $('#liveExName')?.focus(); return; }
+    } else if (a === 'add-ex-open') L.addOpen = !L.addOpen;
+    else if (a === 'pick-group') L.pick = b.dataset.k;
+    else if (a === 'pick-ex') {
+      // added already: go to it (its sets may be logged). Otherwise add it and stay on this one.
+      const name = b.dataset.name, i = L.ex.findIndex((e) => e.name.trim().toLowerCase() === name.toLowerCase());
+      if (i >= 0) { L.exIdx = i; L.addOpen = false; }
+      else { const [e] = liftFrom([{ name, acc: ctx.accDefault(name), sets: null }]); L.ex.push(e); if (L.ex.length === 1) { L.exIdx = 0; L.addOpen = true; } }
+    }
     else if (a === 'add-ex') {
       const name = $('#liveExName')?.value.trim(); if (!name) { $('#liveExName')?.focus(); return; }
       const acc = $('#liveExAcc')?.checked ?? ctx.accDefault(name);
       const [e] = liftFrom([{ name, acc, sets: null }]);
-      L.ex.push(e); L.exIdx = L.ex.length - 1;
+      L.ex.push(e); L.exIdx = L.ex.length - 1; L.addOpen = false;
     } else if (a === 'game') { const k = b.dataset.k; L.games[k] = Math.max(0, L.games[k] + +b.dataset.d); }
     else if (a === 'to-finish') { readFin(); L.phase = 'finish'; if (L.pauseAt == null) L.pauseAt = now(); L.fin.durationSec = null; wake(false); }
     else if (a === 'back') { readFin(); L.phase = 'live'; if (L.pauseAt != null) { L.paused += now() - L.pauseAt; L.pauseAt = null; } wake(true); }

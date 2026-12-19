@@ -10,6 +10,7 @@ import * as stats from './stats.js';
 import * as charts from './charts.js';
 import { ic, sportIcon } from './icons.js';
 import { createLive } from './live.js';
+import { pickerHtml, allNames, defaultGroup } from './exercises.js';
 import { toFinish, guessIntention, withIntention, detailNeed, NEED_LABEL } from './inbox.js';
 import {
   setUnits, esc, distUnit, wUnit, kgTo, toKg, fmtW, upUnit, upTo, fromUp, perUnit, signed, fmtDuration, fmtClock, fmtDist, fmtPace,
@@ -18,7 +19,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.7';
+const VERSION = 'v2.8';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -763,6 +764,27 @@ function lastSetsFor(name) {
   return null;
 }
 
+// Picking from the list: add the exercise (into a blank row if there is one), or take it out
+// again if no reps have been entered for it yet.
+function pickExercise(list, name) {
+  const i = list.findIndex((e) => normName(e.name) === normName(name));
+  if (i >= 0) {
+    if (list[i].sets.every((s) => s.reps === '' || s.reps == null)) list.splice(i, 1);
+    else toast(`${list[i].name} has sets. Remove it with ×.`);
+    return;
+  }
+  const blank = list.findIndex((e) => !e.name.trim() && e.sets.every((s) => (s.reps === '' || s.reps == null) && (s.kg === '' || s.kg == null)));
+  const ex = { name, acc: accDefault(name), sets: [{ kg: '', reps: '', rir: '' }] };
+  if (blank >= 0) list[blank] = ex; else list.push(ex);
+}
+function pickAct(o, act, b, redraw) {
+  if (act === 'pick-open') o.pick = o.pick ? null : defaultGroup(exerciseNames());
+  else if (act === 'pick-group') o.pick = b.dataset.k;
+  else if (act === 'pick-ex') pickExercise(o.exercises, b.dataset.name);
+  else return false;
+  redraw(); return true;
+}
+
 function draftFrom(w) {
   const d = w ? JSON.parse(JSON.stringify(w)) : { sport: state.workouts[0]?.sport || 'run', startMs: Date.now() - 3600000, recovery: false };
   d.exercises = (d.exercises || []).map((e) => ({ ...e, accTouched: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '' })) }));
@@ -816,6 +838,7 @@ function renderForm() {
 
   if (sp.kind === 'lift') {
     const exs = d.exercises.length ? d.exercises : (d.exercises = [{ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }]);
+    if (d.pick === undefined) d.pick = exs.some((e) => e.name.trim()) ? null : defaultGroup(exerciseNames());
     body += `<fieldset><legend class="lb">Exercises · weight in ${wUnit()} · RIR = reps left in the tank</legend><div class="form" style="margin:4px 0 0">${exs.map((ex, i) => `
       <div class="ex"><div class="ex-top"><input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">${ic('close', 16)}</button></div>
       <div class="sethead"><span>#</span><span>${wUnit()}</span><span>reps</span><span>RIR</span><span></span></div>
@@ -825,9 +848,9 @@ function renderForm() {
         <input data-ex="${i}" data-set="${j}" data-k="rir" inputmode="numeric" value="${s.rir ?? ''}" aria-label="Set ${j + 1} reps in reserve">
         <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>`).join('')}
       <button type="button" class="addline" data-act="set-add" data-ex="${i}">+ set</button></div>`).join('')}
-      <button type="button" class="addline" data-act="ex-add">+ exercise</button></div></fieldset>
+      <button type="button" class="addline" data-act="ex-add">+ exercise</button><button type="button" class="addline" data-act="pick-open">${d.pick ? '− hide the list' : '+ from the list'}</button>${d.pick ? pickerHtml({ group: d.pick, yours: exerciseNames(), chosen: d.exercises.map((e) => e.name) }) : ''}</div></fieldset>
       <fieldset id="accBox"></fieldset>
-      <datalist id="exNames">${exerciseNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
+      <datalist id="exNames">${allNames(exerciseNames()).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
   }
 
   if (sp.outcome === 'games') body += `<div class="grid2"><div class="field"><label class="lb" for="fWon">Games won</label><input id="fWon" data-k="won" inputmode="numeric" value="${d.games?.won ?? ''}"></div><div class="field"><label class="lb" for="fLost">Games lost</label><input id="fLost" data-k="lost" inputmode="numeric" value="${d.games?.lost ?? ''}"></div></div>`;
@@ -895,6 +918,7 @@ function onFormClick(e) {
   if (!b) return;
   const d = state.form, act = b.dataset.act;
   if (act === 'close') { closeSheet(); return; }
+  if (pickAct(d, act, b, renderForm)) return;
   if (act === 'tpl-fill') {
     const t = state.templates.find((x) => x.id === b.dataset.tpl);
     if (t) { state.form = { ...draftFromTemplate(t), existingId: null }; renderForm(); }
@@ -1081,6 +1105,7 @@ function renderTplForm() {
     <div class="field"><label class="lb" for="tRepS">Aim (s)</label><input id="tRepS" data-k="repSec" inputmode="decimal" placeholder="27" value="${t.repSec ?? ''}"></div></div></fieldset>`;
   if (sp.kind === 'lift') {
     const exs = t.exercises.length ? t.exercises : (t.exercises = [{ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }]);
+    if (t.pick === undefined) t.pick = exs.some((e) => e.name.trim()) ? null : defaultGroup(exerciseNames());
     body += `<fieldset><legend class="lb">Exercises · target weight in ${wUnit()} · RIR = reps left in the tank</legend><div class="form" style="margin:4px 0 0">${exs.map((ex, i) => `
       <div class="ex"><div class="ex-top"><input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">${ic('close', 16)}</button></div>
       <div class="sethead"><span>#</span><span>${wUnit()}</span><span>reps</span><span>RIR</span><span></span></div>
@@ -1091,8 +1116,8 @@ function renderTplForm() {
         <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>`).join('')}
       <button type="button" class="addline" data-act="set-add" data-ex="${i}">+ set</button>
       <label class="toggle"><input type="checkbox" data-ex="${i}" data-k="acc" ${ex.acc ? 'checked' : ''}><span>Accessory <span class="hint">(not counted in the session score)</span></span></label></div>`).join('')}
-      <button type="button" class="addline" data-act="ex-add">+ exercise</button></div></fieldset>
-      <datalist id="exNames">${exerciseNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
+      <button type="button" class="addline" data-act="ex-add">+ exercise</button><button type="button" class="addline" data-act="pick-open">${t.pick ? '− hide the list' : '+ from the list'}</button>${t.pick ? pickerHtml({ group: t.pick, yours: exerciseNames(), chosen: t.exercises.map((e) => e.name) }) : ''}</div></fieldset>
+      <datalist id="exNames">${allNames(exerciseNames()).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
   }
   body += `<div class="field"><label class="lb" for="tTarget">Targets and notes</label><textarea id="tTarget" data-k="target" maxlength="500" placeholder="${speed ? 'Full recovery between reps.' : sp.kind === 'lift' ? 'Top sets at RIR 1.' : 'Easy. Heart rate under 150.'}">${esc(t.target || '')}</textarea><span class="hint">Shown when you start it.</span></div>`;
   $('#tBody').innerHTML = body;
@@ -1132,6 +1157,7 @@ function onTplClick(e) {
   if (act === 'close') { closeSheet(); return; }
   if (act === 'set-add') { const ex = t.exercises[+b.dataset.ex]; const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ kg: last.kg ?? '', reps: last.reps ?? '', rir: last.rir ?? '' }); renderTplForm(); return; }
   if (act === 'set-del') { const ex = t.exercises[+b.dataset.ex]; ex.sets.splice(+b.dataset.set, 1); if (!ex.sets.length) ex.sets.push({ kg: '', reps: '', rir: '' }); renderTplForm(); return; }
+  if (pickAct(t, act, b, renderTplForm)) return;
   if (act === 'ex-add') { t.exercises.push({ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }); renderTplForm(); $$('#tForm .exname').pop()?.focus(); return; }
   if (act === 'ex-del') { t.exercises.splice(+b.dataset.ex, 1); renderTplForm(); }
 }
