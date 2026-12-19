@@ -47,6 +47,16 @@ service cloud.firestore {
           );
       }
 
+      // Strava connection status. The app writes the one-time code after Strava's sign-in
+      // page and asks to disconnect; the sync job (tools/strava) writes the status back.
+      // The tokens themselves live in stravaTokens/{uid}, which no rule opens to the app.
+      match /private/strava {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.size() < 20
+          && (request.resource.data.code == null || (request.resource.data.code is string && request.resource.data.code.size() < 200));
+      }
+
       // Routine workouts: the person's premade sessions. days stays an empty list (no weekly plan).
       match /templates/{templateId} {
         allow read, delete: if isOwner(uid);

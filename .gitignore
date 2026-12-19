@@ -8,3 +8,6 @@ node_modules/
 *.csv
 *.zip
 *.fit
+# Firebase service account keys: these go in GitHub secrets, never in the repo
+*firebase-adminsdk*.json
+*service-account*.json

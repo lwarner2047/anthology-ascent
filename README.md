@@ -63,23 +63,18 @@ The Load tile compares this week with your average over the last 4 weeks.
 
 ## Routine
 
-*Menu → Routine.* Write your regular workouts once: sport, intention (what it's for), days of the week, planned time, and the targets: sets × reps × RIR at a weight for lifts, a distance for steady cardio, or reps with an aim time for speed work. Free-text targets and notes are shown when you log it.
+*Menu → Routine.* Write the workouts you do once: sport, intention (what it's for), planned time and the targets: sets × reps × RIR at a weight for lifts, a distance for steady cardio, or reps with an aim time for speed work. There's no weekly plan; it's your library, grouped by kind (Endurance, Strength, Technique, Accessory).
 
-- **Logging from a workout** fills in the log form with its targets, so you only change what was different. The log form also offers your routine as chips at the top, today's first.
-- **The week ticks itself off.** A session on a planned day ticks that workout: first one logged from it, otherwise any session of the same sport, including Garmin imports. Sessions you didn't plan are listed as extras. Days with nothing planned are rest days.
-- **Pillars, planned and done.** Each intention feeds one of the five pillars (Strength, Endurance, Speed, Skill, Recovery); sessions without one are placed by how they were scored. A rest day counts as one Recovery. Counts are sessions.
-- A workout joins the plan from the day it's written, so a new one doesn't mark past weeks as missed. Changing its days does change past weeks.
-
-Every session can also carry an intention now (in the log form), which is shown on its detail sheet. It doesn't change the score yet.
+- **Start** (the red +) lists your workouts. Tap one and choose **Start live** (clock, steps, sets with a rest timer) or **Just log it** (the log form with its targets filled in, so you only change what was different).
+- The Saved screen compares the session with the last time you did that workout.
 
 ## Goals and the mountain
 
-A goal has a starting point (base camp), a target (summit) and three camps between.
+A goal has a starting point (base camp), a target (summit) and three camps between, placed on the Matterhorn.
 
-- **Run goals**: a distance and target time. Your current level is your best recent run converted with Jack Daniels' VDOT. The page lists training paces (Easy, Steady, Threshold, Interval, Repetition) now and at the summit.
-- **Lift goals**: an exercise and target weight. Your current level is your best estimated 1RM for that exercise.
-
-The mountain is drawn fresh for each goal, with your route switchbacking up and a small amber dot where you are.
+- **Time over a distance**: run, sprint, swim, bike, hike or walk; a preset (Mile, 5K, 100 yd, 1650 yd, 40 km…) or a custom distance in m, yd, km or mi. Your current level comes from your best effort in the last 60 days: whole sessions, best reps and live-session laps near the goal distance (0.4× to 2.5× of it), converted with Riegel's formula. Runs of 1500 m and up use Jack Daniels' VDOT instead and list training paces; the others list even splits for each camp.
+- **Heavier lift**: an exercise and target weight, against your best estimated 1RM.
+- **More reps**: an exercise and a rep target for one set, such as 20 pull-ups.
 
 ## Import from Garmin
 
@@ -91,6 +86,31 @@ The mountain is drawn fresh for each goal, with your route switchbacking up and 
 The file is read in your browser. Activities already imported are skipped, so you can import again later. Walks come in as recovery. Lifts need their sets added, and tennis its games, before they can be scored: open the session and tap *Edit*.
 
 For everything Garmin has (laps, sets, sleep), request the full export at garmin.com → *Account → Data Management → Export Your Data*. Reading that archive is planned.
+
+## Strava sync
+
+New Strava activities (including the ones your Garmin uploads there) arrive in the app about every 30 minutes. A small script in `tools/strava` does it, run by GitHub Actions (`.github/workflows/strava-sync.yml`), so it needs no paid Firebase plan and no server. Your keys stay in GitHub's encrypted secrets; the app never sees them.
+
+One-time setup, about 10 minutes, easiest on a computer:
+
+1. **Strava API app.** At [strava.com/settings/api](https://www.strava.com/settings/api) create an app: any name and icon, category *Training*, website `https://lwarner2047.github.io/anthology-ascent/`, and **Authorization Callback Domain** `lwarner2047.github.io`. Keep the page open: you need its *Client ID* and *Client Secret*.
+2. **Firebase key.** In the Firebase console open *Project settings → Service accounts* and click *Generate new private key*. A `.json` file downloads. It can read and write your whole database, so treat it like a password.
+3. **GitHub secrets.** In this repository open *Settings → Secrets and variables → Actions* and add three repository secrets:
+   - `STRAVA_CLIENT_ID`: the Client ID
+   - `STRAVA_CLIENT_SECRET`: the Client Secret
+   - `FIREBASE_SERVICE_ACCOUNT`: the whole contents of the `.json` file
+
+   Then delete the `.json` file from your computer. Never commit it (`.gitignore` blocks the usual names).
+4. **Rules.** Publish the current `firestore.rules` in Firestore's *Rules* tab (it adds the Strava status and keeps the tokens unreadable).
+5. **Connect.** In the app: *Menu → Strava*, paste the Client ID, tap *Connect Strava* and authorize (leave "View data about your activities" ticked). Back in the app, tap *Open GitHub* and press **Run workflow** within a few minutes: Strava's one-time code is short-lived. If Strava opens in a browser instead of the app, sign in to Ascent there once.
+6. **Garmin → Strava** (optional): in Garmin Connect, *Settings → Connected Apps → Strava*, so your watch's activities flow through.
+
+How it behaves:
+- The first sync brings in the last 60 days. Sessions already in the app (same start time and sport, say from a Garmin CSV) are skipped, and one you delete isn't brought back.
+- Lifts come in without sets and tennis without games, like Garmin imports: add them to score the session. Walks, yoga and pilates come in as recovery.
+- *Sync now on GitHub* runs it straight away. *Disconnect* takes effect at the next run and also revokes the app's access on Strava.
+- The repository is public, so the job's logs are too: they show counts only.
+- GitHub pauses scheduled jobs after 60 days with no commits to the repository. If syncing stops, open the Actions tab and re-enable *Strava sync*.
 
 ## Set up Firebase (about 10 minutes)
 
@@ -117,17 +137,21 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 | File | What it does |
 |---|---|
 | `index.html` | Page shell: welcome, header and menu, view, log button, sheet |
-| `css/style.css` | Field-notebook look on green |
-| `js/app.js` | Pages (home, sessions, goals, routine, friends, profile), charts, and the log, goal, detail and import sheets |
+| `css/style.css` | Soft paper and Night themes |
+| `js/app.js` | Pages (current period, history, start, goals, insights, routine, settings), the menu, and the log, goal, detail, import and Strava pieces |
+| `js/live.js` | Live sessions: run, lift and sport screens, finish and saved |
+| `js/goals.js` | Goal progress for time, lift and reps goals |
+| `js/charts.js`, `js/stats.js` | Charts and the statistics behind them |
+| `js/icons.js`, `js/fmt.js` | Icons; units and formatting |
 | `js/fieldscore.js` | Field score model, load, weekly summaries |
-| `js/terrain.js` | Procedural mountain drawing |
 | `js/climb.js` | VDOT, training paces, race-time predictions |
-| `js/routine.js` | Pillars, intentions, matching a planned week to what was done |
+| `js/routine.js` | Intentions and the four kinds of training |
 | `js/garmin.js` | Garmin Activities CSV reader |
 | `js/sports.js` | Sports, their kinds and outcome types, mode tags |
 | `js/store.js` | Data: Firebase, or demo mode in localStorage |
 | `js/firebase-config.js` | Your Firebase keys (public by design) |
 | `firestore.rules` | Database security rules |
+| `tools/strava`, `.github/workflows/strava-sync.yml` | Strava sync job |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline support and home-screen install |
 | `serve.py` | Local dev server with caching off |
 

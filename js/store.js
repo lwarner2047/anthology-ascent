@@ -38,11 +38,14 @@ export const watchTemplates = (cb, onErr) => backend.watchTemplates(cb, onErr);
 export const saveTemplate = (t) => backend.saveTemplate(t);
 export const deleteTemplate = (id) => backend.deleteTemplate(id);
 export const resetDemo = () => backend.resetDemo?.();
+// Strava connection status (users/{uid}/private/strava). Demo mode has none.
+export const watchStrava = (cb, onErr) => (backend.watchStrava ? backend.watchStrava(cb, onErr) : (cb(null), () => {}));
+export const saveStrava = (p) => backend.saveStrava?.(p);
 
 const WORKOUT_FIELDS = [
   'sport', 'startMs', 'durationSec', 'movingSec', 'distanceM', 'ascentM', 'avgHr', 'maxHr', 'rpe',
   'kcal', 'bbDrain', 'bestPaceSec', 'repM', 'repSec', 'laps', 'title', 'notes', 'source', 'garminKey',
-  'recovery', 'cardioMode', 'exercises', 'games', 'golf', 'perf', 'intention', 'templateId',
+  'recovery', 'cardioMode', 'exercises', 'games', 'golf', 'perf', 'intention', 'templateId', 'stravaId',
 ];
 const TEMPLATE_FIELDS = ['name', 'sport', 'intention', 'days', 'durationMin', 'target', 'distanceM', 'repM', 'repCount', 'repSec', 'exercises'];
 function cleanTemplate(t) {
@@ -162,6 +165,10 @@ async function firebaseBackend() {
       return snap.exists() ? snap.data() : {};
     },
     saveProfile: (p) => setDoc(doc(db, 'users', uid), p, { merge: true }),
+    watchStrava(cb, onErr) {
+      return onSnapshot(doc(db, 'users', uid, 'private', 'strava'), (snap) => cb(snap.exists() ? snap.data() : null), onErr);
+    },
+    saveStrava: (p) => setDoc(doc(db, 'users', uid, 'private', 'strava'), { ...p, updatedMs: Date.now() }, { merge: true }),
   };
 }
 
