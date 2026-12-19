@@ -1,10 +1,10 @@
 // Offline support: serve the app shell from cache, refresh it in the background.
 // Bump VERSION whenever you deploy changes so phones pick up the new files.
-const VERSION = 'ascent-v2.6';
+const VERSION = 'ascent-v2.7';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'icon.svg', 'manifest.webmanifest', 'matterhorn.webp', 'frontier-header.webp', 'frontier-butte.webp',
   'js/app.js', 'js/store.js', 'js/fieldscore.js', 'js/garmin.js', 'js/sports.js', 'js/climb.js', 'js/routine.js', 'js/firebase-config.js',
-  'js/stats.js', 'js/charts.js', 'js/icons.js', 'js/fmt.js', 'js/live.js', 'js/goals.js',
+  'js/stats.js', 'js/charts.js', 'js/icons.js', 'js/fmt.js', 'js/live.js', 'js/goals.js', 'js/inbox.js',
 ];
 const CACHEABLE_HOSTS = ['www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

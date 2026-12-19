@@ -47,7 +47,7 @@ const WORKOUT_FIELDS = [
   'sport', 'startMs', 'durationSec', 'movingSec', 'distanceM', 'ascentM', 'avgHr', 'maxHr', 'rpe',
   'kcal', 'bbDrain', 'bestPaceSec', 'repM', 'repSec', 'laps', 'title', 'notes', 'source', 'garminKey',
   'recovery', 'cardioMode', 'exercises', 'games', 'golf', 'perf', 'intention', 'templateId', 'stravaId',
-  'garminId', 'swolf', 'poolM', 'strokesPerLen', 'hrZones',
+  'garminId', 'swolf', 'poolM', 'strokesPerLen', 'hrZones', 'finishSkip',
 ];
 const TEMPLATE_FIELDS = ['name', 'sport', 'intention', 'days', 'durationMin', 'target', 'distanceM', 'repM', 'repCount', 'repSec', 'exercises'];
 function cleanTemplate(t) {

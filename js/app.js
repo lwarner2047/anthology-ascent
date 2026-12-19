@@ -10,6 +10,7 @@ import * as stats from './stats.js';
 import * as charts from './charts.js';
 import { ic, sportIcon } from './icons.js';
 import { createLive } from './live.js';
+import { toFinish, guessIntention, withIntention, detailNeed, NEED_LABEL } from './inbox.js';
 import {
   setUnits, esc, distUnit, wUnit, kgTo, toKg, fmtW, upUnit, upTo, fromUp, perUnit, signed, fmtDuration, fmtClock, fmtDist, fmtPace,
   fmtDate, fmtShort, fmtDayNum, fmtTime, toLocalInput, parseDuration, numOr, titleOf, DAY,
@@ -17,7 +18,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.6';
+const VERSION = 'v2.7';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -25,6 +26,14 @@ const state = {
 };
 const scores = () => (state.scores ||= scoreAll(state.workouts, state.profile));
 const invalidate = () => { state.scores = null; };
+// Sessions with something to finish, worked out once per set of scores.
+const todo = () => {
+  const sc = scores();
+  if (state.todoFor !== sc) { state.todoFor = sc; state.todo = toFinish(state.workouts, sc); state.todoMap = new Map(state.todo.map((f) => [f.w.id, f.needs])); }
+  return state.todo;
+};
+const needsOf = (id) => { todo(); return state.todoMap.get(id) || null; };
+const needTag = (needs) => needs.map((n) => `<span class="need">${esc(NEED_LABEL[n])}</span>`).join('');
 const allFs = () => state.workouts.map((w) => scores().get(w.id)?.fs).filter((v) => v != null);
 
 function toast(msg) {
@@ -49,8 +58,8 @@ const inkColor = () => getComputedStyle(document.documentElement).getPropertyVal
 function sessionLi(w, { date = true } = {}) {
   const s = scores().get(w.id) || {}, sp = sportById(w.sport);
   const what = [date ? fmtDayNum(w.startMs) : fmtTime(w.startMs), intentName(w) || kindById(kindOfWorkout(w)).name, fmtDuration(w.durationSec)].join(' · ');
-  const fix = s.status === 'unscored' && s.why;
-  return `<button type="button" class="li" data-act="open" data-id="${esc(w.id)}"><span class="av">${ic(sportIcon(w.sport, sp.kind), 19)}</span><div><b>${esc(titleOf(w))}</b><span>${esc(what)}</span></div><em>${fix ? '<span class="hi">Fix</span>' : scoreHtml(s)}</em>${ic('chev', 16)}</button>`;
+  const need = needsOf(w.id);
+  return `<button type="button" class="li" data-act="open" data-id="${esc(w.id)}"><span class="av">${ic(sportIcon(w.sport, sp.kind), 19)}</span><div><b>${esc(titleOf(w))}</b><span>${esc(what)}</span></div><em>${need && s.fs == null ? needTag(need) : `${scoreHtml(s)}${need ? needTag(need) : ''}`}</em>${ic('chev', 16)}</button>`;
 }
 
 // ------------------------------------------------------------ theme
@@ -117,7 +126,7 @@ function homeView() {
     const gi = g && goalInfo(g), nc = gi && nextCamp(gi.progress);
     t4 = g && nc ? tile(4, 'Next camp', esc(gi.at(nc[0])), `${nc[1]} · ${esc(g.name)}`, 'inv') : `<a class="tile inv" href="#/start">${lab('Next', 4)}<div class="big">Start</div><div class="cap">Tap + to begin a session</div></a>`;
   }
-  const fix = needsFix();
+  const fix = todo();
   const z = P.fsList.length ? ((P.fsList.reduce((a, b) => a + b, 0) / P.fsList.length - 100) / 15).toFixed(1) : null;
   const all = allFs();
   const last = [...P.list].reverse().slice(0, 8);
@@ -129,7 +138,7 @@ function homeView() {
     ${tile(3, 'Hours', (P.minutes / 60).toFixed(1), `about ${(P.minutes / 240).toFixed(1)} a week`)}
     ${t4}
   </div>
-  ${fix.length ? `<button type="button" class="alert" data-act="fix-list">${ic('info', 20)}<span><b>${fix.length} session${fix.length === 1 ? ' needs' : 's need'} details</b><span>Add them and ${fix.length === 1 ? 'it' : 'they'}’ll be scored.</span></span><u>Fix</u></button>` : ''}
+  ${fix.length ? `<button type="button" class="alert todo" data-act="fin-list">${ic('info', 20)}<span><b>${fix.length} session${fix.length === 1 ? '' : 's'} to finish</b><span>Each opens only what’s missing.</span></span><u>Finish</u></button>` : ''}
   ${sec(5, 'All-time distribution', 'Your normal.', all.length >= 3 ? `Every session you’ve scored, with the last 28 days underneath.${z != null ? ` They sit at ${signed(+z)}σ.` : ''}` : '',
     all.length >= 3 ? `<div class="card">${charts.normalChart(all, P.fsList)}</div><div class="key"><span><i class="faint"></i>All time</span><span><i class="thick"></i>Last 28 days</span><span><i class="tri"></i>Their average</span></div>`
       : empty('Not enough yet', 'Your normal takes shape after a few scored sessions.'))}
@@ -140,7 +149,7 @@ function homeView() {
       : empty('No sessions yet', 'Tap + to start one, or import from Garmin in the menu.'))}
   ${sec(8, 'Last sessions', 'Sessions.', '', last.length ? `<table class="tb"><thead><tr><th>Date</th><th>Session</th><th class="n">Min</th><th class="n">Score</th></tr></thead><tbody>${last.map((w) => {
     const s = sc.get(w.id) || {};
-    return `<tr data-act="open" data-id="${esc(w.id)}"><td>${fmtDayNum(w.startMs)}</td><td>${esc(titleOf(w))}<span>${esc(intentName(w) || kindById(kindOfWorkout(w)).name)}</span></td><td class="n">${Math.round((w.durationSec || 0) / 60)}</td><td class="n"><b>${s.status === 'unscored' && s.why ? '<span class="hi">Fix</span>' : scoreHtml(s)}</b></td></tr>`;
+    return `<tr data-act="open" data-id="${esc(w.id)}"><td>${fmtDayNum(w.startMs)}</td><td>${esc(titleOf(w))}<span>${esc(intentName(w) || kindById(kindOfWorkout(w)).name)}</span></td><td class="n">${Math.round((w.durationSec || 0) / 60)}</td><td class="n"><b>${needsOf(w.id) && s.fs == null ? needTag(needsOf(w.id)) : scoreHtml(s)}</b></td></tr>`;
   }).join('')}</tbody></table><div class="more"><span>Showing ${last.length} of ${P.sessions}</span><a href="#/history">All in History →</a></div>` : empty('Nothing in 28 days', 'Rest. Part of the work.'))}`;
   return { html, ctx: `Rolling <b>28 days</b>` };
 }
@@ -153,15 +162,108 @@ function hero(dates) {
     <div class="hero-t">${lab(`Current period · ${dates}`)}<h1 class="hd">Good ${part}${first ? `,<br>${esc(first)}` : ''}.</h1></div></header>`;
 }
 
-function needsFix() {
-  const since = Date.now() - 120 * DAY;
-  return state.workouts.filter((w) => w.startMs >= since && scores().get(w.id)?.status === 'unscored' && scores().get(w.id)?.why).sort((a, b) => b.startMs - a.startMs);
+// ------------------------------------------------------------ to finish
+// The list: every session missing an intention or a detail the score needs, with the guess for each.
+const guessesLeft = () => todo().filter((f) => f.needs.includes('intention')).map((f) => [f.w, guessIntention(f.w, state.profile)]).filter(([, g]) => g);
+function finishSheet() {
+  const list = todo();
+  if (!list.length) { closeSheet(); toast('Nothing to finish'); return; }
+  state.finQueue = list.map((f) => f.w.id); state.finDone = new Set();
+  const guesses = guessesLeft();
+  openSheet(`<div class="sheet-top"><span class="lb ink">To finish · ${list.length}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+    <p class="why">Each opens only what’s missing. The intention says which kind the minutes count toward; details let a session be scored.</p>
+    ${guesses.length > 1 ? `<div class="btns" style="margin:12px 0 4px"><button class="btn p" type="button" data-act="fin-accept">Accept ${guesses.length} guesses</button><span class="hint">Each is shown below. Change any later.</span></div>` : ''}
+    <div class="list">${list.map((f) => {
+      const g = f.needs.includes('intention') && guessIntention(f.w, state.profile), it = g && intentionOf(f.w.sport, g.id);
+      return `<button type="button" class="li" data-act="fin-open" data-id="${esc(f.w.id)}"><span class="av">${ic(sportIcon(f.w.sport, sportById(f.w.sport).kind), 19)}</span><div><b>${esc(titleOf(f.w))}</b><span>${esc(fmtDayNum(f.w.startMs))}${it ? ` · guess: ${esc(it.name)}` : ''}</span></div><em>${needTag(f.needs)}</em>${ic('chev', 16)}</button>`;
+    }).join('')}</div>`, 'To finish');
 }
-function fixSheet() {
-  const list = needsFix();
-  openSheet(`<div class="sheet-top"><span class="lb ink">Sessions that need details</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
-    <p class="why">Each one is missing something the score needs. Tap to add it.</p>
-    <div class="list">${list.map((w) => `<button type="button" class="li" data-act="edit" data-id="${esc(w.id)}"><span class="av">${ic(sportIcon(w.sport, sportById(w.sport).kind), 19)}</span><div><b>${esc(titleOf(w))}</b><span>${esc(fmtDayNum(w.startMs))} · ${esc(scores().get(w.id).why)}</span></div><em><span class="hi">Fix</span></em>${ic('chev', 16)}</button>`).join('')}</div>`, 'Sessions that need details');
+
+async function acceptGuesses() {
+  const items = guessesLeft();
+  try {
+    await Promise.all(items.map(([w, g]) => store.saveWorkout(withIntention(w, g.id))));
+    invalidate(); toast(`${items.length} intentions set`);
+    setTimeout(() => (todo().length ? finishSheet() : closeSheet()), 120);
+  } catch (err) { console.error(err); toast("Couldn't save. Try again."); }
+}
+
+// One session: only the missing fields. The guess is chosen already, so Save accepts it.
+const finNext = (id) => (state.finQueue || []).find((x) => x !== id && !state.finDone.has(x) && needsOf(x)) || null;
+function finishOne(id) {
+  const w = state.workouts.find((x) => x.id === id);
+  if (!w) return;
+  if (!state.finQueue?.includes(id)) { state.finQueue = todo().map((f) => f.w.id); state.finDone = new Set(); }
+  const needs = needsOf(id) || [];
+  const askInt = needs.includes('intention');
+  const guess = askInt ? guessIntention(w, state.profile) : null;
+  state.fin = { id, w, askInt, guess, d: guess ? withIntention(w, guess.id) : { ...w } };
+  const sp = sportById(w.sport);
+  const facts = [fmtDuration(w.durationSec), w.distanceM ? fmtDist(w.distanceM, w.sport) : null, w.avgHr ? `avg HR ${w.avgHr}` : null].filter(Boolean).join(' · ');
+  openSheet(`<div class="sheet-top"><span class="lb ink">${esc(sp.name)} · ${fmtDate(w.startMs)} · ${fmtTime(w.startMs)}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+    <h2>${esc(titleOf(w))}</h2><p class="why">${esc(facts)}</p>
+    <form class="form" id="fForm" novalidate><div id="fBody"></div><p class="err" id="fErr" role="alert"></p>
+    <div class="btns" style="margin-top:0"><button class="btn p" type="submit">${finNext(id) ? 'Save, next' : 'Save'}</button><button class="btn t" type="button" data-act="fin-skip">Leave it</button><button class="btn t" type="button" data-act="fin-full">Full edit</button></div></form>`, 'Finish a session');
+  renderFinish();
+  const f = $('#fForm');
+  f.addEventListener('input', (e) => { if (e.target.dataset.k) setIn(state.fin.d, e.target); });
+  f.addEventListener('click', onFinClick);
+  f.addEventListener('submit', onFinSubmit);
+}
+
+function renderFinish() {
+  const { d, askInt, guess } = state.fin, sp = sportById(d.sport);
+  let body = '';
+  if (askInt) {
+    const it = intentionOf(d.sport, d.intention), g = guess && intentionOf(d.sport, guess.id);
+    body += `<fieldset><legend class="lb">What was it for?</legend><div class="chips" style="margin-top:2px">${intentionsFor(d.sport).map((i) => `<button type="button" class="chip" data-act="fin-int" data-k="${i.id}" aria-pressed="${i.id === d.intention}">${esc(i.name)}</button>`).join('')}</div>
+      <span class="hint">${g ? `Guess: ${esc(g.name)}. ${esc(guess.why)}` : 'No guess from the data.'}${it ? ` Counts toward ${kindById(it.kind).name}.` : ''}</span></fieldset>`;
+  }
+  const need = detailNeed(d, scoreAll([d], state.profile).get(d.id));
+  const dUnit = sp.dist === 'm' ? 'm' : distUnit();
+  const field = (k, label, val, mode = 'decimal', ph = '') => `<div class="field"><label class="lb" for="f_${k}">${label}</label><input id="f_${k}" data-k="${k}" inputmode="${mode}" placeholder="${ph}" value="${val ?? ''}"></div>`;
+  if (need === 'rep') body += `<fieldset><legend class="lb">Best rep (speed is scored on it)</legend><div class="grid2">${field('repM', 'Distance (m)', d.repM, 'numeric', '200')}${field('repSec', 'Time (seconds)', d.repSec, 'decimal', '26.4')}</div><span class="hint">Use the same rep distance each time to compare like with like.</span></fieldset>`;
+  if (need === 'dist') body += field('dist', `Distance (${dUnit})`, d.distanceM ? (sp.dist === 'm' ? Math.round(d.distanceM) : +(d.distanceM / perUnit()).toFixed(2)) : '');
+  if (need === 'games') body += `<div class="grid2">${field('won', 'Games won', d.games?.won, 'numeric')}${field('lost', 'Games lost', d.games?.lost, 'numeric')}</div>`;
+  if (need === 'golf') body += `<div class="grid3">${field('gScore', 'Score', d.golf?.score, 'numeric')}${field('gRating', 'Course rating', d.golf?.rating)}${field('gSlope', 'Slope', d.golf?.slope, 'numeric')}</div><span class="hint">Rating and slope are on the scorecard; they make different courses comparable.</span>`;
+  if (need === 'rating') body += `<fieldset><legend class="lb">How well did you play?</legend><div class="scale">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-act="fin-perf" data-n="${n}" aria-pressed="${d.perf === n}">${n}</button>`).join('')}</div></fieldset>`;
+  if (need === 'mixed') body += `<fieldset><legend class="lb">Score it as</legend><div class="chips" style="margin-top:2px">${[['endurance', 'Endurance'], ['speed', 'Speed']].map(([k, n]) => `<button type="button" class="chip" data-act="fin-mode" data-k="${k}">${n}</button>`).join('')}</div><span class="hint">A run/walk mix can’t be compared on pace per heartbeat.</span></fieldset>`;
+  if (need === 'sets') body += `<p class="note" style="margin:0">${d.notes ? `${esc(d.notes)}\n` : ''}Sets are added in the full log.</p><div class="btns" style="margin-top:0"><button class="btn" type="button" data-act="fin-full">Add sets</button></div>`;
+  $('#fBody').innerHTML = body;
+}
+
+async function onFinClick(e) {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const F = state.fin, act = b.dataset.act;
+  if (act === 'fin-int') { F.d = withIntention(F.d, b.dataset.k); renderFinish(); }
+  else if (act === 'fin-mode') { F.d.cardioMode = b.dataset.k; renderFinish(); }
+  else if (act === 'fin-perf') { const n = +b.dataset.n; F.d.perf = F.d.perf === n ? null : n; $$('[data-act="fin-perf"]', $('#fForm')).forEach((x) => x.setAttribute('aria-pressed', +x.dataset.n === F.d.perf)); }
+  else if (act === 'fin-full') { const { w, d } = F; closeSheet(); formSheet(w, { ...draftFrom(d), existingId: w.id }); }
+  else if (act === 'fin-skip') {
+    try { await store.saveWorkout({ ...F.w, finishSkip: true }); invalidate(); finishDone(F.id, 'Left as it is'); }
+    catch (err) { console.error(err); $('#fErr').textContent = "Couldn't save. Try again."; }
+  }
+}
+
+async function onFinSubmit(e) {
+  e.preventDefault();
+  const { d, id } = state.fin, err = $('#fErr');
+  err.textContent = '';
+  const w = { ...d };
+  if (w.games && !(w.games.won > 0 || w.games.lost > 0)) w.games = null;
+  if (w.golf && !(w.golf.score > 0)) w.golf = null;
+  if (w.repM > 0 && !(w.repSec > 0)) return (err.textContent = 'Add the rep’s time too.');
+  if (w.repSec > 0 && !(w.repM > 0)) return (err.textContent = 'Add the rep’s distance too.');
+  try { await store.saveWorkout(w); invalidate(); finishDone(id, 'Saved'); }
+  catch (ex) { console.error(ex); err.textContent = "Couldn't save. Try again."; }
+}
+
+function finishDone(id, msg) {
+  state.finDone?.add(id);
+  const next = finNext(id);
+  closeSheet(); toast(next ? msg : 'All finished');
+  if (next) setTimeout(() => finishOne(next), 60);
 }
 
 // ------------------------------------------------------------ history
@@ -587,7 +689,7 @@ function detailSheet(id) {
   const sp = sportById(w.sport);
   let scoreBlock;
   if (s.status === 'recovery') scoreBlock = `<div class="big prov">Recovery</div><p class="why">Counts toward load, not scored, and kept out of your baselines.</p>`;
-  else if (s.fs == null) scoreBlock = `<div class="big prov">—</div><p class="why">${esc(s.why || 'Not scored yet.')}</p>${s.why ? `<div class="btns" style="margin-top:12px"><button class="btn dng" type="button" data-act="edit" data-id="${esc(w.id)}">Add the missing details</button></div>` : ''}`;
+  else if (s.fs == null) scoreBlock = `<div class="big prov">—</div><p class="why">${esc(s.why || 'Not scored yet.')}</p>${s.why ? `<div class="btns" style="margin-top:12px"><button class="btn dng" type="button" data-act="${needsOf(w.id) ? 'fin-open' : 'edit'}" data-id="${esc(w.id)}">Add the missing details</button></div>` : ''}`;
   else {
     const b = s.base || {};
     const explain = s.mode === 'lift'
@@ -609,7 +711,7 @@ function detailSheet(id) {
   const intent = intentionOf(w.sport, w.intention);
   const stats2 = [
     ['Kind', kindById(kindOfWorkout(w)).name],
-    intent ? ['Intention', intent.name] : null,
+    intent ? ['Intention', intent.name] : needsOf(w.id)?.includes('intention') ? ['Intention', 'Not set'] : null,
     ['Time', fmtDuration(w.durationSec)],
     w.movingSec ? ['Moving', fmtDuration(w.movingSec)] : null,
     w.distanceM ? ['Distance', fmtDist(w.distanceM, w.sport)] : null,
@@ -638,7 +740,7 @@ function detailSheet(id) {
   <div class="kv">${stats2.map(([k, v]) => `<div><span class="lb">${k}</span>${esc(v)}</div>`).join('')}</div>
   ${w.notes ? `<p class="note">${esc(w.notes)}</p>` : ''}
   ${w.source === 'garmin' ? '<p class="lb" style="margin-top:14px">Imported from Garmin</p>' : w.source === 'strava' ? '<p class="lb" style="margin-top:14px">Imported from Strava</p>' : w.source === 'live' ? '<p class="lb" style="margin-top:14px">Logged live</p>' : ''}
-  <div class="btns"><button class="btn" type="button" data-act="edit" data-id="${esc(w.id)}">${ic('edit', 16)}Edit</button><button class="btn t" type="button" data-act="delete" data-id="${esc(w.id)}">Delete</button></div>`, titleOf(w));
+  <div class="btns">${needsOf(w.id) && s.fs != null ? `<button class="btn p" type="button" data-act="fin-open" data-id="${esc(w.id)}">Finish: ${esc(needsOf(w.id).map((n) => NEED_LABEL[n]).join(', '))}</button>` : ''}<button class="btn" type="button" data-act="edit" data-id="${esc(w.id)}">${ic('edit', 16)}Edit</button><button class="btn t" type="button" data-act="delete" data-id="${esc(w.id)}">Delete</button></div>`, titleOf(w));
 }
 
 // ------------------------------------------------------------ log form (past sessions and edits)
@@ -875,8 +977,10 @@ function importSheet() {
     try {
       if ($('#impClear')?.checked) await store.deleteSamples();
       await store.saveMany(state.imp);
-      closeSheet(); toast(`Imported ${state.imp.length} activities`);
-      location.hash = '#/history';
+      const n = state.imp.length;
+      closeSheet(); location.hash = '#/home';
+      // straight to what the import left to finish
+      setTimeout(() => { const left = todo().length; toast(`Imported ${n} activit${n === 1 ? 'y' : 'ies'}${left ? `. ${left} to finish` : ''}`); if (left) finishSheet(); }, 400);
     } catch (ex) { console.error(ex); $('#impErr').textContent = "Couldn't import. Try again."; $('#impGo').disabled = false; }
   });
 }
@@ -1068,7 +1172,7 @@ function openSheet(html, label) {
 }
 function closeSheet() {
   $('#sheet').hidden = true; document.body.style.overflow = '';
-  $('#sheetPanel').innerHTML = ''; state.form = null; state.tpl = null;
+  $('#sheetPanel').innerHTML = ''; state.form = null; state.tpl = null; state.fin = null;
   if (state.dirty) { state.dirty = false; const y = window.scrollY; render(); window.scrollTo(0, y); }
   lastFocus?.focus?.({ preventScroll: true });
 }
@@ -1115,7 +1219,7 @@ document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
   if (el?.closest('#drawer') && el.dataset.act !== 'theme' && el.dataset.act !== 'look') setMenu(false);
   if (e.target.closest('#drawer a')) setMenu(false);
-  if (!el || el.closest('#wForm') || el.closest('#tForm') || el.closest('#live')) return;
+  if (!el || el.closest('#wForm') || el.closest('#tForm') || el.closest('#fForm') || el.closest('#live')) return;
   const { act, id } = el.dataset;
   if (act === 'open') { closeSheet(); detailSheet(id); }
   else if (act === 'close') closeSheet();
@@ -1139,7 +1243,9 @@ document.addEventListener('click', async (e) => {
   }
   else if (act === 'theme') setTheme(getTheme() === 'night' ? 'day' : 'night');
   else if (act === 'look') setLook(el.dataset.k);
-  else if (act === 'fix-list') fixSheet();
+  else if (act === 'fin-list') finishSheet();
+  else if (act === 'fin-open') { closeSheet(); finishOne(id); }
+  else if (act === 'fin-accept') acceptGuesses();
   else if (act === 'score-info') scoreInfoSheet();
   else if (act === 'live-tpl') { const t = state.templates.find((x) => x.id === el.dataset.tpl); if (t) { closeSheet(); live.startTemplate(t); } }
   else if (act === 'live-sport') { closeSheet(); live.startSport(el.dataset.sport); }

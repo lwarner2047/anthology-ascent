@@ -11,12 +11,12 @@
   --inset: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi);
   --over: 0 18px 40px rgba(90, 75, 50, .32), 0 0 0 1px rgba(255, 255, 255, .45);
   --pf: #22243A; --pfg: #F1E9D2; --scrim: rgba(60, 50, 30, .35);
-  --r: 12px; --R: 18px; --sw: 1.8; --grain: .35;
+  --r: 12px; --R: 18px; --sw: 1.8; --grain: .35; --amb: #845500;
   color-scheme: light;
 }
 [data-theme="night"] {
   --bg: #1D1E29; --fg: #E9E2CC; --mu: #ADA796; --act: #F2788A;
-  --surf: #232533; --surf2: #2D3042; --line: rgba(233, 226, 204, .25); --line2: rgba(233, 226, 204, .11);
+  --surf: #232533; --surf2: #2D3042; --amb: #F0B44C; --line: rgba(233, 226, 204, .25); --line2: rgba(233, 226, 204, .11);
   --hi: rgba(255, 246, 222, .055); --lo: rgba(0, 0, 0, .62);
   --over: 0 18px 40px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 246, 222, .06);
   --pf: #E9E2CC; --pfg: #1D1E29; --scrim: rgba(0, 0, 0, .5); --grain: .22;
@@ -24,14 +24,14 @@
 }
 [data-look="frontier"][data-theme="day"] {
   --bg: #ECD6B2; --fg: #323659; --mu: #694A33; --ac: #A65A28; --act: #8E3A16; --onac: #fff;
-  --surf: #F3E3C6; --surf2: #E1C59A; --line: rgba(50, 54, 89, .35); --line2: rgba(50, 54, 89, .14);
+  --surf: #F3E3C6; --surf2: #E1C59A; --amb: #7A4E00; --line: rgba(50, 54, 89, .35); --line2: rgba(50, 54, 89, .14);
   --hi: rgba(255, 246, 226, .9); --lo: rgba(150, 95, 45, .38);
   --over: 0 18px 40px rgba(110, 65, 30, .32), 0 0 0 1px rgba(255, 255, 255, .4);
   --pf: #323659; --pfg: #F3E3C6; --scrim: rgba(70, 40, 20, .35); --grain: .42;
 }
 [data-look="frontier"][data-theme="night"] {
   --bg: #25284A; --fg: #EFDFC2; --mu: #BFAE92; --ac: #D2814A; --act: #EFA672; --onac: #1D2040;
-  --surf: #2C3054; --surf2: #373C63; --line: rgba(239, 223, 194, .25); --line2: rgba(239, 223, 194, .11);
+  --surf: #2C3054; --surf2: #373C63; --amb: #FFC766; --line: rgba(239, 223, 194, .25); --line2: rgba(239, 223, 194, .11);
   --hi: rgba(255, 226, 180, .06); --lo: rgba(5, 6, 20, .6);
   --over: 0 18px 40px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 230, 190, .07);
   --pf: #EFDFC2; --pfg: #25284A; --scrim: rgba(5, 6, 20, .5); --grain: .24;
@@ -219,6 +219,14 @@ svg.i { fill: none; stroke: currentColor; stroke-width: var(--sw); stroke-lineca
 .alert { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--ac); color: var(--onac); text-align: left; box-shadow: var(--raise-s); }
 .alert b { display: block; font-size: 14px; }
 .alert span span { font-size: 12.5px; opacity: .9; }
+.alert.todo { background: var(--surf); color: var(--fg); border: 1.5px solid var(--amb); }
+.alert.todo > svg { color: var(--amb); }
+.alert.todo u { color: var(--amb); }
+/* What a session is missing: one amber marker, small, never a block of colour. */
+.need { display: inline-block; padding: 1px 7px; border: 1px solid var(--amb); border-radius: 999px; color: var(--amb); font: 700 11px/1.5 var(--mono); letter-spacing: 0; white-space: nowrap; }
+.li em .need { display: block; width: max-content; margin-left: auto; }
+.li em .need + .need, .li em small + .need, .li em span + .need { margin-top: 3px; }
+.tb .need { font-size: 10.5px; }
 .alert u { margin-left: auto; text-decoration: none; font-weight: 700; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 22px 16px; border-radius: var(--R); box-shadow: var(--inset); color: var(--mu); margin-top: 12px; }
 .empty b { color: var(--fg); font-size: 15px; }
@@ -241,7 +249,8 @@ svg.i { fill: none; stroke: currentColor; stroke-width: var(--sw); stroke-lineca
 .stp { display: grid; gap: 4px; }
 
 /* ---------------------------------------------------------- forms (sheets) */
-.form { display: grid; gap: 14px; margin-top: 8px; }
+.form, #fBody { display: grid; gap: 14px; margin-top: 8px; }
+#fBody { margin-top: 0; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .field { display: grid; gap: 5px; align-content: start; }
