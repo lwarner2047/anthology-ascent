@@ -17,7 +17,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.4';
+const VERSION = 'v2.5';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -54,14 +54,31 @@ function sessionLi(w, { date = true } = {}) {
 }
 
 // ------------------------------------------------------------ theme
+// Two looks (the Alps, the Frontier), each in day and night. index.html applies the saved pair before anything draws.
 const getTheme = () => document.documentElement.dataset.theme || 'day';
-function setTheme(t) {
-  document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('ascent.theme', t); } catch (e) { /* private mode */ }
-  $('meta[name="theme-color"]').content = t === 'night' ? '#1C1D27' : '#EAE1C8';
+const getLook = () => document.documentElement.dataset.look || 'alps';
+const LOOKS = [['alps', 'Alps'], ['frontier', 'Frontier']];
+const THEME_NAMES = { alps: { day: 'Soft paper', night: 'Night' }, frontier: { day: 'Frontier', night: 'Frontier dusk' } };
+const THEME_COLORS = { alps: { day: '#EAE1C8', night: '#1C1D27' }, frontier: { day: '#ECD6B2', night: '#25284A' } };
+const themeName = () => THEME_NAMES[getLook()][getTheme()];
+function applyLook() {
+  $('meta[name="theme-color"]').content = THEME_COLORS[getLook()][getTheme()];
+  const img = $('#welcome .art-wrap img'); if (img) img.src = getLook() === 'frontier' ? 'frontier-butte.webp' : 'matterhorn.webp';
   if (!$('#app').hidden) refresh();
   if (!$('#drawer').hidden) drawMenu();
 }
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('ascent.theme', t); } catch (e) { /* private mode */ }
+  applyLook();
+}
+function setLook(l) {
+  if (!THEME_NAMES[l]) return;
+  document.documentElement.dataset.look = l;
+  try { localStorage.setItem('ascent.look', l); } catch (e) { /* private mode */ }
+  applyLook();
+}
+const lookChips = () => `<div class="chips look" role="group" aria-label="Look">${LOOKS.map(([k, n]) => `<button type="button" class="chip" data-act="look" data-k="${k}" aria-pressed="${getLook() === k}">${n}</button>`).join('')}</div>`;
 
 // ------------------------------------------------------------ routing
 const ROUTES = ['home', 'history', 'start', 'goals', 'insights', 'routine', 'me'];
@@ -132,7 +149,7 @@ function homeView() {
 function hero(dates) {
   const h = new Date().getHours(), part = h < 5 ? 'evening' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
   const first = String(state.profile.name || state.user?.name || '').trim().split(/\s+/)[0];
-  return `<header class="hero"><div class="hero-art" aria-hidden="true"><img class="art" src="matterhorn.webp" alt=""></div>
+  return `<header class="hero"><div class="hero-art" aria-hidden="true"><img class="art" src="${getLook() === 'frontier' ? 'frontier-header.webp' : 'matterhorn.webp'}" alt=""></div>
     <div class="hero-t">${lab(`Current period · ${dates}`)}<h1 class="hd">Good ${part}${first ? `,<br>${esc(first)}` : ''}.</h1></div></header>`;
 }
 
@@ -247,7 +264,7 @@ function goalsView() {
   if (!gs.length) {
     return { ctx: '<b>No climbs</b>', html: `<h1 class="sr-only">Goals</h1><section class="sec" style="margin-top:12px">${lab('Goals', 1)}<h2 class="hd">Set a summit.</h2>
       <p class="sub">A time over a distance, a heavier lift or more reps. Every session is then placed on the way up, camp by camp.</p>
-      <div class="card" style="padding:0;overflow:hidden">${charts.mountain(0.12, ['', '', '', '', ''], '', ['', '', '', '', ''])}</div>
+      <div class="card" style="padding:0;overflow:hidden">${charts.mountain(0.12, ['', '', '', '', ''], '', ['', '', '', '', ''], getLook())}</div>
       <div class="btns"><button class="btn p" type="button" data-act="goal-new">${ic('plus', 16)}New goal</button></div></section>` };
   }
   const i = Math.min(state.goalIdx, gs.length - 1), g = gs[i], kind = G.goalKind(g);
@@ -278,7 +295,7 @@ function goalsView() {
   <div class="tabs" role="group" aria-label="Goals">${gs.map((x, k) => `<button type="button" data-act="goal-pick" data-idx="${k}" aria-pressed="${k === i}">${esc(x.name)}</button>`).join('')}<button type="button" data-act="goal-new">+ New</button></div>
   <div style="margin-top:16px">${lab(`${kindLine} · ${esc(when)}`, 1)}</div>
   <h2 class="hd">${esc(g.name)}.</h2>
-  ${charts.mountain(p, camps.map(esc), esc(gi.now), CAMP_SHORT)}
+  ${charts.mountain(p, camps.map(esc), esc(gi.now), CAMP_SHORT, getLook())}
   <div class="tiles">
     ${tile(2, 'Now', esc(gi.now), esc(gi.nowLabel))}
     ${tile(3, 'Progress', `${Math.round(p * 100)}%`, `${campName(p)} reached`)}
@@ -491,7 +508,8 @@ function meView() {
     <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save</button></div>
   </form></section>
   <section class="sec">${lab('Look', 2)}<h2 class="hd sm">Theme.</h2>
-    <div class="card" style="display:flex;align-items:center;gap:12px">${ic(getTheme() === 'night' ? 'moon' : 'sun', 20)}<span style="flex:1">${getTheme() === 'night' ? 'Night' : 'Soft paper'}<span class="hint" style="display:block;margin:0">Day is soft paper; night is dark slate.</span></span><button type="button" class="tg" role="switch" aria-checked="${getTheme() === 'night'}" aria-label="Night theme" data-act="theme"><i></i></button></div></section>
+    <div class="card"><span class="lb">Look</span>${lookChips()}<span class="hint" style="display:block;margin:10px 0 0">${getLook() === 'frontier' ? 'Sand, copper and Martinique blue, with painted buttes and mesas.' : 'Cream paper, ink and one red, with the Matterhorn engraving.'}</span></div>
+    <div class="card" style="display:flex;align-items:center;gap:12px;margin-top:12px">${ic(getTheme() === 'night' ? 'moon' : 'sun', 20)}<span style="flex:1">${themeName()}<span class="hint" style="display:block;margin:0">${getLook() === 'frontier' ? 'Day is sand and copper; dusk is deep blue.' : 'Day is soft paper; night is dark slate.'}</span></span><button type="button" class="tg" role="switch" aria-checked="${getTheme() === 'night'}" aria-label="Night theme" data-act="theme"><i></i></button></div></section>
   ${stravaCard()}
   <section class="sec">${lab('Data', 4)}<h2 class="hd sm">Your sessions.</h2>
   <div class="btns" style="margin-top:6px"><button class="btn" type="button" data-act="import">${ic('import', 16)}Import from Garmin</button>
@@ -1104,7 +1122,8 @@ function drawMenu() {
     <button type="button" class="item" data-act="import">${ic('import', 20)}Import from Garmin</button>
     <button type="button" class="item" data-act="score-info">${ic('info', 20)}How the score works</button>
     <hr>
-    <div class="item" style="cursor:default">${ic(night ? 'moon' : 'sun', 20)}<span>${night ? 'Night' : 'Soft paper'}</span><button type="button" class="tg" role="switch" aria-checked="${night}" aria-label="Night theme" data-act="theme"><i></i></button></div>
+    <div class="item look-row" style="cursor:default">${ic('mtn', 20)}<span>Look</span>${lookChips()}</div>
+    <div class="item" style="cursor:default">${ic(night ? 'moon' : 'sun', 20)}<span>${themeName()}</span><button type="button" class="tg" role="switch" aria-checked="${night}" aria-label="Night theme" data-act="theme"><i></i></button></div>
     <hr>
     <button type="button" class="item" data-act="sign-out">${ic('out', 20)}Sign out</button>
     <div class="foot">Anthology Ascent ${VERSION}. Excellence, in proportion.</div>`;
@@ -1127,7 +1146,7 @@ $('#menuBtn').addEventListener('click', (e) => { e.stopPropagation(); setMenu($(
 $('#scrim').addEventListener('click', () => setMenu(false));
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
-  if (el?.closest('#drawer') && el.dataset.act !== 'theme') setMenu(false);
+  if (el?.closest('#drawer') && el.dataset.act !== 'theme' && el.dataset.act !== 'look') setMenu(false);
   if (e.target.closest('#drawer a')) setMenu(false);
   if (!el || el.closest('#wForm') || el.closest('#tForm') || el.closest('#live')) return;
   const { act, id } = el.dataset;
@@ -1155,6 +1174,7 @@ document.addEventListener('click', async (e) => {
     try { await store.saveStrava({ want: 'disconnect' }); toast('Disconnecting at the next sync'); } catch (err) { console.error(err); toast("Couldn't disconnect. Try again."); }
   }
   else if (act === 'theme') setTheme(getTheme() === 'night' ? 'day' : 'night');
+  else if (act === 'look') setLook(el.dataset.k);
   else if (act === 'fix-list') fixSheet();
   else if (act === 'score-info') scoreInfoSheet();
   else if (act === 'live-tpl') { const t = state.templates.find((x) => x.id === el.dataset.tpl); if (t) { closeSheet(); live.startTemplate(t); } }
@@ -1211,13 +1231,14 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('hashchange', () => { setMenu(false); if (!$('#sheet').hidden) closeSheet(); render(); $('#view').focus({ preventScroll: true }); window.scrollTo(0, 0); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (e) => {
   let saved = null; try { saved = localStorage.getItem('ascent.theme'); } catch (err) { /* private mode */ }
-  if (!saved) { document.documentElement.dataset.theme = e.matches ? 'night' : 'day'; if (!$('#app').hidden) refresh(); }
+  if (!saved) { document.documentElement.dataset.theme = e.matches ? 'night' : 'day'; applyLook(); }
 });
 
 // ------------------------------------------------------------ boot
 function showWelcome() {
   $('#app').hidden = true;
   $('#welcome').hidden = false;
+  applyLook();
   $('#welcomeMode').textContent = store.isDemo ? 'Demo mode' : VERSION;
   $('#signInLabel').textContent = store.isDemo ? 'Try the demo' : 'Sign in with Google';
 }

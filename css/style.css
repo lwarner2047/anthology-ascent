@@ -1,6 +1,7 @@
-/* Anthology Ascent v2: Swiss Alps. Two themes, switched in the menu.
-   Day = Soft paper: cream paper, raised and pressed surfaces, ink #22243A, one red #C8102E.
-   Night = the same raised and pressed slate surfaces and grain, in dark tones, bone text, the same red. Red is only for the one thing that needs you. */
+/* Anthology Ascent v2. Two looks (data-look), each in day and night (data-theme), switched in the menu.
+   Alps, day = Soft paper: cream paper, raised and pressed surfaces, ink #22243A, one red #C8102E.
+   Alps, night = the same raised and pressed slate surfaces and grain, in dark tones, bone text, the same red. Red is only for the one thing that needs you.
+   Frontier = sand paper, Martinique ink #323659 and Copper for the one thing; dusk is deep Martinique with sand ink. Painted art, not engravings. */
 :root, [data-theme="day"] {
   --bg: #EAE1C8; --fg: #22243A; --mu: #57524A; --ac: #C8102E; --act: #B00E28; --onac: #fff;
   --surf: #F1E9D2; --surf2: #E1D7BC; --line: rgba(34, 36, 58, .35); --line2: rgba(34, 36, 58, .13);
@@ -20,6 +21,20 @@
   --over: 0 18px 40px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 246, 222, .06);
   --pf: #E9E2CC; --pfg: #1D1E29; --scrim: rgba(0, 0, 0, .5); --grain: .22;
   color-scheme: dark;
+}
+[data-look="frontier"][data-theme="day"] {
+  --bg: #ECD6B2; --fg: #323659; --mu: #694A33; --ac: #A65A28; --act: #8E3A16; --onac: #fff;
+  --surf: #F3E3C6; --surf2: #E1C59A; --line: rgba(50, 54, 89, .35); --line2: rgba(50, 54, 89, .14);
+  --hi: rgba(255, 246, 226, .9); --lo: rgba(150, 95, 45, .38);
+  --over: 0 18px 40px rgba(110, 65, 30, .32), 0 0 0 1px rgba(255, 255, 255, .4);
+  --pf: #323659; --pfg: #F3E3C6; --scrim: rgba(70, 40, 20, .35); --grain: .42;
+}
+[data-look="frontier"][data-theme="night"] {
+  --bg: #25284A; --fg: #EFDFC2; --mu: #BFAE92; --ac: #D2814A; --act: #EFA672; --onac: #1D2040;
+  --surf: #2C3054; --surf2: #373C63; --line: rgba(239, 223, 194, .25); --line2: rgba(239, 223, 194, .11);
+  --hi: rgba(255, 226, 180, .06); --lo: rgba(5, 6, 20, .6);
+  --over: 0 18px 40px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 230, 190, .07);
+  --pf: #EFDFC2; --pfg: #25284A; --scrim: rgba(5, 6, 20, .5); --grain: .24;
 }
 :root {
   --sans: 'Archivo', system-ui, -apple-system, sans-serif;
@@ -116,6 +131,8 @@ svg.i { fill: none; stroke: currentColor; stroke-width: var(--sw); stroke-lineca
 .drawer .item[aria-current="page"] { background: var(--bg); box-shadow: var(--inset); }
 .drawer .item svg.i { color: var(--mu); }
 .drawer .item .tg { margin-left: auto; }
+.drawer .look-row .chips { margin: 0 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+.drawer .look-row .chip { min-height: 32px; padding: 0 11px; }
 .drawer hr { border: 0; border-top: 1px solid var(--line2); margin: 8px 0; width: 100%; }
 .drawer .foot { margin-top: auto; padding: 14px 4px 0; font-size: 12px; color: var(--mu); }
 
@@ -261,7 +278,7 @@ legend { padding: 0; margin-bottom: 6px; }
   --pa: var(--surf); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--surf); border-radius: var(--R) var(--R) 0 0;
   box-shadow: var(--over); padding: 0 18px calc(28px + var(--safe-b)); outline: none;
 }
-[data-theme="day"] .sheet-panel .field input, [data-theme="day"] .sheet-panel .field select, [data-theme="day"] .sheet-panel .field textarea, [data-theme="day"] .sheet-panel .setrow input, [data-theme="day"] .sheet-panel .exname { background: #EAE1C8; }
+[data-theme="day"] .sheet-panel .field input, [data-theme="day"] .sheet-panel .field select, [data-theme="day"] .sheet-panel .field textarea, [data-theme="day"] .sheet-panel .setrow input, [data-theme="day"] .sheet-panel .exname { background: var(--bg); }
 .sheet-top { position: sticky; top: 0; z-index: 2; background: var(--surf); display: flex; justify-content: space-between; align-items: center; padding: 14px 0 10px; border-bottom: 1px solid var(--line2); margin-bottom: 6px; }
 .sheet-top::before { content: ""; position: absolute; left: 50%; top: 5px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line2); }
 .x { background: transparent; border: 0; min-width: 44px; min-height: 44px; display: grid; place-items: center; margin-right: -10px; color: var(--fg); }
@@ -298,6 +315,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .mtn .art { position: absolute; display: block; filter: url(#ink); }
 [data-theme="night"] .mtn .art { filter: url(#inkN); }
 .mtn svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
 .qq { font: 500 30px/1.02 var(--sans); letter-spacing: -.045em; margin: 12px 0 2px; }
 .ans { font-size: 17px; margin-bottom: 8px; }
 .ans b { color: var(--act); }
@@ -361,3 +379,19 @@ legend { padding: 0; margin-bottom: 6px; }
   .rud a { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------------------------------------------------------- Frontier: painted plates instead of ink engravings */
+[data-look="frontier"] .hd { font-weight: 600; font-stretch: 80%; letter-spacing: -.02em; }
+[data-look="frontier"] .hero { aspect-ratio: auto; max-height: none; }
+[data-look="frontier"] .hero-art { position: relative; inset: auto; aspect-ratio: 1200 / 504;
+  -webkit-mask-image: linear-gradient(#000 58%, transparent); mask-image: linear-gradient(#000 58%, transparent); }
+[data-look="frontier"] .hero-art .art { width: 100%; left: 0; top: 0; filter: none; opacity: 1; }
+[data-look="frontier"][data-theme="night"] .hero-art .art { filter: brightness(.74) saturate(.85); opacity: 1; }
+[data-look="frontier"] .hero-t { position: relative; left: auto; right: auto; bottom: auto; margin-top: -34px; padding: 0 18px; }
+[data-look="frontier"] .mtn { margin: 10px 0 0; border-radius: var(--R); box-shadow: var(--raise); -webkit-mask-image: none; mask-image: none;
+  color: #F4E8D0; --mu: #E6D3B3; --pa: #1E213D; --act: #F6B98A; --ac: #E0874C; }
+[data-look="frontier"] .mtn .art { filter: none; }
+[data-look="frontier"] .today::after { background-image: url(../frontier-butte.webp); background-position: 40% 32%; opacity: .2; }
+[data-look="frontier"][data-theme="night"] .today::after { filter: none; opacity: .3; }
+[data-look="frontier"] .welcome .art-wrap { margin: 8px 0 16px; height: 300px; border-radius: var(--R); box-shadow: var(--raise); -webkit-mask-image: none; mask-image: none; }
+[data-look="frontier"] .welcome .art-wrap img { filter: none; left: 0; margin-left: 0; width: 100%; top: -70px; }

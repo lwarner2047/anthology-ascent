@@ -70,7 +70,7 @@ The Load tile compares this week with your average over the last 4 weeks.
 
 ## Goals and the mountain
 
-A goal has a starting point (base camp), a target (summit) and three camps between, placed on the Matterhorn.
+A goal has a starting point (base camp), a target (summit) and three camps between, placed on the Matterhorn (or, in the Frontier look, a butte).
 
 Only results you log count, from the day the goal is set, and nothing is estimated: the summit is reached only when you log it. *Log an attempt* on the goal opens the log form set up for it.
 
@@ -139,7 +139,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 | File | What it does |
 |---|---|
 | `index.html` | Page shell: welcome, header and menu, view, log button, sheet |
-| `css/style.css` | Soft paper and Night themes |
+| `css/style.css` | Two looks (Alps, Frontier), each with a day and a night theme, chosen in the side menu |
 | `js/app.js` | Pages (current period, history, start, goals, insights, routine, settings), the menu, and the log, goal, detail, import and Strava pieces |
 | `js/live.js` | Live sessions: run, lift and sport screens, finish and saved |
 | `js/goals.js` | Goal progress for time, lift and reps goals |

@@ -190,21 +190,32 @@ export function terrainMap(points, opts) {
 // ---------------------------------------------------------------- Goals: the mountain
 // The Matterhorn engraving with the route from base camp to the summit and where you are.
 // Camps sit on the 816-px-wide image at these points: Zermatt, Schwarzsee, Hörnli Hut, Solvay Hut, summit.
-const CAMP_PTS = [[330, 975], [140, 826], [248, 650], [402, 420], [372, 222]];
-export function mountain(p, camps, now, names) {
-  const IW = 816, w = 104, s = w / IW, ox = 50 - 372 * s, oy = 8 - 200 * s, P = CAMP_PTS.map(([x, y]) => [ox + x * s, oy + y * s]);
+// Each look has its own painting: where the camps sit on it (in image pixels), how it's placed
+// (width and offsets in cqi of the card), where the card ends, and which camp labels go on the left.
+export const MTN_ART = {
+  alps: { src: 'matterhorn.webp', iw: 816, w: 104, ax: 372, ay: 200, top: 8, left: 50, bottom: 1010, left_labels: [1],
+    camps: [[330, 975], [140, 826], [248, 650], [402, 420], [372, 222]] },
+  frontier: { src: 'frontier-butte.webp', iw: 816, w: 100, ax: 0, ay: 160, top: 0, left: 0, bottom: 1215, left_labels: [],
+    camps: [[315, 1125], [205, 965], [178, 822], [172, 640], [292, 470]] },
+};
+export function mountain(p, camps, now, names, look = 'alps') {
+  const A = MTN_ART[look] || MTN_ART.alps, w = A.w, s = w / A.iw, ox = A.left - A.ax * s, oy = A.top - A.ay * s, P = A.camps.map(([x, y]) => [ox + x * s, oy + y * s]);
   const seg = Math.min(3, Math.floor(p * 4)), f = p * 4 - seg, you = [P[seg][0] + (P[seg + 1][0] - P[seg][0]) * f, P[seg][1] + (P[seg + 1][1] - P[seg][1]) * f];
-  const H = oy + 1010 * s, hl = 'paint-order="stroke" stroke="var(--pa)" stroke-width=".9"';
+  const H = oy + A.bottom * s, hl = 'paint-order="stroke" stroke="var(--pa)" stroke-width=".9"';
   let g = `<polyline points="${P.map((q) => q.map(f1).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width=".45" stroke-dasharray="1.4 1"/>`;
   g += `<polyline points="${P.slice(0, seg + 1).concat([you]).map((q) => q.map(f1).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width=".8"/>`;
   P.forEach(([x, y], i) => {
-    const reached = i / 4 <= p + 1e-9, right = i !== 1;
+    const reached = i / 4 <= p + 1e-9, right = !A.left_labels.includes(i);
     if (i < 4) g += `<path d="M${f1(x)} ${f1(y - 1.6)}l1.5 2.6h-3z" fill="${reached ? 'currentColor' : 'var(--pa)'}" stroke="currentColor" stroke-width=".3"/>`;
     g += `<text x="${f1(x + (right ? 3 : -3))}" y="${f1(y + 0.4)}" text-anchor="${right ? 'start' : 'end'}" style="font:2.3px var(--mono);letter-spacing:.02em" fill="var(--mu)" ${hl}>${names[i].toUpperCase()}</text><text x="${f1(x + (right ? 3 : -3))}" y="${f1(y + 3.3)}" text-anchor="${right ? 'start' : 'end'}" style="font:600 2.7px var(--sans)" fill="currentColor" ${hl}>${camps[i]}</text>`;
   });
-  const near = P.findIndex(([, y]) => Math.abs(y - you[1]) < 6), yl = near >= 0 && near !== 1;
-  g += `<circle cx="${f1(you[0])}" cy="${f1(you[1])}" r="1.4" fill="var(--ac)" stroke="var(--pa)" stroke-width=".5"/><text x="${f1(you[0] + (yl ? -2.6 : 2.6))}" y="${f1(you[1] + 1)}" text-anchor="${yl ? 'end' : 'start'}" style="font:700 3px var(--sans)" fill="var(--act)" ${hl}>You · ${now}</text>`;
-  return `<div class="mtn" style="height:${f1(H)}cqi"><img class="art" src="matterhorn.webp" alt="" style="left:${f1(ox)}cqi;top:${f1(oy)}cqi;width:${w}cqi"><svg viewBox="0 0 100 ${f1(H)}" role="img" aria-label="The route up the mountain: ${Math.round(p * 100)} percent of the way to the summit">${g}</svg></div>`;
+  // "You" goes on the side away from a camp label it would hit.
+  // If there's no room on the left, it slides above or below that label instead.
+  const near = P.findIndex(([, y]) => Math.abs(y - you[1]) < 6), clash = near >= 0 && !A.left_labels.includes(near);
+  const room = you[0] - 2.6 - (String(now).replace(/<[^>]*>|&[a-z#0-9]+;/g, 'x').length + 6) * 1.75 > 1, yl = clash && room;
+  const ty = clash && !room ? (you[1] < P[near][1] ? Math.min(you[1] + 1, P[near][1] - 3.2) : Math.max(you[1] + 1, P[near][1] + 7)) : you[1] + 1;
+  g += `<circle cx="${f1(you[0])}" cy="${f1(you[1])}" r="1.4" fill="var(--ac)" stroke="var(--pa)" stroke-width=".5"/><text x="${f1(you[0] + (yl ? -2.6 : 2.6))}" y="${f1(ty)}" text-anchor="${yl ? 'end' : 'start'}" style="font:700 3px var(--sans)" fill="var(--act)" ${hl}>You · ${now}</text>`;
+  return `<div class="mtn mtn-${look in MTN_ART ? look : 'alps'}" style="height:${f1(H)}cqi"><img class="art" src="${A.src}" alt="" style="left:${f1(ox)}cqi;top:${f1(oy)}cqi;width:${w}cqi"><svg viewBox="0 0 100 ${f1(H)}" role="img" aria-label="The route up the mountain: ${Math.round(p * 100)} percent of the way to the summit">${g}</svg></div>`;
 }
 
 // ---------------------------------------------------------------- Saved: this session against your normal

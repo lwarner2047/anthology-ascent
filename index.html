@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="day">
+<html lang="en" data-theme="day" data-look="alps">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,10 +13,12 @@
 <script>
   // Set the theme before anything draws, so there's no flash of the wrong one.
   (function () {
-    var t = null; try { t = localStorage.getItem('ascent.theme'); } catch (e) {}
+    var t = null, l = null; try { t = localStorage.getItem('ascent.theme'); l = localStorage.getItem('ascent.look'); } catch (e) {}
     if (t !== 'day' && t !== 'night') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
+    if (l !== 'alps' && l !== 'frontier') l = 'alps';
     document.documentElement.dataset.theme = t;
-    document.querySelector('meta[name="theme-color"]').content = t === 'night' ? '#1C1D27' : '#EAE1C8';
+    document.documentElement.dataset.look = l;
+    document.querySelector('meta[name="theme-color"]').content = { alps: { day: '#EAE1C8', night: '#1C1D27' }, frontier: { day: '#ECD6B2', night: '#25284A' } }[l][t];
   })();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
