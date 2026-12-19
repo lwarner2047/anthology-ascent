@@ -19,7 +19,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.8';
+const VERSION = 'v2.9';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -534,7 +534,8 @@ function insightsView() {
   const ws = [...state.workouts].sort((a, b) => a.startMs - b.startMs);
   if (ws.length < 5) return { ctx: 'Insights', html: `<h1 class="sr-only">Insights</h1><section class="sec" style="margin-top:12px">${lab('Insights', 1)}<h2 class="hd">Questions, answered.</h2>${empty('Not enough yet', 'Insights appear after a couple of weeks of sessions.')}</section>` };
   const first = Math.max(dayStart(ws[0].startMs), today - 364 * DAY), days = stats.dayIndex(today, first) + 1;
-  const Q = (n, q, a, body) => `<section class="sec">${lab('Question', n)}<div class="qq">${q}</div><div class="ans">${a}</div>${body}</section>`;
+  let qn = 0;
+  const Q = (n, q, a, body) => `<section class="sec">${lab('Question', ++qn)}<div class="qq">${q}</div><div class="ans">${a}</div>${body}</section>`;
   const mini = (label, chart, note) => `<div class="card">${lab(label)}<div style="margin-top:8px">${chart}</div>${note ? `<p class="why" style="margin-top:8px">${note}</p>` : ''}</div>`;
   const out = [];
 
@@ -549,6 +550,18 @@ function insightsView() {
   out.push(Q(1, 'Am I tired?', a1, mini(`The tide · ${Math.round(tn / 30)} months`, charts.tideChart(T3.slice(-tn), today - (tn - 1) * DAY), `Form ${Math.round(last[2])}: fitness ${Math.round(last[0])}, fatigue ${Math.round(last[1])}. Load is effort × minutes.`)
     + (ratio != null ? `<div style="height:12px"></div>${mini('Load check · this week against four', charts.guardChart(ratio, hist), `${ratio.toFixed(2)}. ${ratioNote}`)}` : '')));
 
+  // easy days easy? (the 80/20 balance)
+  const I = stats.intensity(ws, now);
+  if (I.minutes >= 60) {
+    const t = I.total, pE = Math.round((t.easy / I.minutes) * 100), pM = Math.round((t.mid / I.minutes) * 100);
+    const aE = pE >= 75 ? `<b>Yes.</b> ${pE}% easy.` : t.mid >= t.hard && pM >= 15 ? `<b>Too much middle.</b> ${pE}% easy, ${pM}% in between.` : `<b>Not quite.</b> ${pE}% easy; aim near 80.`;
+    const wkLab = [3, 2, 1, 0].map((k) => (k ? fmtShort(today - (k * 7 + 6) * DAY).toUpperCase() : 'LAST 7 D'));
+    const easyNote = I.easyDays ? (I.drifted.length ? ` ${I.easyDays - I.drifted.length} of ${I.easyDays} easy days stayed easy; ${I.drifted.slice(0, 2).map((w) => esc(fmtDayNum(w.startMs))).join(' and ')} drifted.` : ` All ${I.easyDays} easy days stayed easy.`) : '';
+    const src = I.fromZones >= I.minutes * 0.95 ? 'From heart-rate zones: 1–2 easy, 3 middle, 4–5 hard.' : I.fromZones ? 'From heart-rate zones (1–2 easy, 3 middle, 4–5 hard), and the intention where there are none.' : 'From each session’s intention; zones from your watch would split each one.';
+    out.push(Q(0, 'Am I keeping easy days easy?', aE, mini('Easy, middle, hard · 28 days', charts.intensityChart(t, I.weeks, wkLab),
+      `${src}${easyNote}${I.unknown >= 30 ? ` ${Math.round(I.unknown)} minutes with neither aren’t counted.` : ''}`)));
+  }
+
   // 2. better?
   const pts = ws.filter((w) => sc.get(w.id)?.fs != null && w.startMs >= first).map((w) => [stats.dayIndex(w.startMs, first), sc.get(w.id).fs]);
   const recentPts = pts.filter((p) => p[0] >= days - 84);
@@ -558,6 +571,16 @@ function insightsView() {
     const kal = stats.trueForm(pts, days), k = kal[kal.length - 1];
     out.push(Q(2, 'Am I getting better?', a2, mini('Odds of improving · 12 weeks', charts.oddsChart(o), `About ${signed(+o.b.toFixed(1))} Field points every four weeks, from ${o.n} scores.`)
       + `<div style="height:12px"></div>${mini(`True form · ${Math.max(1, Math.round(days / 30.4))} months`, charts.trueFormChart(kal, pts, first), `${Math.round(k[0])}, give or take ${Math.round(2 * k[1])}. Each score nudges it; gaps make it less sure.`)}`));
+  }
+
+  // what's improving, what's slipping? (by kind of training)
+  const KT = stats.kindTrends(ws, sc, now), withFit = KT.rows.filter((r) => r.o);
+  if (withFit.length) {
+    const up = withFit.filter((r) => r.trend === 'up').map((r) => r.kind.name), down = withFit.filter((r) => r.trend === 'down').map((r) => r.kind.name);
+    const join = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]);
+    const aT = up.length && down.length ? `<b>${join(up)}</b> rising; <b>${join(down)}</b> slipping.` : up.length ? `<b>${join(up)}</b> rising; the rest holding.` : down.length ? `<b>${join(down)}</b> slipping; the rest holding.` : 'Everything is <b>holding steady</b>.';
+    out.push(Q(0, 'What’s improving, and what’s slipping?', aT, mini('Trends by kind · 12 weeks', charts.trendsChart(KT.rows, KT.days),
+      'Each tick is a session’s Field score. The line is the trend, in Field points every four weeks. Rising or slipping means at least 3 to 1 odds.')));
   }
 
   // 3. spread?

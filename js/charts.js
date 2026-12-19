@@ -340,3 +340,52 @@ export function chaptersChart(ch, roll, days, startMs) {
   for (let m = new Date(d0.getFullYear(), d0.getMonth() + 1, 1); m.getTime() < startMs + days * DAY; m.setMonth(m.getMonth() + 1)) { const d = Math.round((m.getTime() - startMs) / DAY); s += T(X(d) + 1, H - 4, MON[m.getMonth()][0]); }
   return svg(W, H, s, `Chapters: ${ch.map((c, i) => `chapter ${i + 1} at ${c.fs}`).join(', ')}`);
 }
+
+// Easy, middle and hard: the 28 days as one heavy bar, each week as a thin one under it, darker
+// ink for harder minutes, and a mark at 80% easy.
+export function intensityChart(total, weeks, labels) {
+  const W = 300, x0 = 58, w = 236, X = (p) => x0 + p * w, tone = { easy: 0.28, mid: 0.6, hard: 1 };
+  const rows = [['28 DAYS', total, 7], ...weeks.map((b, i) => [labels[i], b, 3.5])];
+  const yOf = (i) => (i ? 46 + (i - 1) * 16 : 24), H = yOf(rows.length - 1) + 30;
+  let s = L(X(0.8), 12, X(0.8), yOf(rows.length - 1) + 6, 'stroke="currentColor" stroke-width=".6" stroke-dasharray="2 2" opacity=".7"') + T(X(0.8), 9, '80% EASY', { a: 'middle' });
+  rows.forEach(([lab, b, sw], i) => {
+    const y = yOf(i), t = b.easy + b.mid + b.hard;
+    s += T(0, y + 2.5, lab, i ? {} : { c: 'tb' });
+    if (!t) { s += L(x0, y, x0 + w, y, 'stroke="currentColor" stroke-width=".5" opacity=".3"') + T(x0 + 2, y - 3, 'no cardio'); return; }
+    let x = x0;
+    for (const k of ['easy', 'mid', 'hard']) {
+      const ww = (b[k] / t) * w;
+      if (ww >= 1) s += L(x, y, x + ww - 1.2, y, `stroke="currentColor" stroke-width="${sw}" opacity="${tone[k]}"`);
+      if (!i && b[k] / t >= 0.06) s += T(x, y + 14, `${Math.round((b[k] / t) * 100)}%`);
+      x += ww;
+    }
+  });
+  const ly = H - 4;
+  [['EASY', 'easy', 0], ['MIDDLE', 'mid', 84], ['HARD', 'hard', 172]].forEach(([n, k, dx]) => { s += L(x0 + dx, ly - 3, x0 + dx + 12, ly - 3, `stroke="currentColor" stroke-width="3.5" opacity="${tone[k]}"`) + T(x0 + dx + 16, ly, n); });
+  const pct = Math.round((total.easy / Math.max(1, total.easy + total.mid + total.hard)) * 100);
+  return svg(W, H, s, `Easy, middle and hard over 28 days: ${pct} percent easy`);
+}
+
+// Trends by kind: one strip per kind over 12 weeks, sessions as short ticks, the fitted line on
+// top, 100 (your normal) as the faint rule, and points per 4 weeks at the right.
+export function trendsChart(rows, days) {
+  const W = 300, x0 = 74, x1 = 252, X = (d) => x0 + (d * (x1 - x0)) / Math.max(1, days - 1), rh = 38;
+  const all = rows.flatMap((r) => r.pts.map((p) => p[1])), lo = Math.min(85, Math.floor(Math.min(...all) - 2)), hi = Math.max(115, Math.ceil(Math.max(...all) + 2));
+  const H = rows.length * rh + 14;
+  let s = '';
+  rows.forEach((r, i) => {
+    const top = i * rh + 4, Y = (v) => top + 4 + ((hi - clamp(v, lo, hi)) * (rh - 12)) / (hi - lo);
+    s += L(x0, Y(100), x1, Y(100), 'stroke="currentColor" stroke-width=".45" opacity=".35"');
+    if (i) s += L(0, top - 2, W, top - 2, 'stroke="currentColor" stroke-width=".35" opacity=".25"');
+    s += T(0, top + 14, r.kind.name.toUpperCase(), { c: 'tb' }) + T(0, top + 25, `${r.pts.length} · avg ${Math.round(r.avg)}`);
+    r.pts.forEach(([d, v]) => { s += L(X(d), Y(v) - 2, X(d), Y(v) + 2, 'stroke="currentColor" stroke-width=".7" opacity=".5"'); });
+    if (r.fit) {
+      const [a, b] = r.fit, d0 = r.pts[0][0], d1 = r.pts[r.pts.length - 1][0];
+      s += L(X(d0), Y(a + b * d0), X(d1), Y(a + b * d1), `stroke="${r.trend === 'down' ? 'var(--ac)' : 'currentColor'}" stroke-width="1.6"`);
+      const v = r.o.b, txt = `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
+      s += T(W, top + 14, txt, { a: 'end', c: 'tb', fill: r.trend === 'down' ? 'var(--ac)' : null }) + T(W, top + 25, `${r.o.p}% up`, { a: 'end' });
+    } else s += T(W, top + 14, 'too few', { a: 'end' });
+  });
+  s += T(x0, H - 2, '12 WEEKS AGO') + T(x1, H - 2, 'NOW', { a: 'end' }) + T(W, H - 2, '/4 WK', { a: 'end' });
+  return svg(W, H, s, `Trends by kind: ${rows.map((r) => `${r.kind.name} ${r.trend}`).join(', ')}`);
+}

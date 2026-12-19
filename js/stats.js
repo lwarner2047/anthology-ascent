@@ -166,3 +166,49 @@ export function chapters(points) {
   }
   return segs.map(([a, b]) => ({ from: points[a][0], to: points[b - 1][0], fs: Math.round(mean(vals.slice(a, b))), n: b - a }));
 }
+
+// Easy, middle and hard: cardio minutes over the last 28 days, overall and by week (oldest first).
+// Heart-rate zones split each session when the watch recorded them (1–2 easy, 3 middle, 4–5 hard);
+// otherwise the intention places all of it. Swims go by intention only: wrist heart rate in water
+// is unreliable. Easy days (Recovery, Aerobic, Long) with zones are checked: one drifted if less
+// than 70% of it was in zones 1–2.
+const EASY = new Set(['recovery', 'aerobic', 'long']), MID = new Set(['threshold']), HARD = new Set(['vo2', 'middle', 'speed', 'race', 'sprint']);
+export function intensity(workouts, now = Date.now()) {
+  const end = dayStart(now) + DAY, z0 = () => ({ easy: 0, mid: 0, hard: 0 });
+  const weeks = [z0(), z0(), z0(), z0()], total = z0();
+  let unknown = 0, fromZones = 0, easyDays = 0;
+  const drifted = [];
+  for (const w of workouts) {
+    const sp = sportById(w.sport), age = end - w.startMs;
+    if (sp.kind !== 'cardio' || age <= 0 || age >= 28 * DAY) continue;
+    const mins = (w.durationSec || 0) / 60, wk = weeks[3 - Math.floor(age / (7 * DAY))];
+    const z = Array.isArray(w.hrZones) && sp.id !== 'swim' ? w.hrZones : null, zt = z ? sum(z.map((v) => v || 0)) : 0;
+    const part = {};
+    if (zt) {
+      Object.assign(part, { easy: mins * ((z[0] || 0) + (z[1] || 0)) / zt, mid: mins * (z[2] || 0) / zt, hard: mins * ((z[3] || 0) + (z[4] || 0)) / zt });
+      fromZones += mins;
+      if (EASY.has(w.intention)) { easyDays++; if (((z[0] || 0) + (z[1] || 0)) / zt < 0.7) drifted.push(w); }
+    } else if (EASY.has(w.intention) || (w.recovery && !w.intention)) part.easy = mins;
+    else if (MID.has(w.intention)) part.mid = mins;
+    else if (HARD.has(w.intention)) part.hard = mins;
+    else { unknown += mins; continue; }
+    for (const k of ['easy', 'mid', 'hard']) { wk[k] += part[k] || 0; total[k] += part[k] || 0; }
+  }
+  return { weeks, total, minutes: total.easy + total.mid + total.hard, unknown, fromZones, easyDays, drifted };
+}
+
+// Trends by kind of training: each kind's Field scores over the last 12 weeks, with the odds that
+// it's rising. A session counts toward the kind most of its minutes went to.
+export function kindTrends(workouts, scores, now = Date.now()) {
+  const start = dayStart(now) - 83 * DAY, out = [];
+  for (const k of KINDS) {
+    if (k.id === 'accessory') continue;
+    const pts = workouts.filter((w) => w.startMs >= start && scores.get(w.id)?.fs != null && mixOf(w, 1)[k.id] >= 0.5)
+      .map((w) => [dayIndex(w.startMs, start), scores.get(w.id).fs]).sort((a, b) => a[0] - b[0]);
+    if (pts.length < 3) continue;
+    const o = odds(pts);
+    const mx = mean(pts.map((p) => p[0])), my = mean(pts.map((p) => p[1]));
+    out.push({ kind: k, pts, o, fit: o ? [my - (o.b / 28) * mx, o.b / 28] : null, avg: my, trend: !o ? 'few' : o.p >= 75 ? 'up' : o.p <= 25 ? 'down' : 'flat' });
+  }
+  return { start, days: 84, rows: out };
+}
