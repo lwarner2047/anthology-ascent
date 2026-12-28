@@ -360,12 +360,31 @@ legend { padding: 0; margin-bottom: 6px; }
 .steps .n { text-align: right; font-variant-numeric: tabular-nums; }
 .steps tr.now td { font-weight: 700; }
 .steps tr.done td { color: var(--mu); }
-.sets { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
-.sets th { font: 700 10px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--mu); text-align: center; padding: 6px 0; }
-.sets td { text-align: center; padding: 9px 0; border-bottom: 1px solid var(--line2); font-variant-numeric: tabular-nums; }
-.sets tr.done td { color: var(--mu); }
-.sets tr.now td { font-weight: 700; }
-.sets td:first-child, .sets th:first-child { text-align: left; }
+/* Lift sets: the one you're on is pressed in with a faint red, its controls inside. */
+.restbar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; height: 60px; margin: 14px 0 16px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--bg); box-shadow: var(--inset); overflow: hidden; text-align: left; }
+.restbar i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--ac) 22%, transparent); transition: width .5s linear; }
+[data-theme="night"] .restbar i { background: color-mix(in srgb, var(--ac) 38%, transparent); }
+.restbar span { position: relative; font-size: 14px; }
+.restbar b { position: relative; font: 600 30px/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.lrow { display: grid; grid-template-columns: 38px 1fr 1fr 1fr 30px; align-items: center; gap: 4px; padding: 4px 8px; margin-top: 4px; }
+.lrow > span:last-child { display: grid; place-items: center; }
+.lhead { font: 700 15px/1.2 var(--sans); letter-spacing: .03em; text-align: center; padding-block: 0; margin: 0; }
+.lhead span:first-child { font-size: 13px; color: var(--mu); }
+.lrow .v { height: 48px; padding: 0; border: 0; background: none; font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lrow.done > :not(.k) { color: var(--mu); }
+.lsets .k { width: 38px; height: 44px; font-size: 16px; }
+.lsets .stypes { margin: 4px 0; }
+.lopen { margin: 8px 0; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--ac) 10%, transparent); box-shadow: var(--inset), 0 0 0 1px color-mix(in srgb, var(--ac) 32%, transparent); }
+.lopen .ltop { display: flex; align-items: center; gap: 12px; }
+.lopen .k { background: var(--ac); color: var(--onac); box-shadow: none; }
+.lopen .three { gap: 8px; margin-top: 10px; }
+.lopen .btn { min-height: 54px; }
+.lopen > .btn, .lopen > .btns { margin-top: 12px; }
+.llab { font: 700 16px/1 var(--sans); letter-spacing: .03em; text-align: center; margin-bottom: 3px; }
+.sg.big { grid-template-columns: 1fr 1fr; height: auto; }
+.sg.big input { grid-column: 1 / -1; height: 52px; font-size: 28px; letter-spacing: -.03em; }
+.sg.big button { height: 44px; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Exercise picker: group tabs as quiet labels, exercises as chips. */
 .picker { display: grid; gap: 10px; margin-top: 6px; padding: 12px; border-radius: var(--r); box-shadow: var(--inset); }
 .picker .chips { margin-top: 0; }

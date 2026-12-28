@@ -57,7 +57,8 @@ export function createLive(ctx) {
     return (exercises || []).map((e) => {
       const last = ctx.lastSetsFor(e.name);
       const sets = (e.sets?.length ? fillSets(e.sets, last) : last || [{ kg: 0, reps: 5, rir: 2 }]).map((s) => ({ kg: s.kg ? r1(kgTo(s.kg)) : 0, reps: s.reps ?? 5, rir: s.rir ?? 2, ...typeField(s), done: false }));
-      return { name: e.name, acc: !!e.acc, sets, last: last ? last.map((s) => ({ kg: s.kg ? r1(kgTo(s.kg)) : 0, reps: s.reps, rir: s.rir })) : null };
+      const mains = sets.filter(isMain), { kg, reps, rir } = mains[0] || sets[0]; // the plan, kept as it was while sets change
+      return { name: e.name, acc: !!e.acc, sets, plan: { n: mains.length || sets.length, kg, reps, rir }, last: last ? last.map((s) => ({ kg: s.kg ? r1(kgTo(s.kg)) : 0, reps: s.reps, rir: s.rir })) : null };
     });
   }
   function startTemplate(t) {
@@ -128,37 +129,45 @@ export function createLive(ctx) {
       ${multi && L.stepIdx < L.steps.length - 1 ? finishLink() : ''}`;
   }
 
+  // The set being worked on: one you tapped, or the first not logged yet.
+  const openSet = (e) => (e.sets[L.sel] ? L.sel : e.sets.findIndex((s) => !s.done));
+  const setName = (s, label) => (isMain(s) ? `set ${label}` : typeName(s).toLowerCase());
+  const setKey = (i, label, s) => typeBtn('data-live', L.exIdx, i, label, s, L.typeAt === i);
+  function closedRow(s, i, label) {
+    const cell = (v, k) => `<button type="button" class="v" data-live="pick-set" data-i="${i}" aria-label="${k} ${v}. Edit ${setName(s, label)}">${v}</button>`;
+    return `<div class="lrow${s.done ? ' done' : ''}">${setKey(i, label, s)}${cell(s.kg || 'bw', wUnit())}${cell(s.reps, 'Reps')}${cell(s.rir === '' || s.rir == null ? '–' : s.rir, 'RIR')}<span>${s.done ? ic('check', 18) : ''}</span></div>${L.typeAt === i ? typeMenu('data-live', L.exIdx, i, s) : ''}`;
+  }
+  function openRow(e, i, label) {
+    const s = e.sets[i], name = setName(s, label), kg = wUnit() === 'lb' ? 5 : 2.5;
+    const step = (k, lab, d, less, more, aria, mode) => `<div class="stp"><span class="llab">${lab}</span><div class="sg big"><input inputmode="${mode}" data-live-in="${k}" value="${s[k] ?? ''}" aria-label="${aria}"><button type="button" data-live="adj" data-k="${k}" data-d="${-d}" aria-label="${less}">${ic('minus', 20)}</button><button type="button" data-live="adj" data-k="${k}" data-d="${d}" aria-label="${more}">${ic('plus', 20)}</button></div></div>`;
+    return `<div class="lopen" aria-current="step"><div class="ltop">${setKey(i, label, s)}<b>${s.done ? `Fixing ${name}` : name[0].toUpperCase() + name.slice(1)}</b></div>
+      ${L.typeAt === i ? typeMenu('data-live', L.exIdx, i, s) : ''}
+      <div class="three">${step('kg', wUnit().toUpperCase(), kg, 'Less weight', 'More weight', 'Weight', 'decimal')}${step('reps', 'REPS', 1, 'One rep fewer', 'One rep more', 'Reps', 'numeric')}${step('rir', 'RIR', 1, 'Less in reserve', 'More in reserve', 'Reps in reserve', 'numeric')}</div>
+      ${s.done ? `<div class="btns two"><button type="button" class="btn" data-live="unlog-set">Not done yet</button><button type="button" class="btn p" data-live="fixed-set">Done</button></div>`
+        : `<button type="button" class="btn dng wide" data-live="log-set">${ic('check', 18)}Log ${name}</button>`}</div>`;
+  }
+
   function liftView() {
     if (!L.ex.length) return `${liveStrip()}<h3 class="hd" style="margin-top:18px">First exercise.</h3><p class="sub">Pick it or type it, then log your sets as you go.</p>${addExForm()}
       <div class="btns two">${pauseBtn()}<button type="button" class="btn p" data-live="to-finish">Finish</button></div>`;
-    const e = L.ex[L.exIdx], si = e.sets.findIndex((s) => !s.done), cur = si >= 0 ? e.sets[si] : null;
-    const mains = e.sets.filter(isMain), tgt = mains[0] || e.sets[0], labels = setLabels(e.sets), step = wUnit() === 'lb' ? 5 : 2.5;
+    const e = L.ex[L.exIdx], si = openSet(e);
+    const tgt = e.plan || { n: e.sets.length, ...e.sets[0] }, labels = setLabels(e.sets), left = e.sets.some((s) => !s.done);
     const lastTxt = e.last ? e.last.map((s) => `${s.kg || 'bw'} × ${s.reps}`).slice(0, 4).join(', ') : null;
-    const resting = L.restUntil && L.restUntil > now();
     const next = L.ex.findIndex((x, i) => i !== L.exIdx && x.sets.some((s) => !s.done));
     return `${liveStrip()}
       <div class="exlist">${L.ex.map((x, i) => `<div class="chip xc${x.sets.every((s) => s.done) ? ' done' : ''}${i === L.exIdx ? ' on' : ''}">${L.ex.length > 1 ? grip(x.name) : ''}<button type="button" data-live="ex" data-i="${i}" aria-pressed="${i === L.exIdx}">${x.sets.every((s) => s.done) ? ic('check', 14) : ''}${esc(x.name)}${x.acc ? ' · acc' : ''}</button></div>`).join('')}<button type="button" class="chip" data-live="add-ex-open" aria-expanded="${!!L.addOpen}">${ic(L.addOpen ? 'close' : 'plus', 14)}${L.addOpen ? 'Done adding' : 'Exercise'}</button></div>
       ${L.addOpen ? `<div id="addEx">${addExForm()}</div>` : ''}
       <div class="lab" style="margin-top:8px"><span>Exercise ${L.exIdx + 1} of ${L.ex.length}${e.acc ? ' · accessory, not in the score' : ''}</span><span class="n">01</span></div>
       <h3 class="hd">${esc(e.name)}.</h3>
-      <p class="sub">Target ${mains.length || e.sets.length} × ${tgt.reps} at ${tgt.kg ? `${tgt.kg} ${wUnit()}` : 'bodyweight'}${tgt.rir !== '' && tgt.rir != null ? `, RIR ${tgt.rir}` : ''}.${lastTxt ? ` Last time: ${lastTxt}.` : ''}</p>
-      <table class="sets"><thead><tr><th>Set</th><th>${wUnit()}</th><th>Reps</th><th>RIR</th><th></th></tr></thead><tbody>
-        ${e.sets.map((s, i) => `<tr class="${s.done ? 'done' : i === si ? 'now' : ''}"><td>${typeBtn('data-live', L.exIdx, i, labels[i], s, L.typeAt === i)}</td><td>${s.kg || 'bw'}</td><td>${s.reps}</td><td>${s.rir ?? ''}</td><td>${s.done ? ic('check', 15) : i === si ? '<span class="dot"></span>' : ''}</td></tr>${L.typeAt === i ? `<tr><td colspan="5">${typeMenu('data-live', L.exIdx, i, s)}</td></tr>` : ''}`).join('')}</tbody></table>
-      ${cur ? `<div class="three">
-        <div class="stp"><span class="lab">${wUnit()}</span><div class="sg"><button type="button" data-live="adj" data-k="kg" data-d="${-step}" aria-label="Less weight">${ic('minus', 16)}</button><input inputmode="decimal" data-live-in="kg" value="${cur.kg}" aria-label="Weight"><button type="button" data-live="adj" data-k="kg" data-d="${step}" aria-label="More weight">${ic('plus', 16)}</button></div></div>
-        <div class="stp"><span class="lab">Reps</span><div class="sg"><button type="button" data-live="adj" data-k="reps" data-d="-1" aria-label="One rep fewer">${ic('minus', 16)}</button><input inputmode="numeric" data-live-in="reps" value="${cur.reps}" aria-label="Reps"><button type="button" data-live="adj" data-k="reps" data-d="1" aria-label="One rep more">${ic('plus', 16)}</button></div></div>
-        <div class="stp"><span class="lab">RIR</span><div class="sg"><button type="button" data-live="adj" data-k="rir" data-d="-1" aria-label="Less in reserve">${ic('minus', 16)}</button><input inputmode="numeric" data-live-in="rir" value="${cur.rir ?? ''}" aria-label="Reps in reserve"><button type="button" data-live="adj" data-k="rir" data-d="1" aria-label="More in reserve">${ic('plus', 16)}</button></div></div>
-      </div>` : ''}
-      <div class="tiles">
-        ${tile(2, 'Rest', { html: resting ? '' : '–', attr: 'data-clock="rest"' }, resting ? `of ${fmtClock(L.restFor)}` : 'starts when you log a set')}
-        ${tile(3, 'Next', next >= 0 ? `<span class="word">${esc(L.ex[next].name)}</span>` : 'Finish', next >= 0 ? `${L.ex[next].sets.filter((s) => !s.done).length} sets left` : 'every set logged')}
-      </div>
+      <p class="sub">Target ${tgt.n} × ${tgt.reps} at ${tgt.kg ? `${tgt.kg} ${wUnit()}` : 'bodyweight'}${tgt.rir !== '' && tgt.rir != null ? `, RIR ${tgt.rir}` : ''}.${lastTxt ? ` Last time: ${lastTxt}.` : ''}</p>
+      <button type="button" class="restbar" data-live="skip-rest"><i data-clock="restfill"></i><span data-clock="restlab"></span><b data-clock="rest"></b></button>
+      <div class="lsets"><div class="lrow lhead"><span>Set</span><span>${wUnit().toUpperCase()}</span><span>REPS</span><span>RIR</span><span></span></div>
+        ${e.sets.map((s, i) => (i === si ? openRow(e, i, labels[i]) : closedRow(s, i, labels[i]))).join('')}</div>
       <div class="btns two">
-        ${cur ? `<button type="button" class="btn dng" data-live="log-set" style="grid-column:1/-1">${ic('check', 18)}Log ${isMain(cur) ? `set ${labels[si]}` : typeName(cur).toLowerCase()}</button>` : ''}
         <button type="button" class="btn" data-live="add-set">${ic('plus', 16)}Set</button>
-        ${next >= 0 ? `<button type="button" class="btn p" data-live="ex" data-i="${next}">Next exercise</button>` : `<button type="button" class="btn p" data-live="to-finish">Finish</button>`}
+        ${left ? pauseBtn() : next >= 0 ? `<button type="button" class="btn p" data-live="ex" data-i="${next}"><span class="clip">${esc(L.ex[next].name)}</span>${ic('chev', 16)}</button>` : `<button type="button" class="btn p" data-live="to-finish">Finish</button>`}
       </div>
-      <div class="btns" style="justify-content:space-between;margin-top:14px">${pauseBtn()}<button type="button" class="btn t" data-live="to-finish">Finish session</button></div>`;
+      <div class="btns" style="justify-content:${left ? 'center' : 'space-between'};margin-top:14px">${left ? '' : pauseBtn()}<button type="button" class="btn t" data-live="to-finish">Finish session</button></div>`;
   }
   const addExForm = () => `${pickerHtml({ group: L.pick || defaultGroup(ctx.exerciseNames()), yours: ctx.exerciseNames(), chosen: L.ex.map((e) => e.name), attr: 'data-live', hint: 'Tap to add. Tap one you’ve added to go to it.' })}
     <div class="form" style="margin-top:12px"><div class="field"><label class="lb" for="liveExName">Or type one</label><input id="liveExName" list="liveExNames" placeholder="Bench press" autocomplete="off"></div>
@@ -277,10 +286,12 @@ export function createLive(ctx) {
       if (aim) aim.textContent = st.aimSec ? (sec <= st.aimSec ? `aim ${fmtClock(st.aimSec)} · ${fmtClock(st.aimSec - sec)} to go` : `aim ${fmtClock(st.aimSec)} · ${fmtClock(sec - st.aimSec)} over`) : L.pauseAt != null ? 'paused' : 'running';
     }
     const re = el.querySelector('[data-clock="rest"]');
-    if (re && L.restUntil) {
-      const left = (L.restUntil - now()) / 1000;
-      re.textContent = left > 0 ? fmtClock(left) : 'Go';
-      if (left <= 0 && !restBuzzed) { restBuzzed = true; navigator.vibrate?.([200, 100, 200]); }
+    if (re) {
+      const left = L.restUntil ? (L.restUntil - (L.pauseAt ?? now())) / 1000 : 0;
+      re.textContent = left > 0 ? fmtClock(left) : L.restUntil ? 'Go' : '';
+      el.querySelector('[data-clock="restfill"]').style.width = `${left > 0 ? Math.min(100, (left / L.restFor) * 100) : 0}%`;
+      el.querySelector('[data-clock="restlab"]').textContent = left > 0 ? 'Rest · tap to skip' : L.restUntil ? 'Rested' : 'Rest starts when you log a set';
+      if (L.restUntil && left <= 0 && !restBuzzed) { restBuzzed = true; navigator.vibrate?.([200, 100, 200]); }
     }
   }
 
@@ -294,22 +305,26 @@ export function createLive(ctx) {
       const st = L.steps[L.stepIdx]; st.sec = Math.round(stepElapsed() / 1000);
       L.stepAt = elapsed(); L.stepIdx = Math.min(L.steps.length - 1, L.stepIdx + 1);
       navigator.vibrate?.(60);
-    } else if (a === 'ex') { L.exIdx = +b.dataset.i; L.typeAt = null; }
+    } else if (a === 'ex') { L.exIdx = +b.dataset.i; L.sel = null; L.typeAt = null; }
     else if (a === 'set-type') { const j = +b.dataset.set; L.typeAt = L.typeAt === j ? null : j; }
     else if (a === 'set-kind') { const s = L.ex[+b.dataset.ex].sets[+b.dataset.set]; if (b.dataset.t === 'main') delete s.t; else s.t = b.dataset.t; L.typeAt = null; }
     else if (a === 'tpl-update') { updateTemplate(b); return; }
     else if (a === 'adj') {
-      const e = L.ex[L.exIdx], cur = e.sets.find((s) => !s.done); if (!cur) return;
+      const e = L.ex[L.exIdx], cur = e.sets[openSet(e)]; if (!cur) return;
       const k = b.dataset.k, d = +b.dataset.d;
       cur[k] = Math.max(0, r1((Number(cur[k]) || 0) + d));
       // later sets follow the weight you settle on
-      if (k === 'kg') e.sets.forEach((s) => { if (!s.done && typeOf(s) === typeOf(cur)) s.kg = cur.kg; });
+      if (k === 'kg' && !cur.done) e.sets.forEach((s) => { if (!s.done && typeOf(s) === typeOf(cur)) s.kg = cur.kg; });
     } else if (a === 'log-set') {
-      const e = L.ex[L.exIdx], cur = e.sets.find((s) => !s.done); if (!cur) return;
-      cur.done = true;
-      L.restFor = e.acc ? 90 : 180; L.restUntil = now() + L.restFor * 1000; restBuzzed = false;
+      const e = L.ex[L.exIdx], cur = e.sets[openSet(e)]; if (!cur) return;
+      cur.done = true; L.sel = null; L.typeAt = null;
+      L.restFor = e.acc ? 90 : 180; L.restUntil = (L.pauseAt ?? now()) + L.restFor * 1000; restBuzzed = false;
       navigator.vibrate?.(40);
-    } else if (a === 'add-set') {
+    } else if (a === 'pick-set') { L.sel = +b.dataset.i; L.typeAt = null; }
+    else if (a === 'fixed-set') { L.sel = null; L.typeAt = null; }
+    else if (a === 'unlog-set') { const e = L.ex[L.exIdx], s = e.sets[openSet(e)]; if (s) s.done = false; L.typeAt = null; }
+    else if (a === 'skip-rest') { if (!L.restUntil) return; L.restUntil = L.pauseAt ?? now(); restBuzzed = true; }
+    else if (a === 'add-set') {
       const e = L.ex[L.exIdx]; if (!e) return;
       const last = e.sets[e.sets.length - 1] || { kg: 0, reps: 5, rir: 2 };
       e.sets.push({ kg: last.kg, reps: last.reps, rir: last.rir, ...typeField(last), done: false });
@@ -318,14 +333,14 @@ export function createLive(ctx) {
     else if (a === 'pick-ex') {
       // added already: go to it (its sets may be logged). Otherwise add it and stay on this one.
       const name = b.dataset.name, i = L.ex.findIndex((e) => e.name.trim().toLowerCase() === name.toLowerCase());
-      if (i >= 0) { L.exIdx = i; L.addOpen = false; }
+      if (i >= 0) { L.exIdx = i; L.sel = null; L.typeAt = null; L.addOpen = false; }
       else { const [e] = liftFrom([{ name, acc: ctx.accDefault(name), sets: null }]); L.ex.push(e); if (L.ex.length === 1) { L.exIdx = 0; L.addOpen = true; } }
     }
     else if (a === 'add-ex') {
       const name = $('#liveExName')?.value.trim(); if (!name) { $('#liveExName')?.focus(); return; }
       const acc = $('#liveExAcc')?.checked ?? ctx.accDefault(name);
       const [e] = liftFrom([{ name, acc, sets: null }]);
-      L.ex.push(e); L.exIdx = L.ex.length - 1; L.addOpen = false;
+      L.ex.push(e); L.exIdx = L.ex.length - 1; L.sel = null; L.typeAt = null; L.addOpen = false;
     } else if (a === 'game') { const k = b.dataset.k; L.games[k] = Math.max(0, L.games[k] + +b.dataset.d); }
     else if (a === 'to-finish') { readFin(); L.phase = 'finish'; if (L.pauseAt == null) L.pauseAt = now(); L.fin.durationSec = null; wake(false); }
     else if (a === 'back') { readFin(); L.phase = 'live'; if (L.pauseAt != null) { L.paused += now() - L.pauseAt; L.pauseAt = null; } wake(true); }
@@ -396,10 +411,10 @@ export function createLive(ctx) {
   root().addEventListener('submit', (e) => { if (e.target.id === 'finForm' && L) finish(e); });
   root().addEventListener('change', (e) => {
     const k = e.target.dataset.liveIn; if (!k || !L) return;
-    const cur = L.ex[L.exIdx]?.sets.find((s) => !s.done); if (!cur) return;
+    const e2 = L.ex[L.exIdx], cur = e2?.sets[openSet(e2)]; if (!cur) return;
     const n = numOr(e.target.value);
     cur[k] = k === 'rir' && e.target.value.trim() === '' ? '' : Math.max(0, n ?? 0);
-    if (k === 'kg') L.ex[L.exIdx].sets.forEach((s) => { if (!s.done && typeOf(s) === typeOf(cur)) s.kg = cur.kg; });
+    if (k === 'kg' && !cur.done) L.ex[L.exIdx].sets.forEach((s) => { if (!s.done && typeOf(s) === typeOf(cur)) s.kg = cur.kg; });
     save();
   });
 
