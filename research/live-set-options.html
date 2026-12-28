@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live set logging: three options</title>
+<meta name="claude:search" content="Three working mock-ups of a workout logging screen on cream paper with raised and pressed surfaces. Log sets, watch the full-width rest bar, tap an earlier set to correct it, tap a set number to mark it warm-up, main, finisher or cool-down. Compare options A, B and C side by side.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#EAE1C8;--fg:#22243A;--mu:#57524A;--ac:#C8102E;--act:#B00E28;--surf:#F1E9D2;--line2:rgba(34,36,58,.13);--hi:rgba(255,251,238,.95);--lo:rgba(140,118,80,.38);--pf:#22243A;--pfg:#F1E9D2;--tint:rgba(200,16,46,.10);--edge:rgba(200,16,46,.30);--fill:rgba(200,16,46,.20)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line2:rgba(233,226,204,.11);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--pf:#E9E2CC;--pfg:#1D1E29;--tint:rgba(232,50,80,.15);--edge:rgba(242,120,138,.35);--fill:rgba(232,50,80,.32)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line2:rgba(233,226,204,.11);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--pf:#E9E2CC;--pfg:#1D1E29;--tint:rgba(232,50,80,.15);--edge:rgba(242,120,138,.35);--fill:rgba(232,50,80,.32)}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+body{--raise:4px 4px 10px var(--lo),-4px -4px 10px var(--hi);--inset:inset 3px 3px 7px var(--lo),inset -3px -3px 7px var(--hi);margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+header{max-width:1240px;margin:auto;padding:28px 18px 4px}
+h1{font:500 38px/1.05 Archivo,sans-serif;letter-spacing:-.04em;margin:0 0 8px}header p{margin:0;color:var(--mu);max-width:44em}
+#o{max-width:1240px;margin:auto;padding:14px 18px 60px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px 44px}
+#o>section{max-width:430px;width:100%;margin:0 auto}
+h2{font:600 22px/1.15 Archivo,sans-serif;letter-spacing:-.02em;margin:14px 0 4px}.why{margin:0 0 14px;font-size:15px;color:var(--mu)}
+@media(min-width:1130px){.why{min-height:66px}}
+.scr{border-top:1px solid var(--line2);padding-top:14px}
+.scr h3{font:500 32px/1 Archivo,sans-serif;letter-spacing:-.045em;margin:0 0 6px}.scr .t{margin:0 0 12px;font-size:14px;color:var(--mu)}
+/* rest bar */
+.rest{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%;height:60px;padding:0 18px;margin:16px 0;border-radius:14px;box-shadow:var(--inset);overflow:hidden;text-align:left}
+.rest i{position:absolute;inset:0 auto 0 0;background:var(--fill);transition:width .25s linear}.rest span{position:relative;font-size:14px;color:var(--mu)}
+.rest b{position:relative;font:600 30px/1 Archivo,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+/* rows */
+.g{display:grid;grid-template-columns:44px 1fr 1fr 1fr 30px;align-items:center;gap:4px}
+.cols{padding:0 8px;font:700 15px/1.2 Archivo,sans-serif;letter-spacing:.03em;text-align:center}.cols span:first-child{text-align:left;color:var(--mu);font-size:13px}
+.row{position:relative;min-height:56px;padding:4px 8px;border-radius:14px;margin-top:6px}
+.row .v{height:48px;padding:0;font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
+.done .v{color:var(--mu)}.done>svg{color:var(--mu)}
+.on{background:var(--tint);box-shadow:var(--inset),0 0 0 1px var(--edge)}.on .v{font-weight:700;font-size:24px}
+.k{width:38px;height:44px;padding:0;border-radius:10px;background:var(--surf);box-shadow:var(--raise);font-weight:700;font-size:16px}.k.x{color:var(--mu)}.on .k{background:var(--ac);color:#fff;box-shadow:none}
+.ty{display:grid;grid-template-columns:repeat(4,auto);margin-top:6px;padding:3px;border-radius:12px;box-shadow:var(--inset)}.ty button{min-height:44px;padding:0 2px;border-radius:9px;font-size:14px}.ty [aria-pressed=true]{background:var(--pf);color:var(--pfg)}
+/* steppers */
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.st label{display:block;text-align:center;font:700 16px/1 Archivo,sans-serif;letter-spacing:.03em;margin-bottom:7px}
+.sg{border-radius:12px;box-shadow:var(--inset);background:var(--bg);display:grid;grid-template-columns:1fr 1fr}
+.sg input{grid-column:1/-1;width:100%;height:52px;border:0;background:none;text-align:center;font:600 28px Archivo,sans-serif;letter-spacing:-.03em;padding:0}
+.sg button{height:44px;font-size:24px;line-height:1;color:var(--mu)}
+.btn{width:100%;min-height:54px;border-radius:999px;font-weight:700;font-size:16px;box-shadow:var(--raise);background:var(--surf)}.btn.go{background:var(--ac);color:#fff}.btn.dk{background:var(--pf);color:var(--pfg)}.btn:active{box-shadow:var(--inset)}
+.panel{margin-top:16px}.panel .btn{margin-top:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.open{padding:10px;margin:8px 0}.open .top{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-weight:700}.open .btn{margin-top:12px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:6px 6px 12px;margin:0 -6px}
+.pill{flex:1 0 62px;min-height:62px;border-radius:14px;background:var(--surf);box-shadow:var(--raise);padding:4px;line-height:1.25;font-size:13px;color:var(--mu)}.pill b{display:block;font-size:18px;color:var(--fg)}.pill.done b{color:var(--mu)}.pill.on{background:var(--tint);box-shadow:var(--inset),0 0 0 1px var(--edge)}.pill.on b{color:var(--act)}
+.big{padding:14px 12px;border-radius:18px}.big .sg input{height:72px;font-size:38px}.big .sg button{height:50px}
+.big .top{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-weight:700}
+.end{margin-top:16px}
+.fix{font-size:14px;font-weight:400;color:var(--mu)}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;justify-self:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Logging a set, three ways</h1>
+<p>All three work, so try them. Log a set, tap an earlier one to fix it, and tap a set’s number to change its type. Rest runs at 10× speed here. Sample workout.</p></header>
+<main id="o"></main>
+<script>
+{
+const T=[['warm','Warm-up','W'],['main','Main',''],['finish','Finisher','F'],['cool','Cool-down','C']];
+const F=[['lb','LB',5],['reps','REPS',1],['rir','RIR',1]];
+const O=[['A','Pressed row','Closest to today. The current row sinks in with a faint red. The controls stay in one place below.'],
+['B','Edit in the row','The current set opens where it sits, with its controls inside. Tap any other set and that one opens instead.'],
+['C','One set at a time','The biggest numbers, easiest to hit mid-set. The other sets shrink to a strip along the top.']];
+const mk=()=>({sets:[{t:'warm',lb:135,reps:8,rir:5,d:1},{t:'main',lb:205,reps:3,rir:2,d:1},{t:'main',lb:205,reps:3,rir:1},{t:'main',lb:205,reps:3,rir:1},{t:'finish',lb:155,reps:12,rir:0}],sel:null,ty:null,end:Date.now()+13000,tot:180});
+const S=Object.fromEntries(O.map(o=>[o[0],mk()]));
+const saved=window.claude?.hot?.data; if(saved?.S)Object.assign(S,saved.S);
+window.claude?.hot?.snapshot(()=>({S}));
+const tick='<svg width="20" height="20" viewBox="0 0 24 24" aria-label="Logged"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const labs=s=>{let n=0;return s.map(x=>x.t==='main'?++n:T.find(t=>t[0]===x.t)[2])};
+const cur=s=>s.sel??s.sets.findIndex(x=>!x.d);
+const name=(s,i)=>s.sets[i].t==='main'?`set ${labs(s.sets)[i]}`:T.find(t=>t[0]===s.sets[i].t)[1].toLowerCase();
+const k=(s,i)=>`<button class="k ${s.sets[i].t==='main'?'':'x'}" data-a="ty" data-i="${i}" aria-expanded="${s.ty===i}" aria-label="Change type of ${name(s,i)}">${labs(s.sets)[i]}</button>`;
+const ty=(s,i)=>s.ty===i?`<div class="ty">${T.map(t=>`<button data-a="set" data-i="${i}" data-t="${t[0]}" aria-pressed="${s.sets[i].t===t[0]}">${t[1]}</button>`).join('')}</div>`:'';
+const st=(o,s,i)=>`<div class="st">${F.map(([f,l,d])=>`<div><label for="${o}-${f}">${l}</label><div class="sg"><input id="${o}-${f}" data-f="${f}" data-i="${i}" inputmode="decimal" value="${s.sets[i][f]}"><button data-a="adj" data-i="${i}" data-f="${f}" data-d="${-d}" aria-label="Less ${l}">−</button><button data-a="adj" data-i="${i}" data-f="${f}" data-d="${d}" aria-label="More ${l}">+</button></div></div>`).join('')}</div>`;
+const go=(s,i)=>s.sets[i].d?`<button class="btn dk" data-a="ok">Done fixing ${name(s,i)}</button>`:`<button class="btn go" data-a="log" data-i="${i}">Log ${name(s,i)}</button>`;
+const rest=`<button class="rest" data-a="skip"><i></i><span></span><b></b></button>`;
+const row=(s,i,on)=>`<div class="row g ${on?'on':''} ${s.sets[i].d?'done':''}">${k(s,i)}${F.map(([f,l])=>`<button class="v" data-a="pick" data-i="${i}" aria-label="${l} ${s.sets[i][f]}, edit ${name(s,i)}">${s.sets[i][f]}</button>`).join('')}${s.sets[i].d?tick:'<span></span>'}</div>`;
+const cols='<div class="g cols"><span>Set</span><span>LB</span><span>REPS</span><span>RIR</span><span></span></div>';
+const end=`<div class="two end"><button class="btn" data-a="add">+ Set</button><button class="btn" data-a="reset">Start over</button></div>`;
+const V={
+A(s,c){return cols+s.sets.map((x,i)=>row(s,i,i===c)+ty(s,i)).join('')+rest+(c>=0?`<div class="panel">${st('A',s,c)}${go(s,c)}</div>`:'')+end},
+B(s,c){return rest+cols+s.sets.map((x,i)=>i===c?`<div class="on row open"><div class="top">${k(s,i)}<span>${x.d?'Fixing '+name(s,i):name(s,i)[0].toUpperCase()+name(s,i).slice(1)}</span></div>${s.ty===i?ty(s,i)+'<br>':''}${st('B',s,i)}${go(s,i)}</div>`:row(s,i)+ty(s,i)).join('')+end},
+C(s,c){return `<div class="strip">${s.sets.map((x,i)=>`<button class="pill ${i===c?'on':''} ${x.d?'done':''}" data-a="pick" data-i="${i}" aria-label="Go to ${name(s,i)}"><b>${labs(s.sets)[i]}${x.d?' ✓':''}</b>${x.lb}×${x.reps}</button>`).join('')}</div>`+(c>=0?`<div class="on big"><div class="top">${k(s,c)}<span>${s.sets[c].d?'Fixing '+name(s,c):name(s,c)[0].toUpperCase()+name(s,c).slice(1)} <span class="fix">tap the number for its type</span></span></div>${s.ty===c?ty(s,c)+'<br>':''}${st('C',s,c)}</div>`:'')+rest+(c>=0?go(s,c):'')+end}};
+document.getElementById('o').innerHTML=O.map(([o,n,w])=>`<section data-o="${o}"><h2>${o}. ${n}</h2><p class="why">${w}</p><div class="scr"><h3>Bench press.</h3><p class="t">Target 3 × 3 at 205 lb. Last time 200 × 3, 3, 3.</p><div class="b"></div></div></section>`).join('');
+const clock=o=>{const s=S[o],e=document.querySelector(`[data-o=${o}] .rest`),l=Math.max(0,(s.end-Date.now())/100);const r=l>0;
+e.children[0].style.width=(r?l/s.tot*100:0)+'%';e.children[1].textContent=r?'Rest · tap to skip':s.sets.every(x=>x.d)?'All sets logged':'Ready';const q=Math.ceil(l);e.children[2].textContent=r?`${Math.floor(q/60)}:${String(q%60).padStart(2,'0')}`:'Go'};
+const draw=o=>{const s=S[o];document.querySelector(`[data-o=${o}] .b`).innerHTML=V[o](s,cur(s));clock(o)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const o=b.closest('[data-o]').dataset.o,s=S[o],i=+b.dataset.i,a=b.dataset.a;
+if(a==='ty')s.ty=s.ty===i?null:i;
+if(a==='set'){s.sets[i].t=b.dataset.t;s.ty=null}
+if(a==='pick'){s.sel=i;s.ty=null}
+if(a==='adj')s.sets[i][b.dataset.f]=Math.max(0,s.sets[i][b.dataset.f]+ +b.dataset.d);
+if(a==='log'){s.sets[i].d=1;s.sel=null;s.ty=null;s.end=Date.now()+18000}
+if(a==='ok')s.sel=null;if(a==='skip')s.end=0;
+if(a==='add')s.sets.push({...s.sets.at(-1),d:0});
+if(a==='reset')S[o]=mk();draw(o)});
+document.addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const o=e.target.closest('[data-o]').dataset.o,n=parseFloat(e.target.value);if(n>=0)S[o].sets[+e.target.dataset.i][f]=n;setTimeout(()=>draw(o),150)});
+Object.keys(S).forEach(draw);setInterval(()=>Object.keys(S).forEach(clock),250);
+}
+</script>
+</body>
+</html>

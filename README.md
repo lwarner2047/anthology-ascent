@@ -44,6 +44,8 @@ Lifting never uses heart rate.
 
 **Lift sessions.** Each exercise gets its own score. The session score averages the exercises' z, weighted by hard sets, and compares that average with your past lift sessions. The average is scaled by the square root of the number of exercises, so a 2-exercise day and a 5-exercise day are on the same footing. Exercises you tick as **accessories** are shown but not counted.
 
+**Set types.** Tap a set's number to mark it warm-up, main, finisher or cool-down. Only main sets are scored; the others are kept in the session but stay out of the Field score. Sets with no mark are main sets, so older sessions score as before.
+
 **Recovery sessions** (walks and anything you tag) count toward load but are never scored and stay out of every baseline.
 
 **Your normal fades.** The baseline is a weighted median of earlier sessions, with spread from the weighted MAD × 1.4826. Each session's weight halves every *fade period*: 12 weeks by default, set in Profile (3–16 weeks). As your fitness changes, your normal moves with it and re-centres on 100, so the live shift is always visible. A change to the fade period applies from that day on, and past scores stay as they were.
@@ -67,6 +69,8 @@ The Load tile compares this week with your average over the last 4 weeks.
 
 - **Start** (the red +) lists your workouts. Tap one and choose **Start live** (clock, steps, sets with a rest timer) or **Just log it** (the log form with its targets filled in, so you only change what was different).
 - The Saved screen compares the session with the last time you did that workout.
+- Every set you plan is there when you start. Leave its reps blank to use last time's. If you add sets, change their type or reorder exercises during a workout, the Saved screen offers to keep that in the routine.
+- Drag the dotted handle to reorder exercises, here or during a live workout.
 
 ## Goals and the mountain
 

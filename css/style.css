@@ -42,7 +42,7 @@
   --pa: var(--bg);
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
 }
-* { box-sizing: border-box; min-width: 0; }
+* { box-sizing: border-box; min-width: 0; touch-action: manipulation; } /* no double-tap zoom; pinch still works */
 html { -webkit-text-size-adjust: 100%; background: var(--bg); }
 body {
   margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg);
@@ -258,7 +258,6 @@ svg.i { fill: none; stroke: currentColor; stroke-width: var(--sw); stroke-lineca
   width: 100%; border: 0; border-radius: var(--r); background: var(--bg); box-shadow: var(--inset); padding: 10px 12px; min-height: 44px; font-size: 16px;
 }
 .field input:focus, .field select:focus, .field textarea:focus, .setrow input:focus, .exname:focus { outline: 0; box-shadow: var(--inset), 0 0 0 2px var(--fg); }
-.field input[type="datetime-local"] { font-size: 14px; }
 .field select { appearance: none; -webkit-appearance: none; padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, var(--fg) 50%), linear-gradient(135deg, var(--fg) 50%, transparent 50%); background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
 .field textarea { min-height: 76px; resize: vertical; }
 .field input[type="file"] { padding: 12px; }
@@ -267,9 +266,18 @@ input::placeholder, textarea::placeholder { color: var(--mu); opacity: .7; }
 .toggle input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--fg); flex: none; }
 .ex { display: grid; gap: 8px; padding: 12px; border-radius: var(--R); background: var(--surf); box-shadow: var(--raise-s); }
 .ex-top { display: flex; gap: 6px; align-items: center; }
-.setrow, .sethead { display: grid; grid-template-columns: 24px 1fr 1fr 1fr 34px; gap: 8px; align-items: center; }
+.setrow, .sethead { display: grid; grid-template-columns: 32px 1fr 1fr 1fr 34px; gap: 8px; align-items: center; }
 .setrow input { min-height: 40px; text-align: center; padding: 6px; }
-.setrow .k { color: var(--mu); font-size: 12px; text-align: center; }
+.k { border: 0; background: var(--surf); box-shadow: var(--raise-s); border-radius: 9px; width: 32px; height: 36px; padding: 0; font: 700 14px var(--sans); text-align: center; font-variant-numeric: tabular-nums; }
+.k[aria-expanded="true"] { box-shadow: var(--inset); }
+.k:not(.st-main) { color: var(--mu); }
+.stypes { display: grid; grid-template-columns: repeat(4, auto); padding: 3px; border-radius: var(--r); background: var(--bg); box-shadow: var(--inset); }
+.stypes button { border: 0; background: none; min-height: 40px; padding: 0 4px; border-radius: 9px; font-size: 13px; }
+.stypes button[aria-pressed="true"] { background: var(--pf); color: var(--pfg); }
+.grip { flex: none; display: grid; place-items: center; width: 36px; height: 44px; margin-left: -8px; padding: 0; border: 0; background: none; color: var(--mu); touch-action: none; cursor: grab; }
+.sorting { user-select: none; -webkit-user-select: none; }
+.sorting .ex > :not(.ex-top) { display: none; }
+.dragging { box-shadow: var(--inset); cursor: grabbing; }
 .sethead span { font: 700 10px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--mu); text-align: center; }
 .mini { background: transparent; border: 0; color: var(--mu); min-height: 36px; min-width: 34px; padding: 0 6px; }
 .addline { background: transparent; border: 1.5px dashed var(--line); border-radius: var(--r); min-height: 42px; color: var(--mu); }
@@ -367,6 +375,13 @@ legend { padding: 0; margin-bottom: 6px; }
 .exlist { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 2px 10px; margin: 10px -2px 0; }
 .exlist .chip { flex: none; }
 .exlist .chip.done { color: var(--mu); }
+.chip.xc { padding: 0; gap: 0; }
+.chip.xc.on { background: var(--pf); color: var(--pfg); box-shadow: none; }
+.chip.xc.dragging { background: var(--bg); color: var(--fg); box-shadow: var(--inset); }
+.xc > button { min-height: 44px; border: 0; background: none; color: inherit; }
+.xc > button:last-child { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px 0 2px; }
+.xc > button:only-child { padding-left: 14px; }
+.xc .grip { width: 34px; margin: 0; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
 
 /* ---------------------------------------------------------- welcome */

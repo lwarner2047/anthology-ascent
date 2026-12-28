@@ -4,6 +4,7 @@ const IC = {
   history: '<path d="M3 17c3-4 5-1 8-4s5-6 10-5"/><path d="M3 12c3-3 5-1 8-3s5-4 10-3"/><path d="M3 21h18"/>',
   goals: '<path d="M6 21V3.5"/><path d="M6 4.5h11l-2.6 3.6L17 11.7H6"/>',
   insights: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.6 15.6 21 21"/><path d="M7 12.2l2.2-2.6 2 1.6 2.6-3.2"/>',
+  grip: '<path d="M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01" stroke-width="2.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>', pause: '<path d="M8 5v14M16 5v14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 6l-6 6 6 6"/>',

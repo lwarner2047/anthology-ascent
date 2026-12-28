@@ -26,10 +26,11 @@
 //
 // Lift sessions: each exercise gets its own score. The session is the hard-set-weighted mean
 // of the counted exercises' z, re-scored against your past lift sessions. Accessories you
-// tick are not counted; recovery sessions are not scored and stay out of every baseline.
+// tick are not counted, nor are sets marked warm-up, finisher or cool-down; recovery sessions are not scored and stay out of every baseline.
 
 import { sportById } from './sports.js';
 import { vdot } from './climb.js';
+import { isMain } from './sets.js';
 
 const DAY = 86400000;
 export const MIN_N = 8;
@@ -109,9 +110,12 @@ function itemsOf(w, profile) {
   }
 
   if (sp.kind === 'lift') {
+    let unscored = false;
     for (const ex of w.exercises || []) {
       const name = normName(ex.name);
-      const sets = (ex.sets || []).map((s) => ({ kg: Number(s.kg) || 0, reps: Number(s.reps) || 0, rir: s.rir === '' || s.rir == null ? null : Number(s.rir) })).filter((s) => s.reps > 0);
+      const all = (ex.sets || []).filter((s) => s.reps > 0);
+      const sets = all.filter(isMain).map((s) => ({ kg: Number(s.kg) || 0, reps: Number(s.reps) || 0, rir: s.rir === '' || s.rir == null ? null : Number(s.rir) }));
+      if (all.length && !sets.length) unscored = true;
       if (!name || !sets.length) continue;
       const reps = sets.map((s) => s.reps).sort((a, b) => a - b);
       const medReps = reps[Math.floor(reps.length / 2)];
@@ -126,9 +130,9 @@ function itemsOf(w, profile) {
         if (!raw) continue;
         item = { group: `hyp:${name}${bw ? ':bw' : ''}`, floor: 'hyp', mode: 'hypertrophy', raw, kgRaw: !bw, volume: true };
       }
-      out.push({ ...item, ex: { name: ex.name.trim(), acc: !!ex.acc, hard: Math.max(1, hard), sets: sets.length } });
+      out.push({ ...item, ex: { name: ex.name.trim(), acc: !!ex.acc, hard: Math.max(1, hard), sets: sets.length, other: all.length - sets.length } });
     }
-    return out.length ? { items: out } : { why: 'Add exercises with sets to score this lift.' };
+    return out.length ? { items: out } : { why: unscored ? 'No main sets, so there’s nothing to score. Warm-ups, finishers and cool-downs aren’t counted.' : 'Add exercises with sets to score this lift.' };
   }
 
   // sport
@@ -228,7 +232,7 @@ export function scoreAll(workouts, profile = {}) {
       continue;
     }
     const exercises = items.map((it) => ({
-      name: it.ex.name, acc: it.ex.acc, mode: it.mode, hard: it.ex.hard, sets: it.ex.sets, raw: it.raw, kgRaw: it.kgRaw, volume: it.volume,
+      name: it.ex.name, acc: it.ex.acc, mode: it.mode, hard: it.ex.hard, sets: it.ex.sets, other: it.ex.other, raw: it.raw, kgRaw: it.kgRaw, volume: it.volume,
       fs: it.s.fs, z: it.s.z, live: it.s.live, n: it.s.n, group: it.group,
     }));
     const counted = exercises.filter((e) => !e.acc && e.z != null);

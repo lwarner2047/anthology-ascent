@@ -11,6 +11,7 @@ import * as charts from './charts.js';
 import { ic, sportIcon } from './icons.js';
 import { createLive } from './live.js';
 import { pickerHtml, allNames, defaultGroup } from './exercises.js';
+import { typeBtn, typeMenu, typeField, setLabels, fillSets, isMain, typeName, grip, sortable, moveItem } from './sets.js';
 import { toFinish, guessIntention, withIntention, detailNeed, NEED_LABEL } from './inbox.js';
 import {
   setUnits, esc, distUnit, wUnit, kgTo, toKg, fmtW, upUnit, upTo, fromUp, perUnit, signed, fmtDuration, fmtClock, fmtDist, fmtPace,
@@ -19,7 +20,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.8';
+const VERSION = 'v2.9';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -704,9 +705,9 @@ function detailSheet(id) {
   const exTable = s.exercises?.length ? `<section class="sec" style="margin-top:20px">${lab('Exercises · score')}
     <table class="extable"><tbody>${s.exercises.map((e) => {
       const ex = (w.exercises || []).find((x) => x.name.trim() === e.name) || { sets: [] };
-      const top = ex.sets.filter((x) => x.reps > 0).sort((a, b) => (b.kg || 0) - (a.kg || 0))[0];
+      const top = ex.sets.filter((x) => x.reps > 0 && isMain(x)).sort((a, b) => (b.kg || 0) - (a.kg || 0))[0];
       const desc = e.mode === 'strength' ? (e.kgRaw ? `est. 1RM ${fmtW(e.raw)}` : `${Math.round(e.raw)} reps`) : e.kgRaw ? `${fmtW(e.raw)} hard volume` : `${Math.round(e.raw)} hard reps`;
-      return `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}<span class="lb">${MODES[e.mode].tag} · ${e.sets} sets${top ? ` · top ${top.kg ? fmtW(top.kg) : 'bw'} × ${top.reps}` : ''} · ${esc(desc)}</span></td><td>${e.fs == null ? '—' : `${e.live ? '' : '~'}${e.fs}`}</td></tr>`;
+      return `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}<span class="lb">${MODES[e.mode].tag} · ${e.sets} set${e.sets === 1 ? '' : 's'}${e.other ? ` + ${e.other} not scored` : ''}${top ? ` · top ${top.kg ? fmtW(top.kg) : 'bw'} × ${top.reps}` : ''} · ${esc(desc)}</span></td><td>${e.fs == null ? '—' : `${e.live ? '' : '~'}${e.fs}`}</td></tr>`;
     }).join('')}</tbody></table>
     ${s.top ? `<p class="why">Standout: ${esc(s.top.name)} ${s.top.live ? '' : '~'}${s.top.fs}. Accessories are shown but not counted.</p>` : ''}</section>` : '';
   const intent = intentionOf(w.sport, w.intention);
@@ -781,13 +782,15 @@ function pickAct(o, act, b, redraw) {
   if (act === 'pick-open') o.pick = o.pick ? null : defaultGroup(exerciseNames());
   else if (act === 'pick-group') o.pick = b.dataset.k;
   else if (act === 'pick-ex') pickExercise(o.exercises, b.dataset.name);
+  else if (act === 'set-type') { const at = `${b.dataset.ex}:${b.dataset.set}`; o.typeAt = o.typeAt === at ? null : at; }
+  else if (act === 'set-kind') { o.exercises[+b.dataset.ex].sets[+b.dataset.set].t = b.dataset.t; o.typeAt = null; }
   else return false;
   redraw(); return true;
 }
 
 function draftFrom(w) {
   const d = w ? JSON.parse(JSON.stringify(w)) : { sport: state.workouts[0]?.sport || 'run', startMs: Date.now() - 3600000, recovery: false };
-  d.exercises = (d.exercises || []).map((e) => ({ ...e, accTouched: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '' })) }));
+  d.exercises = (d.exercises || []).map((e) => ({ ...e, accTouched: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '', t: s.t })) }));
   return d;
 }
 
@@ -803,6 +806,7 @@ function formSheet(existing, preset) {
   f.addEventListener('change', onFormChange);
   f.addEventListener('click', onFormClick);
   f.addEventListener('submit', onFormSubmit);
+  sortable(f, '.ex', (a, b) => { state.form.typeAt = null; moveItem(state.form.exercises, a, b); renderForm(); });
 }
 
 function renderForm() {
@@ -840,13 +844,13 @@ function renderForm() {
     const exs = d.exercises.length ? d.exercises : (d.exercises = [{ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }]);
     if (d.pick === undefined) d.pick = exs.some((e) => e.name.trim()) ? null : defaultGroup(exerciseNames());
     body += `<fieldset><legend class="lb">Exercises · weight in ${wUnit()} · RIR = reps left in the tank</legend><div class="form" style="margin:4px 0 0">${exs.map((ex, i) => `
-      <div class="ex"><div class="ex-top"><input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">${ic('close', 16)}</button></div>
+      <div class="ex"><div class="ex-top">${grip(ex.name)}<input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">${ic('close', 16)}</button></div>
       <div class="sethead"><span>#</span><span>${wUnit()}</span><span>reps</span><span>RIR</span><span></span></div>
-      ${ex.sets.map((s, j) => `<div class="setrow"><span class="k">${j + 1}</span>
+      ${ex.sets.map((s, j) => `<div class="setrow">${typeBtn('data-act', i, j, setLabels(ex.sets)[j], s, d.typeAt === `${i}:${j}`)}
         <input data-ex="${i}" data-set="${j}" data-k="kg" inputmode="decimal" value="${s.kg ?? ''}" aria-label="Set ${j + 1} weight">
         <input data-ex="${i}" data-set="${j}" data-k="reps" inputmode="numeric" value="${s.reps ?? ''}" aria-label="Set ${j + 1} reps">
         <input data-ex="${i}" data-set="${j}" data-k="rir" inputmode="numeric" value="${s.rir ?? ''}" aria-label="Set ${j + 1} reps in reserve">
-        <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>`).join('')}
+        <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>${d.typeAt === `${i}:${j}` ? typeMenu('data-act', i, j, s) : ''}`).join('')}
       <button type="button" class="addline" data-act="set-add" data-ex="${i}">+ set</button></div>`).join('')}
       <button type="button" class="addline" data-act="ex-add">+ exercise</button><button type="button" class="addline" data-act="pick-open">${d.pick ? '− hide the list' : '+ from the list'}</button>${d.pick ? pickerHtml({ group: d.pick, yours: exerciseNames(), chosen: d.exercises.map((e) => e.name) }) : ''}</div></fieldset>
       <fieldset id="accBox"></fieldset>
@@ -925,8 +929,8 @@ function onFormClick(e) {
     return;
   }
   if (act === 'rpe' || act === 'perf') { const n = +b.dataset.n; d[act] = d[act] === n ? null : n; $$(`[data-act="${act}"]`, $('#wForm')).forEach((x) => x.setAttribute('aria-pressed', +x.dataset.n === d[act])); return; }
-  if (act === 'set-add') { const ex = d.exercises[+b.dataset.ex]; const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ kg: last.kg ?? '', reps: last.reps ?? '', rir: last.rir ?? '' }); renderForm(); focusLast(`[data-ex="${b.dataset.ex}"][data-k="reps"]`); return; }
-  if (act === 'set-del') { const ex = d.exercises[+b.dataset.ex]; ex.sets.splice(+b.dataset.set, 1); if (!ex.sets.length) ex.sets.push({ kg: '', reps: '', rir: '' }); renderForm(); return; }
+  if (act === 'set-add') { const ex = d.exercises[+b.dataset.ex]; const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ kg: last.kg ?? '', reps: last.reps ?? '', rir: last.rir ?? '', t: last.t }); renderForm(); focusLast(`[data-ex="${b.dataset.ex}"][data-k="reps"]`); return; }
+  if (act === 'set-del') { const ex = d.exercises[+b.dataset.ex]; ex.sets.splice(+b.dataset.set, 1); d.typeAt = null; if (!ex.sets.length) ex.sets.push({ kg: '', reps: '', rir: '' }); renderForm(); return; }
   if (act === 'ex-add') { d.exercises.push({ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }); renderForm(); focusLast('.exname'); return; }
   if (act === 'ex-del') { d.exercises.splice(+b.dataset.ex, 1); renderForm(); }
 }
@@ -943,7 +947,7 @@ async function onFormSubmit(e) {
   if (sp.kind === 'lift') {
     w.exercises = d.exercises.filter((ex) => ex.name.trim()).map((ex) => ({
       name: ex.name.trim(), acc: !!ex.acc,
-      sets: ex.sets.filter((s) => numOr(s.reps) > 0).map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: numOr(s.reps), rir: numOr(s.rir) })),
+      sets: ex.sets.filter((s) => numOr(s.reps) > 0).map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: numOr(s.reps), rir: numOr(s.rir), ...typeField(s) })),
     })).filter((ex) => ex.sets.length);
   } else w.exercises = null;
   if (sp.kind !== 'cardio') { w.cardioMode = null; w.repM = w.repSec = null; }
@@ -1026,14 +1030,14 @@ function scoreInfoSheet() {
 }
 
 // ------------------------------------------------------------ routine sheets
-const setText = (s) => `${s.kg ? fmtW(s.kg) : 'bw'} × ${s.reps}${s.rir != null && s.rir !== '' ? ` · RIR ${s.rir}` : ''}`;
+const setText = (s) => `${isMain(s) ? '' : `${typeName(s)}: `}${!(s.reps > 0) ? 'as last time' : `${s.kg ? fmtW(s.kg) : 'bw'} × ${s.reps}${s.rir != null && s.rir !== '' ? ` · RIR ${s.rir}` : ''}`}`;
 
 function draftFromTemplate(t, dayMs) {
   const sp = sportById(t.sport), it = intentionOf(t.sport, t.intention);
   const durationSec = t.durationMin ? t.durationMin * 60 : null;
   const today = dayStart(Date.now());
   const startMs = dayMs != null && dayMs < today ? dayMs + 12 * 3600000 : Date.now() - (durationSec || 3600) * 1000;
-  const exercises = sp.kind === 'lift' ? (t.exercises || []).map((e) => (e.sets?.length ? e : { ...e, sets: lastSetsFor(e.name) || [{ kg: '', reps: '', rir: '' }] })) : null;
+  const exercises = sp.kind === 'lift' ? (t.exercises || []).map((e) => ({ ...e, sets: e.sets?.length ? fillSets(e.sets, lastSetsFor(e.name)) : lastSetsFor(e.name) || [{ kg: '', reps: '', rir: '' }] })) : null;
   const d = draftFrom({ sport: t.sport, title: t.name, exercises, startMs, recovery: false });
   Object.assign(d, { intention: it ? it.id : null, templateId: t.id, durationSec, notes: '' });
   if (sp.kind === 'cardio') {
@@ -1076,7 +1080,7 @@ function tplSheet(id) {
 // Template editor. Weights in the draft are in display units, like the log form.
 function tplEditSheet(existing) {
   const t = existing ? JSON.parse(JSON.stringify(existing)) : { sport: 'lift', intention: 'max', exercises: [] };
-  t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: (e.sets?.length ? e.sets : [{}]).map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '' })) }));
+  t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: (e.sets?.length ? e.sets : [{}]).map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '', t: s.t })) }));
   state.tpl = t;
   openSheet(`<div class="sheet-top"><span class="lb ink">${existing ? 'Edit workout' : 'New workout'}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
     <form class="form" id="tForm" novalidate><div id="tBody"></div><p class="err" id="tErr" role="alert"></p>
@@ -1087,6 +1091,7 @@ function tplEditSheet(existing) {
   f.addEventListener('change', onTplChange);
   f.addEventListener('click', onTplClick);
   f.addEventListener('submit', onTplSubmit);
+  sortable(f, '.ex', (a, b) => { state.tpl.typeAt = null; moveItem(state.tpl.exercises, a, b); renderTplForm(); });
 }
 
 function renderTplForm() {
@@ -1107,13 +1112,13 @@ function renderTplForm() {
     const exs = t.exercises.length ? t.exercises : (t.exercises = [{ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }]);
     if (t.pick === undefined) t.pick = exs.some((e) => e.name.trim()) ? null : defaultGroup(exerciseNames());
     body += `<fieldset><legend class="lb">Exercises · target weight in ${wUnit()} · RIR = reps left in the tank</legend><div class="form" style="margin:4px 0 0">${exs.map((ex, i) => `
-      <div class="ex"><div class="ex-top"><input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">${ic('close', 16)}</button></div>
+      <div class="ex"><div class="ex-top">${grip(ex.name)}<input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">${ic('close', 16)}</button></div>
       <div class="sethead"><span>#</span><span>${wUnit()}</span><span>reps</span><span>RIR</span><span></span></div>
-      ${ex.sets.map((s, j) => `<div class="setrow"><span class="k">${j + 1}</span>
+      ${ex.sets.map((s, j) => `<div class="setrow">${typeBtn('data-act', i, j, setLabels(ex.sets)[j], s, t.typeAt === `${i}:${j}`)}
         <input data-ex="${i}" data-set="${j}" data-k="kg" inputmode="decimal" value="${s.kg ?? ''}" aria-label="Set ${j + 1} weight">
         <input data-ex="${i}" data-set="${j}" data-k="reps" inputmode="numeric" value="${s.reps ?? ''}" aria-label="Set ${j + 1} reps">
         <input data-ex="${i}" data-set="${j}" data-k="rir" inputmode="numeric" value="${s.rir ?? ''}" aria-label="Set ${j + 1} reps in reserve">
-        <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>`).join('')}
+        <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>${t.typeAt === `${i}:${j}` ? typeMenu('data-act', i, j, s) : ''}`).join('')}
       <button type="button" class="addline" data-act="set-add" data-ex="${i}">+ set</button>
       <label class="toggle"><input type="checkbox" data-ex="${i}" data-k="acc" ${ex.acc ? 'checked' : ''}><span>Accessory <span class="hint">(not counted in the session score)</span></span></label></div>`).join('')}
       <button type="button" class="addline" data-act="ex-add">+ exercise</button><button type="button" class="addline" data-act="pick-open">${t.pick ? '− hide the list' : '+ from the list'}</button>${t.pick ? pickerHtml({ group: t.pick, yours: exerciseNames(), chosen: t.exercises.map((e) => e.name) }) : ''}</div></fieldset>
@@ -1155,11 +1160,18 @@ function onTplClick(e) {
   if (!b) return;
   const t = state.tpl, act = b.dataset.act;
   if (act === 'close') { closeSheet(); return; }
-  if (act === 'set-add') { const ex = t.exercises[+b.dataset.ex]; const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ kg: last.kg ?? '', reps: last.reps ?? '', rir: last.rir ?? '' }); renderTplForm(); return; }
-  if (act === 'set-del') { const ex = t.exercises[+b.dataset.ex]; ex.sets.splice(+b.dataset.set, 1); if (!ex.sets.length) ex.sets.push({ kg: '', reps: '', rir: '' }); renderTplForm(); return; }
+  if (act === 'set-add') { const ex = t.exercises[+b.dataset.ex]; const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ kg: last.kg ?? '', reps: last.reps ?? '', rir: last.rir ?? '', t: last.t }); renderTplForm(); return; }
+  if (act === 'set-del') { const ex = t.exercises[+b.dataset.ex]; ex.sets.splice(+b.dataset.set, 1); t.typeAt = null; if (!ex.sets.length) ex.sets.push({ kg: '', reps: '', rir: '' }); renderTplForm(); return; }
   if (pickAct(t, act, b, renderTplForm)) return;
   if (act === 'ex-add') { t.exercises.push({ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }); renderTplForm(); $$('#tForm .exname').pop()?.focus(); return; }
   if (act === 'ex-del') { t.exercises.splice(+b.dataset.ex, 1); renderTplForm(); }
+}
+// Every row you made is kept, so a workout planned as 4 sets starts with 4. A row without reps
+// takes them from last time. One untouched row means "same sets as last time".
+function plannedSets(rows) {
+  const blank = (s) => !(numOr(s.reps) > 0);
+  if (rows.length === 1 && blank(rows[0]) && !numOr(rows[0].kg) && isMain(rows[0])) return [];
+  return rows.map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: blank(s) ? null : numOr(s.reps), rir: numOr(s.rir), ...typeField(s) }));
 }
 async function onTplSubmit(e) {
   e.preventDefault();
@@ -1178,7 +1190,7 @@ async function onTplSubmit(e) {
   if (sp.kind === 'lift') {
     out.exercises = t.exercises.filter((ex) => ex.name.trim()).map((ex) => ({
       name: ex.name.trim(), acc: !!ex.acc,
-      sets: ex.sets.filter((s) => numOr(s.reps) > 0).map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: numOr(s.reps), rir: numOr(s.rir) })),
+      sets: plannedSets(ex.sets),
     })); // a named exercise stays even with no sets yet: it starts from last time's sets
   }
   try {
