@@ -1,6 +1,6 @@
 // Sports and the Field score mode each one is judged in.
 //   kind:  'cardio'  distance/time/heart rate sessions (endurance or speed)
-//          'lift'    set-by-set sessions (each exercise is strength or hypertrophy)
+//          'lift'    set-by-set sessions (each exercise gets a strength score)
 //          'sport'   judged by an outcome you enter (games won, strokes, rating)
 //   dist:  how distance is entered/shown: 'km' for long, 'm' for short, null = none
 //   eff:   endurance is judged by efficiency (distance per heartbeat above resting)
@@ -25,7 +25,6 @@ export const sportById = (id) => BY_ID[id] || BY_ID.other;
 
 export const MODES = {
   strength: { id: 'strength', name: 'Strength', tag: 'STR' },
-  hypertrophy: { id: 'hypertrophy', name: 'Hypertrophy', tag: 'HYP' },
   endurance: { id: 'endurance', name: 'Endurance', tag: 'END' },
   speed: { id: 'speed', name: 'Speed', tag: 'SPD' },
   sport: { id: 'sport', name: 'Sport', tag: 'SPT' },

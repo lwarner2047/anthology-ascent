@@ -19,8 +19,9 @@
 //               (no heart rate: running fitness (VDOT) for runs, speed otherwise)
 //               swim: metres per minute of swimming
 //   speed       best rep speed over a set distance, or GPS top speed for imported runs
-//   strength    per exercise, estimated 1-rep max: kg × (1 + (reps + reps in reserve) ÷ 30)
-//   hypertrophy per exercise, weight × reps over sets within 3 reps of failure
+//   strength    per exercise, estimated 1-rep max: kg × (1 + (reps + reps in reserve) ÷ 30).
+//               70% your best main set, 30% that number added up over every hard main set.
+//               Volume moves the score by 5 points at most, so extra sets can't fake a big day.
 //   sport       tennis: share of games won · golf: handicap differential (lower is better)
 //               anything else: your 1–10 performance rating
 //
@@ -42,7 +43,7 @@ export const toFs = (z) => Math.round(clamp(100 + 15 * z, 55, 145));
 // spread floors: rel = share of the typical value, abs = fixed amount
 const FLOORS = {
   end: { rel: 0.03 }, swim: { rel: 0.03 }, vdot: { rel: 0.02 }, speed: { rel: 0.03 },
-  str: { rel: 0.04 }, hyp: { rel: 0.08 }, games: { abs: 0.08 }, golf: { abs: 3 }, perf: { abs: 1 },
+  str: { rel: 0.04 }, strbw: { rel: 0.04, abs: 1 }, work: { rel: 0.08 }, games: { abs: 0.08 }, golf: { abs: 3 }, perf: { abs: 1 },
   liftsession: { abs: 0.5 },
 };
 
@@ -117,19 +118,11 @@ function itemsOf(w, profile) {
       const sets = all.filter(isMain).map((s) => ({ kg: Number(s.kg) || 0, reps: Number(s.reps) || 0, rir: s.rir === '' || s.rir == null ? null : Number(s.rir) }));
       if (all.length && !sets.length) unscored = true;
       if (!name || !sets.length) continue;
-      const reps = sets.map((s) => s.reps).sort((a, b) => a - b);
-      const medReps = reps[Math.floor(reps.length / 2)];
+      // One Strength score: the best set (peak) and the work (every hard set), on the same measure.
       const bw = sets.every((s) => !s.kg);
-      const hard = sets.filter(hardSet).length;
-      let item;
-      if (medReps <= 5) {
-        const raw = bw ? Math.max(...sets.map((s) => s.reps + (s.rir ?? 0))) : Math.max(...sets.map((s) => s.kg * (1 + (s.reps + (s.rir ?? 0)) / 30)));
-        item = { group: `str:${name}${bw ? ':bw' : ''}`, floor: 'str', mode: 'strength', raw, kgRaw: !bw };
-      } else {
-        const raw = sets.filter(hardSet).reduce((a, s) => a + (bw ? s.reps : s.kg * s.reps), 0);
-        if (!raw) continue;
-        item = { group: `hyp:${name}${bw ? ':bw' : ''}`, floor: 'hyp', mode: 'hypertrophy', raw, kgRaw: !bw, volume: true };
-      }
+      const e1 = (s) => (bw ? s.reps + (s.rir ?? 0) : s.kg * (1 + (s.reps + (s.rir ?? 0)) / 30));
+      const hardSets = sets.filter(hardSet), hard = hardSets.length;
+      const item = { group: `str:${name}${bw ? ':bw' : ''}`, floor: bw ? 'strbw' : 'str', mode: 'strength', raw: Math.max(...sets.map(e1)), work: hardSets.reduce((a, s) => a + e1(s), 0), kgRaw: !bw };
       out.push({ ...item, ex: { name: ex.name.trim(), acc: !!ex.acc, hard: Math.max(1, hard), sets: sets.length, other: all.length - sets.length } });
     }
     return out.length ? { items: out } : { why: unscored ? 'No main sets, so there’s nothing to score. Warm-ups, finishers and cool-downs aren’t counted.' : 'Add exercises with sets to score this lift.' };
@@ -185,6 +178,17 @@ function scoreAgainst(it, group, profile) {
   return { z, fs: toFs(z), live: false, n: earlier.length, ...b };
 }
 
+// Strength: blend the best set with the volume. Both are compared with the same earlier sessions.
+const PEAK = 0.7, VOLUME = 0.3, VOLUME_MAX = 5 / 15; // z, so 5 points
+function scoreStrength(it, group, profile) {
+  const peak = scoreAgainst(it, group, profile);
+  if (peak.z == null) return peak;
+  const asWork = (o) => ({ ms: o.ms, raw: o.work, floor: 'work' });
+  const me = asWork(it), vol = scoreAgainst(me, group.map((o) => (o === it ? me : asWork(o))), profile);
+  const v = clamp(VOLUME * vol.z, -VOLUME_MAX, VOLUME_MAX), z = PEAK * peak.z + v;
+  return { ...peak, z, fs: toFs(z), volPts: Math.round(15 * v) };
+}
+
 // ---------------------------------------------------------------- load (effort × minutes)
 // Effort from your 1–10 rating if you gave one, else from Garmin's Body Battery drain,
 // else from heart rate. Load = effort × minutes.
@@ -222,7 +226,7 @@ export function scoreAll(workouts, profile = {}) {
     perWorkout.push({ w, sp, items, base });
   }
 
-  for (const list of groups.values()) for (const it of list) Object.assign(it, { s: scoreAgainst(it, list, profile) });
+  for (const list of groups.values()) for (const it of list) Object.assign(it, { s: (it.mode === 'strength' ? scoreStrength : scoreAgainst)(it, list, profile) });
 
   const liftSessions = [];
   for (const { w, sp, items, base } of perWorkout) {
@@ -232,7 +236,7 @@ export function scoreAll(workouts, profile = {}) {
       continue;
     }
     const exercises = items.map((it) => ({
-      name: it.ex.name, acc: it.ex.acc, mode: it.mode, hard: it.ex.hard, sets: it.ex.sets, other: it.ex.other, raw: it.raw, kgRaw: it.kgRaw, volume: it.volume,
+      name: it.ex.name, acc: it.ex.acc, mode: it.mode, hard: it.ex.hard, sets: it.ex.sets, other: it.ex.other, raw: it.raw, kgRaw: it.kgRaw, volPts: it.s.volPts,
       fs: it.s.fs, z: it.s.z, live: it.s.live, n: it.s.n, group: it.group,
     }));
     const counted = exercises.filter((e) => !e.acc && e.z != null);

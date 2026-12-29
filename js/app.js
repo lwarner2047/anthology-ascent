@@ -20,7 +20,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.9.1';
+const VERSION = 'v2.10';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -679,7 +679,6 @@ function groupName(group) {
   if (kind === 'swim') return 'swims';
   if (kind === 'speed') return b === 'gps' ? `${sp(a)} speed sessions (GPS)` : `${sp(a)} ${b} m reps`;
   if (kind === 'str') return `${a} sessions (strength)`;
-  if (kind === 'hyp') return `${a} sessions (hypertrophy)`;
   if (kind === 'sport') return `${sp(a)} sessions`;
   return 'sessions of this kind';
 }
@@ -706,14 +705,13 @@ function detailSheet(id) {
     <table class="extable"><tbody>${s.exercises.map((e) => {
       const ex = (w.exercises || []).find((x) => x.name.trim() === e.name) || { sets: [] };
       const top = ex.sets.filter((x) => x.reps > 0 && isMain(x)).sort((a, b) => (b.kg || 0) - (a.kg || 0))[0];
-      const desc = e.mode === 'strength' ? (e.kgRaw ? `est. 1RM ${fmtW(e.raw)}` : `${Math.round(e.raw)} reps`) : e.kgRaw ? `${fmtW(e.raw)} hard volume` : `${Math.round(e.raw)} hard reps`;
+      const desc = `${e.kgRaw ? `est. 1RM ${fmtW(e.raw)}` : `${Math.round(e.raw)} reps max`}${e.volPts ? ` · volume ${signed(e.volPts)}` : ''}`;
       return `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}<span class="lb">${MODES[e.mode].tag} · ${e.sets} set${e.sets === 1 ? '' : 's'}${e.other ? ` + ${e.other} not scored` : ''}${top ? ` · top ${top.kg ? fmtW(top.kg) : 'bw'} × ${top.reps}` : ''} · ${esc(desc)}</span></td><td>${e.fs == null ? '—' : `${e.live ? '' : '~'}${e.fs}`}</td></tr>`;
     }).join('')}</tbody></table>
     ${s.top ? `<p class="why">Standout: ${esc(s.top.name)} ${s.top.live ? '' : '~'}${s.top.fs}. Accessories are shown but not counted.</p>` : ''}</section>` : '';
   const intent = intentionOf(w.sport, w.intention);
   const stats2 = [
     ['Kind', kindById(kindOfWorkout(w)).name],
-    intent ? ['Intention', intent.name] : needsOf(w.id)?.includes('intention') ? ['Intention', 'Not set'] : null,
     ['Time', fmtDuration(w.durationSec)],
     w.movingSec ? ['Moving', fmtDuration(w.movingSec)] : null,
     w.distanceM ? ['Distance', fmtDist(w.distanceM, w.sport)] : null,
@@ -739,6 +737,7 @@ function detailSheet(id) {
   <h2>${esc(titleOf(w))}</h2>
   ${scoreBlock}
   ${exTable}
+  <div class="field" style="margin-top:18px"><label class="lb" for="dInt">Intention: what was it for?</label><select id="dInt" data-id="${esc(w.id)}"><option value="">Not set</option>${intentionsFor(w.sport).map((i) => `<option value="${i.id}" ${i.id === intent?.id ? 'selected' : ''}>${esc(i.name)} · ${kindById(i.kind).name}</option>`).join('')}</select></div>
   <div class="kv">${stats2.map(([k, v]) => `<div><span class="lb">${k}</span>${esc(v)}</div>`).join('')}</div>
   ${w.notes ? `<p class="note">${esc(w.notes)}</p>` : ''}
   ${w.source === 'garmin' ? '<p class="lb" style="margin-top:14px">Imported from Garmin</p>' : w.source === 'strava' ? '<p class="lb" style="margin-top:14px">Imported from Strava</p>' : w.source === 'live' ? '<p class="lb" style="margin-top:14px">Logged live</p>' : ''}
@@ -1022,8 +1021,7 @@ function scoreInfoSheet() {
   <table class="extable" style="margin-top:14px"><tbody>
     <tr><td>Endurance<span class="lb">metres per minute per heartbeat above resting, hill-adjusted</span></td><td></td></tr>
     <tr><td>Speed<span class="lb">your best rep over a set distance</span></td><td></td></tr>
-    <tr><td>Strength<span class="lb">estimated 1-rep max: kg × (1 + (reps + RIR) ÷ 30)</span></td><td></td></tr>
-    <tr><td>Hypertrophy<span class="lb">weight × reps over sets within 3 reps of failure</span></td><td></td></tr>
+    <tr><td>Strength<span class="lb">70% your best set’s estimated 1-rep max, 30% your hard sets added up. Volume moves it 5 points at most</span></td><td></td></tr>
     <tr><td>Sport<span class="lb">share of games won, golf differential, or your 1–10 rating</span></td><td></td></tr>
   </tbody></table>
   <p class="why" style="margin-top:14px">The Field index is the average of the scores in a stretch of days. Recovery sessions and accessories are kept out, so nobody pushes a rest day. Until a kind has ${MIN_N} earlier sessions its score is provisional, marked ~.</p>`, 'How the score works');
@@ -1254,6 +1252,19 @@ const live = createLive({
 // ------------------------------------------------------------ events
 $('#menuBtn').addEventListener('click', (e) => { e.stopPropagation(); setMenu($('#drawer').hidden); });
 $('#scrim').addEventListener('click', () => setMenu(false));
+// A session's intention, changed from its page. It can move the session to another kind, or in or out of recovery.
+$('#sheet').addEventListener('change', async (e) => {
+  if (e.target.id !== 'dInt') return;
+  const el = e.target, id = el.dataset.id, w = state.workouts.find((x) => x.id === id);
+  if (!w) return;
+  el.disabled = true;
+  try {
+    await store.saveWorkout(withIntention(w, el.value || null));
+    invalidate(); toast('Intention changed');
+    // redraw with the new score, unless you've moved on
+    setTimeout(() => { if ($('#dInt')?.dataset.id !== id) return; const y = $('#sheetPanel').scrollTop, f = lastFocus; detailSheet(id); lastFocus = f; $('#sheetPanel').scrollTop = y; }, 120);
+  } catch (err) { console.error(err); toast("Couldn't save. Try again."); detailSheet(id); }
+});
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
   if (el?.closest('#drawer') && el.dataset.act !== 'theme' && el.dataset.act !== 'look') setMenu(false);

@@ -204,7 +204,7 @@ The brief sets the direction (ancient + technical). Concrete steps, in order of 
 
 ## Open questions for the owner
 
-- Should hypertrophy scores move from volume to rep strength (2.2)? It changes past scores.
+- Hypertrophy scoring (2.2) is settled: one blended strength score (see `DESIGN-BRIEF.md`, Field score changes).
 - Should the provisional `~` score be retired once early scores are widened (2.1), or kept until about 8 sessions as an honesty signal?
 - Light bone paper as the default, with green as the dark mode?
 - Native app (Capacitor) before or after the v2 visual rebuild?

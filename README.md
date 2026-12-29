@@ -34,13 +34,16 @@ Each session gets a score on an IQ-style scale: `100 + 15 × z`, capped at 55–
 
 | Mode | Tag | Raw measure | Compared within |
 |---|---|---|---|
-| Strength | STR | Estimated 1RM, `kg × (1 + (reps + RIR) / 30)`, best set (when median reps ≤ 5) | Exercise |
-| Hypertrophy | HYP | Hard-set volume, Σ kg × reps over sets with RIR ≤ 3 | Exercise |
+| Strength | STR | Estimated 1RM, `kg × (1 + (reps + RIR) / 30)`: 70% the best main set, 30% the sum over hard main sets (RIR ≤ 3) | Exercise |
 | Endurance | END | `(metres + 8 × ascent) / minutes / (avg HR − resting HR)`. Without HR: VDOT for runs, speed otherwise. Swims: metres per minute moving | Sport |
 | Speed | SPD | Best rep speed (`repM / repSec`), or Garmin's best pace | Sport and rep distance |
 | Sport | SPT | Tennis: share of games won. Golf: score differential `113 / slope × (score − rating)`, lower is better. Others: your 1–10 performance rating | Sport |
 
 Lifting never uses heart rate.
+
+**One strength score.** Peak and volume are each compared with your normal for the exercise, then blended 70/30, at any rep range. Volume can move an exercise by 5 points at most, up or down, so extra sets can't stand in for getting stronger. Bodyweight exercises use reps + RIR in place of the estimated 1RM.
+
+**Intention.** Change what a past session was for from its page. For lifts this doesn't change the score, unless it's recovery; for cardio it can switch endurance and speed.
 
 **Lift sessions.** Each exercise gets its own score. The session score averages the exercises' z, weighted by hard sets, and compares that average with your past lift sessions. The average is scaled by the square root of the number of exercises, so a 2-exercise day and a 5-exercise day are on the same footing. Exercises you tick as **accessories** are shown but not counted.
 
@@ -52,7 +55,7 @@ Lifting never uses heart rate.
 
 **Calibrating.** A group needs 8 earlier sessions before its scores are live. Before that the app shows a provisional `~` score, compared with the other sessions in the group.
 
-Minimum spreads stop tiny differences from looking huge: 3% for endurance, swim and speed, 2% for VDOT, 4% for strength, 8% for volume, 0.08 for games won, 3 strokes for golf, 1 point for ratings, 0.5 for lift sessions.
+Minimum spreads stop tiny differences from looking huge: 3% for endurance, swim and speed, 2% for VDOT, 4% for peak strength (and at least 1 rep for bodyweight), 8% for volume, 0.08 for games won, 3 strokes for golf, 1 point for ratings, 0.5 for lift sessions.
 
 ### Load
 

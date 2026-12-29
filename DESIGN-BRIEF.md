@@ -115,6 +115,7 @@ Things to get right:
 
 - **Baseline from 8 sessions to 3 (decided).** *Proposed method:* start each group's spread from a typical value for that kind of session (e.g. runs vary about 4%) and blend in the real spread as data arrives, so scores at 3 sessions don't swing wildly. Fully personal by about 10 sessions.
 - **Merge speed groups (decided).** Convert every rep to one common speed level so 200s, 400s and 800s share a group. Same idea for swims of different distances.
+- **One strength score (decided, built December 2026).** Strength and hypertrophy are no longer separate: 70% best set, 30% hard-set volume, with volume limited to 5 points. The 70/30 split and the limit are starting values.
 - **Keep:** per-mode 100 + 15·z scores, fading baseline (default 12 weeks), lifting independent of heart rate, accessories and recovery excluded from session scores.
 
 ## Logging
