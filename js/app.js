@@ -13,6 +13,7 @@ import { ic, sportIcon } from './icons.js';
 import { createLive } from './live.js';
 import { pickerHtml, allNames, defaultGroup } from './exercises.js';
 import { typeBtn, typeMenu, typeField, setLabels, fillSets, isMain, typeName, grip, sortable, moveItem } from './sets.js';
+import * as R from './reps.js';
 import { toFinish, guessIntention, withIntention, detailNeed, NEED_LABEL } from './inbox.js';
 import {
   setUnits, esc, distUnit, wUnit, kgTo, toKg, fmtW, upUnit, upTo, fromUp, perUnit, signed, fmtDuration, fmtClock, fmtDist, fmtPace,
@@ -21,7 +22,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.11';
+const VERSION = 'v2.12';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -225,7 +226,7 @@ function renderFinish() {
   const need = detailNeed(d, scoreAll([d], state.profile).get(d.id));
   const dUnit = sp.dist === 'm' ? 'm' : distUnit();
   const field = (k, label, val, mode = 'decimal', ph = '') => `<div class="field"><label class="lb" for="f_${k}">${label}</label><input id="f_${k}" data-k="${k}" inputmode="${mode}" placeholder="${ph}" value="${val ?? ''}"></div>`;
-  if (need === 'rep') body += `<fieldset><legend class="lb">Best rep (speed is scored on it)</legend><div class="grid2">${field('repM', 'Distance (m)', d.repM, 'numeric', '200')}${field('repSec', 'Time (seconds)', d.repSec, 'decimal', '26.4')}</div><span class="hint">Use the same rep distance each time to compare like with like.</span></fieldset>`;
+  if (need === 'rep') body += `<fieldset><legend class="lb">Best rep (speed is scored on it)</legend><div class="grid2">${field('repM', 'Distance (m)', d.repM, 'numeric', '200')}${field('repSec', 'Time (seconds)', d.repSec, 'decimal', '26.4')}</div><span class="hint">Use the same rep distance each time to compare like with like.</span></fieldset><div class="btns" style="margin-top:0"><button class="btn" type="button" data-act="fin-full">Log every rep instead</button></div>`;
   if (need === 'dist') body += field('dist', `Distance (${dUnit})`, d.distanceM ? (sp.dist === 'm' ? Math.round(d.distanceM) : +(d.distanceM / perUnit()).toFixed(2)) : '');
   if (need === 'games') body += `<div class="grid2">${field('won', 'Games won', d.games?.won, 'numeric')}${field('lost', 'Games lost', d.games?.lost, 'numeric')}</div>`;
   if (need === 'golf') body += `<div class="grid3">${field('gScore', 'Score', d.golf?.score, 'numeric')}${field('gRating', 'Course rating', d.golf?.rating)}${field('gSlope', 'Slope', d.golf?.slope, 'numeric')}</div><span class="hint">Rating and slope are on the scorecard; they make different courses comparable.</span>`;
@@ -698,7 +699,7 @@ function groupName(group) {
   const sp = (id) => sportById(id).name.toLowerCase();
   if (kind === 'end') return b === 'vdot' ? 'runs (by running fitness)' : `${sp(a)} sessions (endurance)`;
   if (kind === 'swim') return 'swims';
-  if (kind === 'speed') return b === 'gps' ? `${sp(a)} speed sessions (GPS)` : `${sp(a)} ${b} m reps`;
+  if (kind === 'speed') return b === 'gps' ? `${sp(a)} speed sessions (GPS)` : `${sp(a)} ${R.repDist(+b)} reps`;
   if (kind === 'str') return `${a} sessions (strength)`;
   if (kind === 'sport') return `${sp(a)} sessions`;
   return 'sessions of this kind';
@@ -730,15 +731,16 @@ function detailSheet(id) {
       return `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}<span class="lb">${MODES[e.mode].tag} · ${e.sets} set${e.sets === 1 ? '' : 's'}${e.other ? ` + ${e.other} not scored` : ''}${top ? ` · top ${top.kg ? fmtW(top.kg) : 'bw'} × ${top.reps}` : ''} · ${esc(desc)}</span></td><td>${e.fs == null ? '—' : `${e.live ? '' : '~'}${e.fs}`}</td></tr>`;
     }).join('')}</tbody></table>
     ${s.top ? `<p class="why">Standout: ${esc(s.top.name)} ${s.top.live ? '' : '~'}${s.top.fs}. Accessories are shown but not counted.</p>` : ''}</section>` : '';
+  const repList = Array.isArray(w.laps) && w.laps.length ? `<section class="sec" style="margin-top:20px">${lab('Reps · time')}${R.repTable(w.laps)}</section>` : '';
   const intent = intentionOf(w.sport, w.intention);
   const stats2 = [
     ['Kind', kindById(kindOfWorkout(w)).name],
     ['Time', fmtDuration(w.durationSec)],
     w.movingSec ? ['Moving', fmtDuration(w.movingSec)] : null,
     w.distanceM ? ['Distance', fmtDist(w.distanceM, w.sport)] : null,
-    fmtPace(w) && sp.kind !== 'sport' ? ['Pace', fmtPace(w)] : null,
-    w.repM ? ['Best rep', `${w.repM} m · ${w.repSec}s`] : null,
-    Array.isArray(w.laps) && w.laps.length ? ['Reps', w.laps.map((l) => fmtClock(l.sec)).join(' · ')] : w.laps > 0 ? ['Laps', w.laps] : null,
+    fmtPace(w) && sp.kind !== 'sport' && !repList ? ['Pace', fmtPace(w)] : null,
+    w.repM ? ['Best rep', `${R.repDist(w.repM)} · ${R.fmtRep(w.repSec)}`] : null,
+    !Array.isArray(w.laps) && w.laps > 0 ? ['Laps', w.laps] : null,
     w.swolf ? ['SWOLF', `${w.swolf}${w.poolM ? ` · ${w.poolM} m pool` : ''}`] : null,
     w.strokesPerLen ? ['Strokes per length', w.strokesPerLen] : null,
     w.avgHr ? ['Avg HR', w.avgHr] : null,
@@ -757,7 +759,7 @@ function detailSheet(id) {
   <div class="sheet-top"><span class="lb ink">${esc(sp.name)} · ${fmtDate(w.startMs)} · ${fmtTime(w.startMs)}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
   <h2>${esc(titleOf(w))}</h2>
   ${scoreBlock}
-  ${exTable}
+  ${exTable}${repList}
   <div class="field" style="margin-top:18px"><label class="lb" for="dInt">Intention: what was it for?</label><select id="dInt" data-id="${esc(w.id)}"><option value="">Not set</option>${intentionsFor(w.sport).map((i) => `<option value="${i.id}" ${i.id === intent?.id ? 'selected' : ''}>${esc(i.name)} · ${kindById(i.kind).name}</option>`).join('')}</select></div>
   <div class="kv">${stats2.map(([k, v]) => `<div><span class="lb">${k}</span>${esc(v)}</div>`).join('')}</div>
   ${w.notes ? `<p class="note">${esc(w.notes)}</p>` : ''}
@@ -802,8 +804,9 @@ function pickAct(o, act, b, redraw) {
   if (act === 'pick-open') o.pick = o.pick ? null : defaultGroup(exerciseNames());
   else if (act === 'pick-group') o.pick = b.dataset.k;
   else if (act === 'pick-ex') pickExercise(o.exercises, b.dataset.name);
+  else if (R.repAct(o, act, b)) { /* rows changed */ }
   else if (act === 'set-type') { const at = `${b.dataset.ex}:${b.dataset.set}`; o.typeAt = o.typeAt === at ? null : at; }
-  else if (act === 'set-kind') { o.exercises[+b.dataset.ex].sets[+b.dataset.set].t = b.dataset.t; o.typeAt = null; }
+  else if (act === 'set-kind') { (b.dataset.ex === 'r' ? o.reps : o.exercises[+b.dataset.ex].sets)[+b.dataset.set].t = b.dataset.t; o.typeAt = null; }
   else return false;
   redraw(); return true;
 }
@@ -811,6 +814,8 @@ function pickAct(o, act, b, redraw) {
 function draftFrom(w) {
   const d = w ? JSON.parse(JSON.stringify(w)) : { sport: state.workouts[0]?.sport || 'run', startMs: Date.now() - 3600000, recovery: false };
   d.exercises = (d.exercises || []).map((e) => ({ ...e, accTouched: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '', t: s.t })) }));
+  const reps = R.logged(w);
+  d.repU = R.repUnit(reps); d.reps = R.toRows(reps, d.repU);
   return d;
 }
 
@@ -840,7 +845,7 @@ function renderForm() {
   if (!d.existingId && state.templates.length) {
     body += `<fieldset><legend class="lb">From your routine</legend><div class="chips" style="margin-top:2px">${sortedTemplates().map((t) => `<button type="button" class="chip" data-act="tpl-fill" data-tpl="${esc(t.id)}" aria-pressed="${t.id === d.templateId}">${esc(t.name)}</button>`).join('')}</div></fieldset>`;
   }
-  if (tpl) body += `<p class="note" style="margin:0">${esc(tpl.name)}: targets filled in. Change what was different.${tpl.repSec ? ` Aim ${tpl.repSec} s per ${tpl.repM} m rep.` : ''}${tpl.target ? `\n${esc(tpl.target)}` : ''}</p>`;
+  if (tpl) body += `<p class="note" style="margin:0">${esc(tpl.name)}: targets filled in. Change what was different.${tpl.target ? `\n${esc(tpl.target)}` : ''}</p>`;
   body += `
   <div class="grid2"><div class="field"><label class="lb" for="fSport">Sport</label><select id="fSport" data-k="sport">${SPORTS.map((s) => `<option value="${s.id}" ${s.id === d.sport ? 'selected' : ''}>${s.name}</option>`).join('')}</select></div>
   <div class="field"><label class="lb" for="fTitle">Title</label><input id="fTitle" data-k="title" value="${esc(d.title || '')}" placeholder="${esc(sp.name)}"></div></div>
@@ -856,8 +861,7 @@ function renderForm() {
       <div class="field"><label class="lb" for="fMax">Max HR</label><input id="fMax" data-k="maxHr" inputmode="numeric" value="${d.maxHr ?? ''}"></div></div>`;
     if (sp.eff || sp.id === 'walk') body += `<div class="grid2"><div class="field"><label class="lb" for="fUp">Ascent (${upUnit()})</label><input id="fUp" data-k="ascent" inputmode="numeric" value="${d.ascentM ? Math.round(upTo(d.ascentM)) : ''}"></div>
       <div class="field"><label class="lb" for="fMov">Moving time</label><input id="fMov" data-k="mov" inputmode="numeric" placeholder="optional" value="${d.movingSec ? fmtClock(d.movingSec) : ''}"></div></div>`;
-    if (speed) body += `<fieldset><legend class="lb">Best rep (this is what speed is scored on)</legend><div class="grid2"><div class="field"><label class="lb" for="fRepM">Distance (m)</label><input id="fRepM" data-k="repM" inputmode="numeric" placeholder="200" value="${d.repM ?? ''}"></div>
-      <div class="field"><label class="lb" for="fRepS">Time (seconds)</label><input id="fRepS" data-k="repSec" inputmode="decimal" placeholder="26.4" value="${d.repSec ?? ''}"></div></div><span class="hint">Always enter the same rep distance to compare like with like.</span></fieldset>`;
+    if (R.hasReps(sp)) body += R.repsHtml(d, { need: speed, hint: speed ? 'Speed is scored on your fastest main rep, over the distance you did most.' : 'This session is scored as endurance; reps are kept with it.' });
   }
 
   if (sp.kind === 'lift') {
@@ -898,6 +902,7 @@ function renderAcc() {
 
 function setIn(d, el) {
   const k = el.dataset.k, v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.rep != null) { d.reps[+el.dataset.rep][k] = v; return; }
   if (el.dataset.ex != null) {
     const ex = d.exercises[+el.dataset.ex];
     if (el.dataset.set != null) { ex.sets[+el.dataset.set][k] = v; return; }
@@ -970,7 +975,14 @@ async function onFormSubmit(e) {
       sets: ex.sets.filter((s) => numOr(s.reps) > 0).map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: numOr(s.reps), rir: numOr(s.rir), ...typeField(s) })),
     })).filter((ex) => ex.sets.length);
   } else w.exercises = null;
-  if (sp.kind !== 'cardio') { w.cardioMode = null; w.repM = w.repSec = null; }
+  if (sp.kind !== 'cardio') { w.cardioMode = null; w.repM = w.repSec = null; w.laps = null; }
+  else if (R.hasReps(sp)) {
+    const reps = R.fromRows(d.reps, d.repU);
+    if (reps.length) {
+      Object.assign(w, R.repFields(reps));
+      if (!(w.distanceM > 0)) w.distanceM = R.totalM(reps) || null; // added up when you left it blank
+    } else { w.repM = w.repSec = null; if (Array.isArray(w.laps)) w.laps = null; } // a Garmin lap count stays
+  }
   if (!intentionOf(w.sport, w.intention)) w.intention = null;
   if (w.templateId && !state.templates.some((t) => t.id === w.templateId)) w.templateId = null;
   if (sp.outcome !== 'games') w.games = null;
@@ -1061,8 +1073,9 @@ function draftFromTemplate(t, dayMs) {
   Object.assign(d, { intention: it ? it.id : null, templateId: t.id, durationSec, notes: '' });
   if (sp.kind === 'cardio') {
     if (it?.cardioMode && !sp.speedOnly && sp.id !== 'walk') d.cardioMode = it.cardioMode;
-    d.distanceM = t.distanceM || (t.repM && t.repCount ? t.repM * t.repCount : null);
-    if (t.repM) d.repM = t.repM;
+    const plan = R.planOf(t);
+    d.repU = R.repUnit(plan); d.reps = R.toRows(plan, d.repU, true);
+    d.distanceM = t.distanceM || null; // with reps, it's added up from the ones you log
   }
   d.recovery = !!it?.recovery || !!sp.recovery;
   return d;
@@ -1084,13 +1097,12 @@ function tplSheet(id) {
     ['Sport', sp.name], ['Intention', intentText(t)], ['Kind', kindById(kindOfTemplate(t)).name],
     t.durationMin ? ['Time', `${t.durationMin} min`] : null,
     t.distanceM ? ['Distance', fmtDist(t.distanceM, t.sport)] : null,
-    t.repM ? ['Reps', `${t.repCount ? `${t.repCount} × ` : ''}${t.repM} m`] : null,
-    t.repSec ? ['Aim per rep', `${t.repSec} s`] : null,
   ].filter(Boolean);
   openSheet(`
   <div class="sheet-top"><span class="lb ink">Routine · ${esc(sp.name)}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
   <h2>${esc(t.name)}</h2>
   <div class="kv">${kv.map(([k, v]) => `<div><span class="lb">${k}</span>${esc(v)}</div>`).join('')}</div>
+  ${sp.kind === 'cardio' && R.planOf(t).length ? `<div style="margin-top:14px"><span class="lb">Reps</span><div style="margin-top:3px">${esc(R.repSummary(R.planOf(t)))}</div></div>` : ''}
   ${t.target ? `<p class="note">${esc(t.target)}</p>` : ''}
   ${ex}
   <div class="btns"><button class="btn dng" type="button" data-act="live-tpl" data-tpl="${esc(t.id)}">${ic('play', 16)}Start now</button><button class="btn" type="button" data-act="tpl-log" data-tpl="${esc(t.id)}">Log it</button><button class="btn t" type="button" data-act="tpl-edit" data-tpl="${esc(t.id)}">Edit</button><button class="btn t" type="button" data-act="tpl-delete" data-tpl="${esc(t.id)}">Delete</button></div>`, t.name);
@@ -1100,6 +1112,8 @@ function tplSheet(id) {
 function tplEditSheet(existing) {
   const t = existing ? JSON.parse(JSON.stringify(existing)) : { sport: 'lift', intention: 'max', exercises: [] };
   t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: (e.sets?.length ? e.sets : [{}]).map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '', t: s.t })) }));
+  const plan = R.planOf(existing);
+  t.repU = R.repUnit(plan); t.reps = R.toRows(plan, t.repU, true);
   state.tpl = t;
   openSheet(`<div class="sheet-top"><span class="lb ink">${existing ? 'Edit workout' : 'New workout'}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
     <form class="form" id="tForm" novalidate><div id="tBody"></div><p class="err" id="tErr" role="alert"></p>
@@ -1124,9 +1138,7 @@ function renderTplForm() {
   <div class="field"><label class="lb" for="tInt">Intention</label><select id="tInt" data-k="intention">${intentionsFor(t.sport).map((i) => `<option value="${i.id}" ${i.id === t.intention ? 'selected' : ''}>${i.name}</option>`).join('')}</select><span class="hint">Counts as ${esc(kindById(it?.kind).name)}</span></div></div>
   <div class="field"><label class="lb" for="tDur">Planned time (minutes)</label><input id="tDur" data-k="durationMin" inputmode="numeric" value="${t.durationMin ?? ''}" placeholder="60"></div>`;
   if (sp.kind === 'cardio' && !speed) body += `<div class="field"><label class="lb" for="tDist">Distance (${dUnit}, optional)</label><input id="tDist" data-k="dist" inputmode="decimal" value="${distVal}"></div>`;
-  if (speed) body += `<fieldset><legend class="lb">Reps</legend><div class="grid3"><div class="field"><label class="lb" for="tRepN">How many</label><input id="tRepN" data-k="repCount" inputmode="numeric" placeholder="6" value="${t.repCount ?? ''}"></div>
-    <div class="field"><label class="lb" for="tRepM">Distance (m)</label><input id="tRepM" data-k="repM" inputmode="numeric" placeholder="200" value="${t.repM ?? ''}"></div>
-    <div class="field"><label class="lb" for="tRepS">Aim (s)</label><input id="tRepS" data-k="repSec" inputmode="decimal" placeholder="27" value="${t.repSec ?? ''}"></div></div></fieldset>`;
+  if (R.hasReps(sp)) body += R.repsHtml(t, { plan: true, need: speed });
   if (sp.kind === 'lift') {
     const exs = t.exercises.length ? t.exercises : (t.exercises = [{ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }]);
     if (t.pick === undefined) t.pick = exs.some((e) => e.name.trim()) ? null : defaultGroup(exerciseNames());
@@ -1149,6 +1161,7 @@ function renderTplForm() {
 
 function setTpl(el) {
   const t = state.tpl, k = el.dataset.k, v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.rep != null) { t.reps[+el.dataset.rep][k] = v; return; }
   if (el.dataset.ex != null) {
     const ex = t.exercises[+el.dataset.ex];
     if (el.dataset.set != null) ex.sets[+el.dataset.set][k] = v;
@@ -1156,7 +1169,7 @@ function setTpl(el) {
     return;
   }
   if (k === 'dist') { const n = numOr(v); t.distanceM = n == null ? null : sportById(t.sport).dist === 'm' ? n : n * perUnit(); return; }
-  if (['durationMin', 'repCount', 'repM', 'repSec'].includes(k)) { t[k] = numOr(v); return; }
+  if (k === 'durationMin') { t[k] = numOr(v); return; }
   t[k] = v;
 }
 function onTplChange(e) {
@@ -1202,7 +1215,7 @@ async function onTplSubmit(e) {
     id: t.id, name: String(t.name || '').trim(), sport: t.sport, intention: it?.id || null, days: [], // the rules still expect a list
     durationMin: t.durationMin > 0 ? Math.round(t.durationMin) : null, target: String(t.target || '').trim().slice(0, 500),
     distanceM: sp.kind === 'cardio' && !speed && t.distanceM > 0 ? t.distanceM : null,
-    repM: speed && t.repM > 0 ? t.repM : null, repCount: speed && t.repCount > 0 ? Math.round(t.repCount) : null, repSec: speed && t.repSec > 0 ? t.repSec : null,
+    ...R.planFields(R.hasReps(sp) ? R.fromRows(t.reps, t.repU, 'aim') : []),
     exercises: null,
   };
   if (!out.name) return (err.textContent = 'Give the workout a name, like Upper or Long run.');
@@ -1349,7 +1362,7 @@ document.addEventListener('click', async (e) => {
       if (G.goalKind(g) === 'time') {
         const sp = sportById(G.goalSport(g));
         Object.assign(d, { sport: sp.id, recovery: false, intention: null, title: `${G.distName(g)} attempt`, distanceM: g.distanceM, startMs: Date.now() - 1800000 });
-        if (sp.speedOnly) d.repM = Math.round(g.distanceM);
+        if (R.hasReps(sp) && sp.dist === 'm') { d.repU = R.repUnit([{ m: g.distanceM }]); d.reps = R.toRows([{ m: g.distanceM }], d.repU); d.distanceM = null; }
       } else {
         Object.assign(d, { sport: 'lift', recovery: false, intention: null, title: g.exercise, exercises: [{ name: g.exercise, acc: false, accTouched: true, sets: [{ kg: '', reps: '', rir: '' }] }] });
       }

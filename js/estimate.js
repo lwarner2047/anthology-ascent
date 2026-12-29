@@ -111,7 +111,7 @@ function fromTimes(g, workouts, from, now, profile) {
     // a session of reps has rests in its time, so only its reps count
     if (!w.repM && !Array.isArray(w.laps) && !['speed', 'mixed'].includes(cardioModeOf(w))) take(w.distanceM, w.durationSec, false);
     take(w.repM, w.repSec, true);
-    for (const l of Array.isArray(w.laps) ? w.laps : []) take(l?.m, l?.sec, true);
+    for (const l of Array.isArray(w.laps) ? w.laps.filter(isMain) : []) take(l?.m, l?.sec, true);
   }
   return [...by.values()].sort((a, b) => b.hard - a.hard || mid(a.r) - mid(b.r)).slice(0, 4);
 }

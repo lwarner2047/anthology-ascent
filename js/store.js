@@ -49,7 +49,7 @@ const WORKOUT_FIELDS = [
   'recovery', 'cardioMode', 'exercises', 'games', 'golf', 'perf', 'intention', 'templateId', 'stravaId',
   'garminId', 'swolf', 'poolM', 'strokesPerLen', 'hrZones', 'finishSkip',
 ];
-const TEMPLATE_FIELDS = ['name', 'sport', 'intention', 'days', 'durationMin', 'target', 'distanceM', 'repM', 'repCount', 'repSec', 'exercises'];
+const TEMPLATE_FIELDS = ['name', 'sport', 'intention', 'days', 'durationMin', 'target', 'distanceM', 'repM', 'repCount', 'repSec', 'reps', 'exercises'];
 function cleanTemplate(t) {
   const out = {};
   for (const k of TEMPLATE_FIELDS) out[k] = t[k] ?? null;

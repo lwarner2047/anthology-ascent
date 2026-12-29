@@ -32,6 +32,7 @@
 import { sportById } from './sports.js';
 import { vdot } from './climb.js';
 import { isMain } from './sets.js';
+import { repDist, fmtRep } from './reps.js';
 
 const DAY = 86400000;
 export const MIN_N = 8;
@@ -81,12 +82,12 @@ function itemsOf(w, profile) {
     if (mode === 'speed') {
       if (w.repM > 0 && w.repSec > 0) {
         const kmh = (w.repM / w.repSec) * 3.6;
-        out.push({ group: `speed:${sp.id}:${Math.round(w.repM)}`, floor: 'speed', mode, raw: kmh, label: `${Math.round(w.repM)} m in ${(+w.repSec).toFixed(1)} s · ${kmh.toFixed(1)} km/h` });
+        out.push({ group: `speed:${sp.id}:${Math.round(w.repM)}`, floor: 'speed', mode, raw: kmh, label: `${repDist(w.repM)} in ${fmtRep(+w.repSec)} · ${kmh.toFixed(1)} km/h` });
       } else if (w.bestPaceSec > 0) {
         const kmh = 3600 / w.bestPaceSec;
         if (kmh > MAX_KMH) return { why: `GPS top speed (${kmh.toFixed(0)} km/h) looks like a spike. Add your best rep to score it.` };
         out.push({ group: `speed:${sp.id}:gps`, floor: 'speed', mode, raw: kmh, label: `${kmh.toFixed(1)} km/h top speed (GPS)` });
-      } else return { why: 'Add your best rep (distance and time) to score speed.' };
+      } else return { why: 'Add a main rep with its distance and time to score speed.' };
     } else if (sp.id === 'swim') {
       const sec = w.movingSec || w.durationSec;
       if (!(w.distanceM > 0 && sec > 0)) return { why: 'Add distance and time to score this swim.' };

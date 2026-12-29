@@ -36,7 +36,7 @@ Each session gets a score on an IQ-style scale: `100 + 15 × z`, capped at 55–
 |---|---|---|---|
 | Strength | STR | Estimated 1RM, `kg × (1 + (reps + RIR) / 30)`: 70% the best main set, 30% the sum over hard main sets (RIR ≤ 3) | Exercise |
 | Endurance | END | `(metres + 8 × ascent) / minutes / (avg HR − resting HR)`. Without HR: VDOT for runs, speed otherwise. Swims: metres per minute moving | Sport |
-| Speed | SPD | Best rep speed (`repM / repSec`), or Garmin's best pace | Sport and rep distance |
+| Speed | SPD | Fastest main rep (`repM / repSec`) over the distance you did most, or Garmin's best pace | Sport and rep distance |
 | Sport | SPT | Tennis: share of games won. Golf: score differential `113 / slope × (score − rating)`, lower is better. Others: your 1–10 performance rating | Sport |
 
 Lifting never uses heart rate.
@@ -44,6 +44,8 @@ Lifting never uses heart rate.
 **One strength score.** Peak and volume are each compared with your normal for the exercise, then blended 70/30, at any rep range. Volume can move an exercise by 5 points at most, up or down, so extra sets can't stand in for getting stronger. Bodyweight exercises use reps + RIR in place of the estimated 1RM.
 
 **Intention.** Change what a past session was for from its page. For lifts this doesn't change the score, unless it's recovery; for cardio it can switch endurance and speed.
+
+**Reps.** Swims, sprints, runs and rides can be logged rep by rep, in metres or yards, with the same types as lift sets (warm-up, main, finisher, cool-down). They live in the session's `laps`; `js/reps.js` picks the rep that's scored. A blank distance is added up from the reps.
 
 **Lift sessions.** Each exercise gets its own score. The session score averages the exercises' z, weighted by hard sets, and compares that average with your past lift sessions. The average is scaled by the square root of the number of exercises, so a 2-exercise day and a 5-exercise day are on the same footing. Exercises you tick as **accessories** are shown but not counted.
 
@@ -68,7 +70,7 @@ The Load tile compares this week with your average over the last 4 weeks.
 
 ## Routine
 
-*Menu → Routine.* Write the workouts you do once: sport, intention (what it's for), planned time and the targets: sets × reps × RIR at a weight for lifts, a distance for steady cardio, or reps with an aim time for speed work. There's no weekly plan; it's your library, grouped by kind (Endurance, Strength, Technique, Accessory).
+*Menu → Routine.* Write the workouts you do once: sport, intention (what it's for), planned time and the targets: sets × reps × RIR at a weight for lifts, a distance for steady cardio, or each rep with an aim time for speed work. There's no weekly plan; it's your library, grouped by kind (Endurance, Strength, Technique, Accessory).
 
 - **Start** (the red +) lists your workouts. Tap one and choose **Start live** (clock, steps, sets with a rest timer) or **Just log it** (the log form with its targets filled in, so you only change what was different).
 - The Saved screen compares the session with the last time you did that workout.

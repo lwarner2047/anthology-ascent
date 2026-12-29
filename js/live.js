@@ -6,6 +6,7 @@ import { sportById } from './sports.js';
 import { scoreAll } from './fieldscore.js';
 import { intentionsFor, intentionOf, KINDS, kindById, kindOfWorkout } from './routine.js';
 import { typeBtn, typeMenu, typeField, typeOf, typeName, isMain, setLabels, fillSets, grip, sortable, moveItem } from './sets.js';
+import { hasReps, planOf, toRows, fromRows, repUnit, setRepUnit, convertRows, repFields, planFields, repSummary, bestRep, totalM, fmtRep, parseRep, repDist } from './reps.js';
 import { period } from './stats.js';
 import { normalMini } from './charts.js';
 import { ic } from './icons.js';
@@ -17,7 +18,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const r1 = (n) => Math.round(n * 10) / 10;
 
 export function createLive(ctx) {
-  let L = null, tick = null, lock = null, restBuzzed = false;
+  let L = null, tick = null, fast = null, lock = null, restBuzzed = false;
   const root = () => $('#live');
   const save = () => { try { L ? localStorage.setItem(KEY, JSON.stringify(L)) : localStorage.removeItem(KEY); } catch (e) { /* private mode */ } };
   const now = () => Date.now();
@@ -41,17 +42,14 @@ export function createLive(ctx) {
       phase: 'live', fin: { rpe: null, perf: null, notes: '' }, ...extra,
     };
   }
+  // One steady piece, with a clock. Workouts with reps use L.reps instead (repsView).
   function cardioSteps(t, sp) {
-    if (t?.repM && t?.repCount) {
-      const jog = t.repM <= 400 ? 180 : 120, steps = [{ name: 'Warm-up', kind: 'warm', aimSec: 600 }];
-      for (let i = 1; i <= t.repCount; i++) {
-        steps.push({ name: `Rep ${i}`, kind: 'rep', aimSec: t.repSec || null, repM: t.repM });
-        if (i < t.repCount) steps.push({ name: 'Recovery', kind: 'jog', aimSec: jog });
-      }
-      steps.push({ name: 'Cool-down', kind: 'cool', aimSec: 600 });
-      return steps;
-    }
     return [{ name: intentionOf(t?.sport, t?.intention)?.name || sp.name, kind: 'main', aimSec: t?.durationMin ? t.durationMin * 60 : null }];
+  }
+  function startReps(plan) {
+    L.repU = repUnit(plan);
+    L.reps = toRows(plan.length ? plan : [{ m: null, sec: null }], L.repU, true).map((x) => ({ ...x, done: false }));
+    L.repPlan = plan; L.repAt = null; L.sel = null; L.typeAt = null;
   }
   function liftFrom(exercises) {
     return (exercises || []).map((e) => {
@@ -65,7 +63,7 @@ export function createLive(ctx) {
     if (L && !confirmReplace()) return;
     const sp = sportById(t.sport);
     L = base(t.sport, { title: t.name, templateId: t.id, intention: t.intention || null, target: t.target || '', plan: { distanceM: t.distanceM || null, durationMin: t.durationMin || null } });
-    if (sp.kind === 'cardio') L.steps = cardioSteps(t, sp);
+    if (sp.kind === 'cardio') { L.steps = cardioSteps(t, sp); const plan = planOf(t); if (hasReps(sp) && (plan.length || sp.speedOnly || intentionOf(t.sport, t.intention)?.cardioMode === 'speed')) startReps(plan); }
     if (sp.kind === 'lift') L.ex = liftFrom(t.exercises);
     begin();
   }
@@ -73,7 +71,7 @@ export function createLive(ctx) {
     if (L && !confirmReplace()) return;
     const sp = sportById(sport);
     L = base(sport, { plan: {} });
-    if (sp.kind === 'cardio') L.steps = cardioSteps(null, sp);
+    if (sp.kind === 'cardio') { L.steps = cardioSteps(null, sp); if (sp.speedOnly) startReps([]); }
     begin();
   }
   const confirmReplace = () => window.confirm('A session is already running. Discard it and start this one?');
@@ -82,6 +80,12 @@ export function createLive(ctx) {
   function resume() {
     try { L = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { L = null; }
     if (!L || L.v !== 1) { L = null; return false; }
+    // a session of timed steps started before the app had rep rows
+    if (!L.reps && L.steps?.some((x) => x.kind === 'rep')) {
+      const old = L.steps.filter((x) => x.kind !== 'jog');
+      startReps(old.map((x) => ({ m: x.repM || null, sec: x.aimSec, ...typeField({ t: x.kind }) })));
+      old.forEach((x, i) => { if (x.sec) Object.assign(L.reps[i], { sec: fmtRep(x.sec), done: true }); });
+    }
     if (L.phase === 'saved') { L = null; save(); return false; }
     open();
     if (L.phase === 'live' && L.pauseAt == null) wake(true);
@@ -92,10 +96,10 @@ export function createLive(ctx) {
   function open() {
     root().hidden = false; document.body.style.overflow = 'hidden';
     draw();
-    clearInterval(tick); tick = setInterval(update, 500);
+    clearInterval(tick); tick = setInterval(update, 500); clearInterval(fast); fast = setInterval(() => { if (L?.repAt != null && L.phase === 'live') update(); }, 100);
   }
   function close() {
-    clearInterval(tick); tick = null; wake(false);
+    clearInterval(tick); clearInterval(fast); tick = null; wake(false);
     root().hidden = true; root().innerHTML = ''; document.body.style.overflow = '';
   }
   const strip = (left, mid, right) => `<div class="strip"><span>${left}</span><span>${mid}</span><span>${right}</span></div>`;
@@ -104,29 +108,53 @@ export function createLive(ctx) {
   function draw() {
     const el = root();
     if (!L) return;
-    const html = L.phase === 'finish' ? finishView() : L.phase === 'saved' ? savedView() : L.kind === 'lift' ? liftView() : L.kind === 'cardio' ? cardioView() : sportView();
+    const html = L.phase === 'finish' ? finishView() : L.phase === 'saved' ? savedView() : L.kind === 'lift' ? liftView() : L.reps ? repsView() : L.kind === 'cardio' ? cardioView() : sportView();
     el.innerHTML = `<div class="live-in">${html}</div>`;
     update();
   }
   const liveStrip = () => strip(`<span class="dot"></span><b>${L.pauseAt != null ? 'Paused' : 'Live'}</b>`, `<b>${esc(L.title)}</b>`, `<b data-clock="total">0:00</b>`);
   const pauseBtn = () => `<button type="button" class="btn" data-live="pause">${ic(L.pauseAt != null ? 'play' : 'pause', 18)}${L.pauseAt != null ? 'Resume' : 'Pause'}</button>`;
-  const finishLink = () => `<div class="btns" style="justify-content:center;margin-top:16px"><button type="button" class="btn t" data-live="to-finish">Finish session</button></div>`;
 
   function cardioView() {
-    const st = L.steps[L.stepIdx], multi = L.steps.length > 1, reps = L.steps.filter((s) => s.kind === 'rep' && s.sec);
-    const best = reps.length ? Math.min(...reps.map((s) => s.sec)) : null;
+    const st = L.steps[0];
     return `${liveStrip()}
       ${L.target ? `<p class="sub" style="margin:12px 0 0">${esc(L.target)}</p>` : ''}
       <div class="tiles">
-        <div class="tile inv wide"><div class="lab"><span>Now · ${esc(st.name)}</span><span class="n">${multi ? `${L.stepIdx + 1} of ${L.steps.length}` : '01'}</span></div>
+        <div class="tile inv wide"><div class="lab"><span>Now · ${esc(st.name)}</span><span class="n">01</span></div>
           <div class="clock" data-clock="step">0:00</div><div class="cap" data-clock="aim"></div></div>
-        ${tile(2, 'Total', { html: '0:00', attr: 'data-clock="total2"' }, L.plan?.durationMin ? `plan ${L.plan.durationMin} min` : 'moving and resting')}
-        ${tile(3, reps.length ? 'Best rep' : 'Steps', best ? fmtClock(best) : `${L.stepIdx}<small>/${L.steps.length}</small>`, best ? `${reps.length} reps · ${st.repM || reps[0].repM} m` : multi ? 'done' : 'one steady piece')}
       </div>
-      ${multi ? `<div class="sec"><div class="lab"><span>The plan</span><span class="n">04</span></div>
-        <table class="steps"><tbody>${L.steps.map((s, i) => `<tr class="${i < L.stepIdx ? 'done' : i === L.stepIdx ? 'now' : ''}"><td>${i < L.stepIdx ? ic('check', 15) : i === L.stepIdx ? '<span class="dot"></span>' : ''}</td><td>${esc(s.name)}${s.repM ? ` <span class="mu">· ${s.repM} m</span>` : ''}</td><td class="n mu">${s.aimSec ? fmtClock(s.aimSec) : ''}</td><td class="n">${s.sec ? fmtClock(s.sec) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <div class="btns two">${pauseBtn()}${multi && L.stepIdx < L.steps.length - 1 ? `<button type="button" class="btn p" data-live="next-step">${L.steps[L.stepIdx].kind === 'rep' ? 'End rep' : 'Next step'}</button>` : `<button type="button" class="btn p" data-live="to-finish">Finish</button>`}</div>
-      ${multi && L.stepIdx < L.steps.length - 1 ? finishLink() : ''}`;
+      <div class="btns two">${pauseBtn()}<button type="button" class="btn p" data-live="to-finish">Finish</button></div>
+      ${hasReps(sportById(L.sport)) ? `<div class="btns" style="justify-content:center;margin-top:16px"><button type="button" class="btn t" data-live="use-reps">Log reps instead</button></div>` : ''}`;
+  }
+
+  // Reps, set by set like a lift: start the clock and stop it, or type a time you already have.
+  const openRep = () => (L.reps[L.sel] ? L.sel : L.reps.findIndex((x) => !x.done));
+  const repName = (x, label) => (isMain(x) ? `rep ${label}` : typeName(x).toLowerCase());
+  const repRest = (x) => (!isMain(x) ? 60 : L.sport === 'swim' ? 90 : (fromRows([{ ...x, sec: '1' }], L.repU)[0]?.m || 0) > 400 ? 120 : 180);
+  function repsView() {
+    const labels = setLabels(L.reps), at = openRep(), left = L.reps.some((x) => !x.done), U = L.repU === 'yd' ? 'YARDS' : 'METRES';
+    const done = fromRows(L.reps.filter((x) => x.done), L.repU), best = bestRep(done);
+    const key = (x, i) => typeBtn('data-live', 'r', i, labels[i], x, L.typeAt === i), menu = (x, i) => (L.typeAt === i ? typeMenu('data-live', 'r', i, x) : '');
+    const closed = (x, i) => `<div class="lrow rep${x.done ? ' done' : ''}">${key(x, i)}<button type="button" class="v" data-live="pick-set" data-i="${i}" aria-label="Edit ${repName(x, labels[i])}">${esc(x.m) || '–'}</button><button type="button" class="v" data-live="pick-set" data-i="${i}" aria-label="Edit ${repName(x, labels[i])}">${esc(x.sec) || (!x.done && x.aim ? `<small>aim ${esc(x.aim)}</small>` : '–')}</button><span>${x.done ? ic('check', 18) : ''}</span></div>${menu(x, i)}`;
+    const step = (k, lab, d, mode, ph) => `<div class="stp"><span class="llab">${lab}</span><div class="sg big"><input inputmode="${mode}" data-live-in="${k}" value="${esc(L.reps[at][k])}" placeholder="${ph}" aria-label="${lab.toLowerCase()}"><button type="button" data-live="rep-adj" data-k="${k}" data-d="${-d}" aria-label="Less">${ic('minus', 20)}</button><button type="button" data-live="rep-adj" data-k="${k}" data-d="${d}" aria-label="More">${ic('plus', 20)}</button></div></div>`;
+    const opened = (x, i) => {
+      const name = repName(x, labels[i]), run = L.repAt != null && !x.done;
+      return `<div class="lopen" aria-current="step"><div class="ltop">${key(x, i)}<b>${x.done ? `Fixing ${name}` : name[0].toUpperCase() + name.slice(1)}${x.aim ? ` <span class="mu" style="font-weight:400">aim ${esc(x.aim)}</span>` : ''}</b></div>${menu(x, i)}
+        ${run ? `<div class="clock" data-clock="rep" style="text-align:center;margin:14px 0 2px">0.0</div>
+          <button type="button" class="btn dng wide" data-live="rep-stop">Stop ${name}</button><div class="btns" style="justify-content:center"><button type="button" class="btn t" data-live="rep-cancel">Cancel the clock</button></div>`
+        : `<div class="three rep">${step('m', U, L.repU === 'yd' || L.sport !== 'swim' ? (L.sport === 'swim' ? 25 : 50) : 25, 'decimal', '–')}${step('sec', 'TIME', 0.1, 'decimal', x.aim ? esc(x.aim) : '–')}</div>
+          ${x.done ? `<div class="btns two"><button type="button" class="btn" data-live="unlog-set">Not done yet</button><button type="button" class="btn p" data-live="fixed-set">Done</button></div>`
+          : `<button type="button" class="btn dng wide" data-live="rep-start">${ic('timer', 18)}Start ${name}</button><button type="button" class="btn wide" data-live="rep-log">${ic('check', 18)}Log it without the clock</button>`}`}</div>`;
+    };
+    const plan = L.repPlan?.length ? repSummary(L.repPlan) : '';
+    return `${liveStrip()}
+      <h3 class="hd" style="margin-top:16px">${best ? `Best ${fmtRep(best.sec)}.` : 'Reps.'}</h3>
+      <p class="sub">${best ? `${repDist(best.m)}, your fastest main rep.` : 'Warm-ups are kept but not scored. Tap a number to change what a rep is for.'}${plan ? ` Plan: ${esc(plan)}.` : ''}${L.target ? ` ${esc(L.target)}` : ''}</p>
+      <button type="button" class="restbar" data-live="skip-rest"><i data-clock="restfill"></i><span data-clock="restlab"></span><b data-clock="rest"></b></button>
+      <div class="lsets"><div class="lrow rep lhead"><span>Rep</span><button type="button" class="unit" data-live="rep-unit" aria-label="Switch between metres and yards">${U} ⇄</button><span>TIME</span><span></span></div>
+        ${L.reps.map((x, i) => (i === at ? opened(x, i) : closed(x, i))).join('')}</div>
+      <div class="btns two"><button type="button" class="btn" data-live="rep-add">${ic('plus', 16)}Rep</button>${left ? pauseBtn() : `<button type="button" class="btn p" data-live="to-finish">Finish</button>`}</div>
+      <div class="btns" style="justify-content:center;margin-top:14px">${left ? '<button type="button" class="btn t" data-live="to-finish">Finish session</button>' : pauseBtn()}</div>`;
   }
 
   // The set being worked on: one you tapped, or the first not logged yet.
@@ -187,15 +215,16 @@ export function createLive(ctx) {
       <div class="btns two">${pauseBtn()}<button type="button" class="btn p" data-live="to-finish">Finish</button></div>`;
   }
 
+  const doneReps = () => (L.reps ? fromRows(L.reps.filter((x) => x.done), L.repU) : []);
   function finishView() {
     const sp = sportById(L.sport), f = L.fin, dur = f.durationSec ?? Math.round(elapsed() / 1000);
-    const reps = L.steps.filter((s) => s.kind === 'rep' && s.sec), its = intentionsFor(L.sport);
-    const dist = f.dist ?? (L.plan?.distanceM ? +(L.plan.distanceM / (sp.dist === 'm' ? 1 : perUnit())).toFixed(sp.dist === 'm' ? 0 : 2) : reps.length ? reps.length * reps[0].repM : '');
+    const reps = doneReps(), best = bestRep(reps), its = intentionsFor(L.sport);
+    const dist = f.dist ?? (L.plan?.distanceM ? +(L.plan.distanceM / (sp.dist === 'm' ? 1 : perUnit())).toFixed(sp.dist === 'm' ? 0 : 2) : totalM(reps) ? +(totalM(reps) / (sp.dist === 'm' ? 1 : perUnit())).toFixed(sp.dist === 'm' ? 0 : 2) : '');
     const dUnit = sp.dist === 'm' ? 'm' : distUnit();
     const doneSets = L.ex.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
     return `${strip(`${ic('check', 16)}`, `<b>${esc(L.title)}</b>`, `<b>${fmtClock(dur)}</b>`)}
       <h3 class="hd" style="margin-top:18px">Finish.</h3>
-      <p class="sub">${sp.kind === 'lift' ? `${doneSets} set${doneSets === 1 ? '' : 's'} logged.` : reps.length ? `${reps.length} reps, best ${fmtClock(Math.min(...reps.map((s) => s.sec)))}.` : 'A few details, then it’s saved.'}</p>
+      <p class="sub">${sp.kind === 'lift' ? `${doneSets} set${doneSets === 1 ? '' : 's'} logged.` : reps.length ? `${reps.length} rep${reps.length === 1 ? '' : 's'}${best ? `, best ${repDist(best.m)} in ${fmtRep(best.sec)}` : ''}.` : 'A few details, then it’s saved.'}</p>
       <form class="form" id="finForm" novalidate>
         <div class="grid2"><div class="field"><label class="lb" for="finDur">Duration</label><input id="finDur" data-fin="dur" inputmode="numeric" value="${fmtClock(dur)}"></div>
         <div class="field"><label class="lb" for="finInt">Intention</label><select id="finInt" data-fin="intention"><option value="">Not set</option>${its.map((i) => `<option value="${i.id}" ${i.id === L.intention ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div></div>
@@ -230,6 +259,10 @@ export function createLive(ctx) {
   // routine. Null when it matches. Targets you planned stay; doing fewer sets one day changes nothing.
   function templateChange() {
     const t = L.templateId && !L.tplKept && ctx.state.templates.find((x) => x.id === L.templateId);
+    if (t && L.reps) {
+      const plan = planOf(t), ran = fromRows(L.reps, L.repU, 'aim'), sig = (l) => l.map((x) => `${typeOf(x)}${Math.round(x.m || 0)}`).join();
+      return ran.length >= plan.length && sig(ran) !== sig(plan) ? { ...t, ...planFields(ran) } : null;
+    }
     if (!t || L.kind !== 'lift') return null;
     const nm = (s) => s.trim().toLowerCase(), old = new Map((t.exercises || []).map((e) => [nm(e.name), e]));
     let changed = false;
@@ -269,7 +302,7 @@ export function createLive(ctx) {
       <div class="tiles">${tile(1, 'Field score', big, cap)}${prevTile(w)}</div>
       ${s.fs != null ? `<div class="sec"><div class="lab"><span>Against your normal</span><span class="n">03</span></div><div class="card">${normalMini(all, s.fs)}</div></div>` : ''}
       ${mixRows ? `<div class="sec"><div class="lab"><span>Training mix · 28 days</span><span class="n">04</span></div><div class="mixbar">${mixRows}</div></div>` : ''}
-      ${templateChange() ? `<div class="btns"><button type="button" class="btn wide" data-live="tpl-update">Keep these sets in ${esc(L.title)}</button></div>` : ''}
+      ${templateChange() ? `<div class="btns"><button type="button" class="btn wide" data-live="tpl-update">Keep these ${L.reps ? 'reps' : 'sets'} in ${esc(L.title)}</button></div>` : ''}
       <div class="btns two"><button type="button" class="btn" data-live="open-saved">Open session</button><button type="button" class="btn p" data-live="done">Done</button></div>`;
   }
 
@@ -285,12 +318,14 @@ export function createLive(ctx) {
       const aim = el.querySelector('[data-clock="aim"]');
       if (aim) aim.textContent = st.aimSec ? (sec <= st.aimSec ? `aim ${fmtClock(st.aimSec)} · ${fmtClock(st.aimSec - sec)} to go` : `aim ${fmtClock(st.aimSec)} · ${fmtClock(sec - st.aimSec)} over`) : L.pauseAt != null ? 'paused' : 'running';
     }
+    const rc = el.querySelector('[data-clock="rep"]');
+    if (rc && L.repAt != null) { const sec = Math.max(0, (elapsed() - L.repAt) / 1000); rc.textContent = sec < 60 ? sec.toFixed(1) : `${Math.floor(sec / 60)}:${(sec % 60).toFixed(1).padStart(4, '0')}`; }
     const re = el.querySelector('[data-clock="rest"]');
     if (re) {
       const left = L.restUntil ? (L.restUntil - (L.pauseAt ?? now())) / 1000 : 0;
       re.textContent = left > 0 ? fmtClock(left) : L.restUntil ? 'Go' : '';
       el.querySelector('[data-clock="restfill"]').style.width = `${left > 0 ? Math.min(100, (left / L.restFor) * 100) : 0}%`;
-      el.querySelector('[data-clock="restlab"]').textContent = left > 0 ? 'Rest · tap to skip' : L.restUntil ? 'Rested' : 'Rest starts when you log a set';
+      el.querySelector('[data-clock="restlab"]').textContent = left > 0 ? 'Rest · tap to skip' : L.restUntil ? 'Rested' : `Rest starts when you log a ${L.reps ? 'rep' : 'set'}`;
       if (L.restUntil && left <= 0 && !restBuzzed) { restBuzzed = true; navigator.vibrate?.([200, 100, 200]); }
     }
   }
@@ -301,13 +336,9 @@ export function createLive(ctx) {
     if (a === 'pause') {
       if (L.pauseAt != null) { const gap = now() - L.pauseAt; L.paused += gap; if (L.restUntil) L.restUntil += gap; L.pauseAt = null; wake(true); }
       else { L.pauseAt = now(); wake(false); }
-    } else if (a === 'next-step') {
-      const st = L.steps[L.stepIdx]; st.sec = Math.round(stepElapsed() / 1000);
-      L.stepAt = elapsed(); L.stepIdx = Math.min(L.steps.length - 1, L.stepIdx + 1);
-      navigator.vibrate?.(60);
     } else if (a === 'ex') { L.exIdx = +b.dataset.i; L.sel = null; L.typeAt = null; }
     else if (a === 'set-type') { const j = +b.dataset.set; L.typeAt = L.typeAt === j ? null : j; }
-    else if (a === 'set-kind') { const s = L.ex[+b.dataset.ex].sets[+b.dataset.set]; if (b.dataset.t === 'main') delete s.t; else s.t = b.dataset.t; L.typeAt = null; }
+    else if (a === 'set-kind') { const s = (L.reps || L.ex[+b.dataset.ex].sets)[+b.dataset.set]; if (b.dataset.t === 'main') delete s.t; else s.t = b.dataset.t; L.typeAt = null; }
     else if (a === 'tpl-update') { updateTemplate(b); return; }
     else if (a === 'adj') {
       const e = L.ex[L.exIdx], cur = e.sets[openSet(e)]; if (!cur) return;
@@ -318,9 +349,27 @@ export function createLive(ctx) {
       cur.done = true; L.sel = null; L.typeAt = null;
       L.restFor = e.acc ? 90 : 180; L.restUntil = (L.pauseAt ?? now()) + L.restFor * 1000; restBuzzed = false;
       navigator.vibrate?.(40);
-    } else if (a === 'pick-set') { L.sel = +b.dataset.i; L.typeAt = null; }
+    } else if (a === 'pick-set') { if (L.repAt != null) { ctx.toast('Stop the clock first'); return; } L.sel = +b.dataset.i; L.typeAt = null; }
     else if (a === 'fixed-set') { L.sel = null; L.typeAt = null; }
-    else if (a === 'unlog-set') { const e = L.ex[L.exIdx], s = e.sets[openSet(e)]; if (s) s.done = false; L.typeAt = null; }
+    else if (a === 'unlog-set') { const e = L.ex[L.exIdx], s = L.reps ? L.reps[openRep()] : e.sets[openSet(e)]; if (s) s.done = false; L.typeAt = null; }
+    else if (a === 'use-reps') { startReps([]); L.repPlan = null; }
+    else if (a === 'rep-unit') { const u = L.repU === 'yd' ? 'm' : 'yd'; convertRows(L.reps, L.repU, u); L.repU = u; setRepUnit(u); }
+    else if (a === 'rep-add') { const p = L.reps[L.reps.length - 1]; L.reps.push({ m: p?.m ?? '', sec: '', aim: p?.aim ?? '', t: p?.t || 'main', done: false }); }
+    else if (a === 'rep-adj') {
+      const x = L.reps[openRep()], d = +b.dataset.d; if (!x) return;
+      if (b.dataset.k === 'm') x.m = Math.max(0, r1((numOr(x.m) || 0) + d)) || '';
+      else x.sec = fmtRep(Math.max(0, (parseRep(x.sec) ?? parseRep(x.aim) ?? 0) + d));
+    }
+    else if (a === 'rep-start') { if (L.pauseAt != null) { L.paused += now() - L.pauseAt; L.pauseAt = null; wake(true); } L.sel = openRep(); L.repAt = elapsed(); L.restUntil = null; L.typeAt = null; navigator.vibrate?.(40); }
+    else if (a === 'rep-cancel') L.repAt = null;
+    else if (a === 'rep-stop' || a === 'rep-log') {
+      const x = L.reps[openRep()]; if (!x) return;
+      if (a === 'rep-stop') x.sec = fmtRep(Math.round((elapsed() - L.repAt) / 100) / 10);
+      if (!(numOr(x.m) > 0) && !parseRep(x.sec)) { ctx.toast('Add a distance or a time first'); return; }
+      x.done = true; L.repAt = null; L.sel = null; L.typeAt = null;
+      L.restFor = repRest(x); L.restUntil = (L.pauseAt ?? now()) + L.restFor * 1000; restBuzzed = false;
+      navigator.vibrate?.(60);
+    }
     else if (a === 'skip-rest') { if (!L.restUntil) return; L.restUntil = L.pauseAt ?? now(); restBuzzed = true; }
     else if (a === 'add-set') {
       const e = L.ex[L.exIdx]; if (!e) return;
@@ -340,7 +389,7 @@ export function createLive(ctx) {
       const [e] = liftFrom([{ name, acc, sets: null }]);
       L.ex.push(e); L.exIdx = L.ex.length - 1; L.sel = null; L.typeAt = null; L.addOpen = false;
     } else if (a === 'game') { const k = b.dataset.k; L.games[k] = Math.max(0, L.games[k] + +b.dataset.d); }
-    else if (a === 'to-finish') { readFin(); L.phase = 'finish'; if (L.pauseAt == null) L.pauseAt = now(); L.fin.durationSec = null; wake(false); }
+    else if (a === 'to-finish') { L.repAt = null; readFin(); L.phase = 'finish'; if (L.pauseAt == null) L.pauseAt = now(); L.fin.durationSec = null; wake(false); }
     else if (a === 'back') { readFin(); L.phase = 'live'; if (L.pauseAt != null) { L.paused += now() - L.pauseAt; L.pauseAt = null; } wake(true); }
     else if (a === 'rpe' || a === 'perf') { readFin(); const n = +b.dataset.n; L.fin[a] = L.fin[a] === n ? null : n; }
     else if (a === 'discard') {
@@ -377,11 +426,10 @@ export function createLive(ctx) {
       const n = numOr(f.dist);
       w.distanceM = n ? (sp.dist === 'm' ? n : n * perUnit()) : null;
       w.avgHr = f.avgHr && f.avgHr >= 30 && f.avgHr <= 230 ? f.avgHr : null;
-      const reps = L.steps.filter((s) => s.kind === 'rep' && s.sec);
+      const reps = doneReps();
       if (reps.length) {
-        const best = reps.reduce((a, s) => (s.sec < a.sec ? s : a));
-        w.repM = best.repM; w.repSec = best.sec; w.cardioMode = 'speed';
-        w.laps = reps.map((s) => ({ m: s.repM, sec: s.sec }));
+        Object.assign(w, repFields(reps));
+        if (!sp.speedOnly) w.cardioMode = it?.cardioMode || (w.repM ? 'speed' : 'endurance');
       } else if (it?.cardioMode && !sp.speedOnly && sp.id !== 'walk') w.cardioMode = it.cardioMode;
     }
     if (sp.kind === 'lift') {
@@ -409,6 +457,11 @@ export function createLive(ctx) {
   root().addEventListener('submit', (e) => { if (e.target.id === 'finForm' && L) finish(e); });
   root().addEventListener('change', (e) => {
     const k = e.target.dataset.liveIn; if (!k || !L) return;
+    if (L.reps) {
+      const x = L.reps[openRep()]; if (!x) return;
+      x[k] = k === 'm' ? (numOr(e.target.value) > 0 ? numOr(e.target.value) : '') : fmtRep(parseRep(e.target.value)); // 65.2 reads back as 1:05.2
+      e.target.value = x[k]; save(); return;
+    }
     const e2 = L.ex[L.exIdx], cur = e2?.sets[openSet(e2)]; if (!cur) return;
     const n = numOr(e.target.value);
     cur[k] = k === 'rir' && e.target.value.trim() === '' ? '' : Math.max(0, n ?? 0);
