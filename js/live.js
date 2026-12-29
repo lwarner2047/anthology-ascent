@@ -313,8 +313,6 @@ export function createLive(ctx) {
       const e = L.ex[L.exIdx], cur = e.sets[openSet(e)]; if (!cur) return;
       const k = b.dataset.k, d = +b.dataset.d;
       cur[k] = Math.max(0, r1((Number(cur[k]) || 0) + d));
-      // later sets follow the weight you settle on
-      if (k === 'kg' && !cur.done) e.sets.forEach((s) => { if (!s.done && typeOf(s) === typeOf(cur)) s.kg = cur.kg; });
     } else if (a === 'log-set') {
       const e = L.ex[L.exIdx], cur = e.sets[openSet(e)]; if (!cur) return;
       cur.done = true; L.sel = null; L.typeAt = null;
@@ -414,7 +412,6 @@ export function createLive(ctx) {
     const e2 = L.ex[L.exIdx], cur = e2?.sets[openSet(e2)]; if (!cur) return;
     const n = numOr(e.target.value);
     cur[k] = k === 'rir' && e.target.value.trim() === '' ? '' : Math.max(0, n ?? 0);
-    if (k === 'kg' && !cur.done) L.ex[L.exIdx].sets.forEach((s) => { if (!s.done && typeOf(s) === typeOf(cur)) s.kg = cur.kg; });
     save();
   });
 
