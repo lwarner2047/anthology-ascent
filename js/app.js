@@ -4,6 +4,7 @@ import { SPORTS, sportById, MODES } from './sports.js';
 import { scoreAll, MIN_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
 import { fmtRace, parseRace } from './climb.js';
 import * as G from './goals.js';
+import { estimate } from './estimate.js';
 import { garminToWorkouts } from './garmin.js';
 import { KINDS, kindById, intentionsFor, intentionOf, kindOfWorkout, kindOfTemplate } from './routine.js';
 import * as stats from './stats.js';
@@ -20,7 +21,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.10';
+const VERSION = 'v2.11';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -363,6 +364,25 @@ const nextCamp = (p) => CAMPS.find(([f]) => p < f);
 const campName = (p) => CAMPS.filter(([f]) => p >= f).pop()[1];
 const fmtSecs = (sec) => (sec < 60 ? `${sec.toFixed(sec < 10 ? 2 : 1)} s` : fmtRace(sec));
 
+// What recent training suggests for a goal: a range, where it comes from, and how it sits with the target.
+function estimateSec(g, kind) {
+  const e = estimate(g, state.workouts, state.profile);
+  const step = wUnit() === 'lb' ? 5 : 2.5, wt = (kg) => Math.round(kgTo(kg) / step) * step;
+  const span = ([a, b]) => {
+    const [x, y] = kind === 'time' ? [G.fmtT(a), G.fmtT(b)] : kind === 'lift' ? [wt(a), wt(b)] : [Math.round(a), Math.round(b)];
+    return x === y ? `${x}` : `${x}–${y}`;
+  };
+  if (!e) return sec(8, 'An estimate', 'What training suggests.', '', empty('Nothing to go on yet', kind === 'time' ? 'Log another distance in this sport and it shows here.' : `Log main sets of ${esc(g.exercise)}${kind === 'lift' ? ' (12 reps or fewer, counting RIR)' : ''} and it shows here.`));
+  const { best, reach, target } = e, [lo, hi] = best.r, unit = kind === 'lift' ? ` ${wUnit()}` : kind === 'reps' ? ' reps' : '';
+  const gap = kind === 'time' ? `${fmtSecs(lo - target)} slower at best` : kind === 'lift' ? `about ${Math.max(step, wt(target) - wt(hi))} ${wUnit()} short at best` : `about ${Math.max(1, Math.round(target - hi))} short at best`;
+  const goalTxt = kind === 'time' ? G.fmtT(target) : kind === 'lift' ? fmtW(target) : `${target} reps`;
+  const say = { easy: 'Only easier sessions so far, so you could likely go faster. A hard effort tells you more.', yes: `${goalTxt} looks within reach.`, maybe: `${goalTxt} is borderline.`, no: `${goalTxt} is not there yet: ${gap}.` }[reach];
+  const name = { own: 'by your own ratio', rough: 'typical ratio, rough' };
+  return sec(8, 'An estimate · last 8 weeks', 'What training suggests.', '', `<div class="tile" style="margin-top:12px"><div class="big">${span(best.r)}${kind === 'time' ? '' : `<small>${unit}</small>`}</div><div class="cap">${kind === 'lift' ? 'for one rep. ' : kind === 'reps' ? 'in one set. ' : `over ${esc(G.distName(g))}. `}${esc(say)}</div></div>
+    <table class="tb"><tbody>${e.rows.map((r) => `<tr data-act="open" data-id="${esc(r.w.id)}"><td>${fmtShort(r.w.startMs)}</td><td>${esc(r.txt || r.name)}<span>${r.s ? `${esc(setText(r.s))}${name[r.how] ? ` · ${name[r.how]}` : ''}` : esc(titleOf(r.w))}</span></td><td class="n"><b>${span(r.r)}</b></td></tr>`).join('')}</tbody></table>
+    <div class="hint">${kind === 'time' ? 'Other distances converted to this one. Hard efforts come first; single reps can read fast.' : kind === 'lift' ? 'From weight, reps and RIR. Lower reps give a closer guess, and heavy singles take practice.' : 'Your reps, up to your reps plus RIR.'} It doesn’t move you up the mountain; logging it does.</div>`);
+}
+
 function goalsView() {
   const gs = state.goals;
   if (!gs.length) {
@@ -395,6 +415,7 @@ function goalsView() {
   const emptyText = kind === 'time' ? `Log a ${esc(G.distName(g))} ${esc(sportById(G.goalSport(g)).name.toLowerCase())} (a whole session or a rep of that distance) and it shows here.` : `Log ${esc(g.exercise)} and it shows here.`;
   rest += sec(7, 'Newest first', 'What moved you.', '', mv.length ? `<table class="tb"><tbody>${mv.map((m) => `<tr data-act="open" data-id="${esc(m.w.id)}"><td>${fmtDayNum(m.w.startMs)}</td><td>${esc(titleOf(m.w))}<span>${esc(m.txt)}</span></td><td class="n"><b>${m.d ? fmtD(m.d) : esc(m.v)}</b></td></tr>`).join('')}</tbody></table><div class="hint">${unitHint}</div>`
     : empty('Nothing yet', emptyText));
+  rest += estimateSec(g, kind);
   const html = `<h1 class="sr-only">Goals</h1>
   <div class="tabs" role="group" aria-label="Goals">${gs.map((x, k) => `<button type="button" data-act="goal-pick" data-idx="${k}" aria-pressed="${k === i}">${esc(x.name)}</button>`).join('')}<button type="button" data-act="goal-new">+ New</button></div>
   <div style="margin-top:16px">${lab(`${kindLine} · ${esc(when)}`, 1)}</div>

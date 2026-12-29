@@ -7,7 +7,7 @@
 //
 // Only results you logged count, and only from the day the goal was set: a time at the
 // goal distance, a weight you lifted, reps you did. Nothing is estimated or converted,
-// so the summit is reached only when you log it.
+// so the summit is reached only when you log it. (estimate.js shows a guess beside the climb.)
 import { vdot, fmtRace, ZONES, zonePace } from './climb.js';
 import { sportById } from './sports.js';
 
@@ -42,7 +42,7 @@ export function distName(g) {
   return `${round(g.distanceM / UNITS[u])} ${u}`;
 }
 // A distance as the goal would say it: yards for a yard goal, metres under 1 km.
-function effortDist(m, g) {
+export function effortDist(m, g) {
   const u = g.unit === 'yd' ? 'yd' : g.unit === 'mi' && m >= 1000 ? 'mi' : m < 1000 ? 'm' : 'km';
   return `${round(m / UNITS[u], u === 'm' || u === 'yd' ? 0 : 2)} ${u}`;
 }
@@ -59,10 +59,10 @@ export function defaultGoalName(g) {
 const sinceOf = (g) => (g.createdMs ? new Date(g.createdMs).setHours(0, 0, 0, 0) : 0);
 
 // ---------------------------------------------------------------- time goals
-const related = (s) => (s === 'run' || s === 'sprint' ? ['run', 'sprint'] : s === 'hike' || s === 'walk' ? ['hike', 'walk'] : [s]);
+export const related = (s) => (s === 'run' || s === 'sprint' ? ['run', 'sprint'] : s === 'hike' || s === 'walk' ? ['hike', 'walk'] : [s]);
 // How close a logged distance must be to the goal's. Pools and tracks are exact;
 // GPS distances wander a little.
-const fits = (g, d, exact) => {
+export const fits = (g, d, exact) => {
   const tol = exact || ['swim', 'sprint'].includes(goalSport(g)) ? 0.01 : 0.03;
   return Math.abs(d - g.distanceM) <= g.distanceM * tol;
 };
