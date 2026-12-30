@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three contour maps</title>
+<meta name="claude:search" content="Three contour maps seen from above, drawn like an engraved survey sheet on cream paper: minutes by day of the week, work by muscle from shoulders to calves, and session length against score. Tap anywhere on a map to read that spot.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#EAE1C8;--fg:#22243A;--mu:#57524A;--ac:#C8102E;--act:#B00E28;--surf:#F1E9D2;--line:rgba(34,36,58,.14);--hi:rgba(255,251,238,.95);--lo:rgba(140,118,80,.38);--blue:#23809E;--green:#5C7F49;--art:none;--mix:multiply}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line:rgba(233,226,204,.12);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--blue:#4FAFCD;--green:#86AD70;--art:invert(1);--mix:screen}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line:rgba(233,226,204,.12);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--blue:#4FAFCD;--green:#86AD70;--art:invert(1);--mix:screen}
+*{box-sizing:border-box;min-width:0}
+body{--raise:5px 5px 13px var(--lo),-5px -5px 13px var(--hi);margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:0 18px}header{padding-top:28px}
+h1{font:500 38px/1.05 Archivo;letter-spacing:-.04em;margin:0 0 8px}h2{font:500 30px/1.05 Archivo;letter-spacing:-.045em;margin:0 0 6px}
+p{margin:0;color:var(--mu);max-width:44em}
+main{padding-top:30px;padding-bottom:50px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:46px 30px}
+section{width:100%;max-width:460px;margin:0 auto}.say{font-size:15px}@media(min-width:1090px){.say{min-height:88px}}
+.card{margin-top:14px;padding:14px 12px 10px;border-radius:18px;background:var(--surf);box-shadow:var(--raise)}
+svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}svg text{font:9.5px Archivo,sans-serif;fill:var(--mu)}svg text.b{font-weight:600;font-size:10.5px;fill:var(--fg)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:13px;color:var(--mu)}.key span{display:flex;align-items:center;gap:6px}.key i{width:18px;height:0;border-top:2px solid var(--fg)}.key .d{border-top:1.5px dashed var(--ac)}.key .t{border-top-width:1px}
+.out{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;line-height:1.3;color:var(--mu)}.out b{display:block;font:600 23px/1.15 Archivo;letter-spacing:-.03em;color:var(--fg)}
+.wk{margin-top:16px;font-size:14px;font-weight:600;color:var(--fg)}
+</style>
+</head>
+<body>
+<header><h1>Three contour maps</h1><p>The same view from above as your terrain today, with different ground. Tap or drag anywhere on a map to read that spot. All use the app’s sample sessions.</p></header>
+<main>
+<section><h2>Week ground.</h2><p class="say">Weeks across, Monday to Sunday down, and height is time trained. Ridges are the days you always show up. Flat ground is rest.</p><div class="card" id="a"></div></section>
+<section><h2>Muscle ground.</h2><p class="say">Weeks across, shoulders to calves down, and height is how much each muscle worked. Watch the work move around, and spot what goes quiet.</p><div class="card" id="b"></div></section>
+<section><h2>Sweet spot.</h2><p class="say">Session length across, Field score up, and height is how many sessions landed there. The peaks show what a normal day and a good day look like. Sessions over two hours are left off.</p><div class="card" id="c"></div></section>
+</main>
+<script>
+{
+const R=[[4,0,59,91,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[5,1,47,90,[1.5,0.8,1,0,0.4,0.8,1.7,0.4,0,0,0,0,0,0]],[6,2,24,84,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[7,3,63,111,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[8,4,66,126,[2,0,0,0,2,0,0,1.3,0,0,1.3,2,1,2]],[9,5,57,75,[0,0,0,0,0,0,0,0,0,0.6,0.8,1.4,0.8,1.7]],[10,6,231,126,[0,0,0,0,0.7,0,0,1.2,1.2,0,0.7,0,0,0.7]],[11,0,63,108,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[12,1,49,98,[1.4,0.8,1,0,0.4,0.8,1.6,0.4,0,0,0,0,0,0]],[13,2,31,106,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[14,3,64,94,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[16,5,49,106,[0,0,0,0,0,0,0,0,0,0.5,0.7,1.2,0.7,1.4]],[17,6,90,85,[0,0,0,0,0,0,0,0.9,0,2.7,2.7,3.1,3.1,3.1]],[17,6,36,null,[0,0,0,0,0,0,0,0,0,0,0.2,0,0,0.4]],[18,0,52,92,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[19,1,5,89,[0,0,0,0,0,0,0,0,0,0.1,0.2,0.1,0.2,0.1]],[19,1,52,118,[1.5,0.8,1,0,0.4,0.8,1.7,0.4,0,0,0,0,0,0]],[20,2,29,98,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[21,3,67,100,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[22,4,82,118,[2.5,0,0,0,2.5,0,0,1.6,0,0,1.6,2.5,1.2,2.5]],[23,5,57,72,[0,0,0,0,0,0,0,0,0,0.6,0.8,1.4,0.8,1.7]],[24,6,83,115,[0,0,0,0,0,0,0,0.8,0,2.5,2.5,2.9,2.9,2.9]],[24,6,48,null,[0,0,0,0,0,0,0,0,0,0,0.2,0,0,0.5]],[26,1,52,90,[1.6,0.9,1.1,0,0.5,0.9,1.8,0.5,0,0,0,0,0,0]],[27,2,29,102,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[28,3,60,97,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[30,5,43,105,[0,0,0,0,0,0,0,0,0,0.4,0.6,1.1,0.6,1.3]],[32,0,61,101,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[33,1,50,114,[1.5,0.9,1.1,0,0.4,0.9,1.7,0.4,0,0,0,0,0,0]],[34,2,29,94,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[35,3,65,93,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[37,5,37,122,[0,0,0,0,0,0,0,0,0,0.4,0.5,0.9,0.5,1.1]],[38,6,56,null,[0,0,0,0,0,0,0,0,0,0,0.3,0,0,0.6]],[39,0,63,103,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[41,2,32,111,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[42,3,57,96,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[43,4,78,95,[2.3,0,0,0,2.3,0,0,1.6,0,0,1.6,2.3,1.2,2.3]],[45,6,71,85,[0,0,0,0,0,0,0,0.7,0,2.1,2.1,2.5,2.5,2.5]],[45,6,44,null,[0,0,0,0,0,0,0,0,0,0,0.2,0,0,0.4]],[46,0,52,103,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[47,1,5,111,[0,0,0,0,0,0,0,0,0,0.1,0.2,0.1,0.2,0.1]],[47,1,48,78,[1.5,0.9,1.1,0,0.4,0.9,1.7,0.4,0,0,0,0,0,0]],[48,2,31,86,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[49,3,65,103,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[50,4,81,103,[2.4,0,0,0,2.4,0,0,1.6,0,0,1.6,2.4,1.2,2.4]],[51,5,44,108,[0,0,0,0,0,0,0,0,0,0.4,0.7,1.1,0.7,1.3]],[52,6,227,109,[0,0,0,0,0.7,0,0,1.1,1.1,0,0.7,0,0,0.7]],[53,0,52,94,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[55,2,28,107,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[56,3,62,102,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[57,4,77,97,[2.3,0,0,0,2.3,0,0,1.5,0,0,1.5,2.3,1.2,2.3]],[58,5,53,78,[0,0,0,0,0,0,0,0,0,0.5,0.8,1.3,0.8,1.6]],[59,6,55,null,[0,0,0,0,0,0,0,0,0,0,0.3,0,0,0.6]],[60,0,54,99,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[61,1,44,107,[1.3,0.7,0.9,0,0.4,0.7,1.5,0.4,0,0,0,0,0,0]],[62,2,27,89,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[63,3,66,139,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[64,4,69,77,[2.1,0,0,0,2.1,0,0,1.4,0,0,1.4,2.1,1,2.1]],[65,5,48,108,[0,0,0,0,0,0,0,0,0,0.5,0.7,1.2,0.7,1.4]],[66,6,34,null,[0,0,0,0,0,0,0,0,0,0,0.2,0,0,0.3]],[67,0,55,105,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[68,1,36,97,[1.1,0.6,0.8,0,0.3,0.6,1.3,0.3,0,0,0,0,0,0]],[69,2,25,96,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[72,5,38,78,[0,0,0,0,0,0,0,0,0,0.4,0.6,0.9,0.6,1.1]],[73,6,56,null,[0,0,0,0,0,0,0,0,0,0,0.3,0,0,0.6]],[74,0,62,134,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[75,1,5,112,[0,0,0,0,0,0,0,0,0,0.1,0.2,0.1,0.2,0.1]],[75,1,41,103,[1.2,0.7,0.9,0,0.3,0.7,1.4,0.3,0,0,0,0,0,0]],[76,2,30,107,[0,0,0,0,0,0,0,0.1,0,0.4,0.7,0.4,0.7,0.4]],[77,3,60,103,[0,0,0,0,1.5,0,0,0,3.5,0,7,4,3,2]],[79,5,48,96,[0,0,0,0,0,0,0,0,0,0.5,0.7,1.2,0.7,1.4]],[80,6,256,91,[0,0,0,0,0.8,0,0,1.3,1.3,0,0.8,0,0,0.8]],[80,6,37,null,[0,0,0,0,0,0,0,0,0,0,0.2,0,0,0.4]],[81,0,54,92,[5,4,3.5,3.5,2.5,1.5,3,0,0,0,0,0,0,0]],[82,1,42,117,[1.3,0.7,0.9,0,0.4,0.7,1.4,0.4,0,0,0,0,0,0]]];
+const MUS=['Shoulders','Chest','Triceps','Biceps','Forearms','Upper back','Lats','Core','Lower back','Hip flexors','Glutes','Quads','Hamstrings','Calves'],DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const W=340,H=264,mr=4,mt=16,mb=18,NX=120,NY=70,N=84,f1=n=>(Math.round(n*10)/10).toString(),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function contourPath(Z, NX, NY, t, sx, sy, ox, oy) {
+  let d = '';
+  const P = (x, y) => `${f1(ox + x * sx)} ${f1(oy + y * sy)}`;
+  for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
+    const a = Z[j * NX + i], b = Z[j * NX + i + 1], cc = Z[(j + 1) * NX + i + 1], e = Z[(j + 1) * NX + i];
+    const idx = (a > t ? 8 : 0) | (b > t ? 4 : 0) | (cc > t ? 2 : 0) | (e > t ? 1 : 0);
+    if (idx === 0 || idx === 15) continue;
+    const top = () => P(i + (t - a) / (b - a), j), right = () => P(i + 1, j + (t - b) / (cc - b));
+    const bot = () => P(i + (t - e) / (cc - e), j + 1), left = () => P(i, j + (t - a) / (e - a));
+    const seg = (p, q) => { d += `M${p()}L${q()}`; };
+    switch (idx) {
+      case 1: case 14: seg(left, bot); break;
+      case 2: case 13: seg(bot, right); break;
+      case 3: case 12: seg(left, right); break;
+      case 4: case 11: seg(top, right); break;
+      case 6: case 9: seg(top, bot); break;
+      case 7: case 8: seg(top, left); break;
+      case 5: seg(top, left); seg(bot, right); break;
+      case 10: seg(top, right); seg(left, bot); break;
+      default:
+    }
+  }
+  return d;
+}
+
+const ih=H-mt-mb,sy=ih/(NY-1),halo='paint-order="stroke" stroke="var(--surf)" stroke-width="3" stroke-linejoin="round"';
+const T=(x,y,t,o='')=>`<text x="${f1(x)}" y="${f1(y)}" ${o}>${t}</text>`,fsum=(l,f)=>l.reduce((a,r)=>a+f(r),0);
+const dayName=d=>{const x=new Date();x.setDate(x.getDate()-(N-1-d));return x.toLocaleDateString(undefined,{month:'short',day:'numeric'})};
+const monthTicks=ml=>{const iw=W-ml-mr;let s='',p='';for(let d=0;d<N;d++){const x=new Date();x.setDate(x.getDate()-(N-1-d));const m=x.toLocaleDateString(undefined,{month:'short'});if(m!==p&&p&&d<N-6){const q=ml+d/(N-1)*iw;s+=`<path d="M${f1(q)} ${H-mb}v4" stroke="var(--fg)" stroke-width=".7"/>`+T(q+3,H-5,m)}p=m}return s};
+// pts: [x 0-1, y 0-1 from the top, height]. bx, by: how far each one spreads. name(x,y): a peak's label
+const draw=(id,{pts,bx,by,rows,ticks,name,read,ml})=>{const iw=W-ml-mr,sx=iw/(NX-1);
+ const Z=new Float64Array(NX*NY);let mx=0;
+ for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const x=i/(NX-1),y=j/(NY-1);let z=0;for(const [px,py,h] of pts){const a=(x-px)/bx,b=(y-py)/by;if(a*a<16&&b*b<16)z+=h*Math.exp(-.5*(a*a+b*b))}Z[j*NX+i]=z;if(z>mx)mx=z}
+ const at=(i,j)=>Z[clamp(j,0,NY-1)*NX+clamp(i,0,NX-1)];let h='',s='';
+ for(let y=mt+1;y<H-mb;y+=2.4)for(let x=ml;x<W-mr-1;x+=1.8){const i=Math.round((x-ml)/sx),j=Math.round((y-mt)/sy),k=clamp((at(i+1,j)-at(i-1,j)+at(i,j+1)-at(i,j-1))/mx*2.4+.03,0,1);if(k>.07)h+=`M${f1(x)} ${f1(y)}h${f1(.5+k*1.6)}`}
+ s=`<path d="${h}" stroke="var(--fg)" stroke-width=".75" opacity=".6"/>`;
+ for(let k=1;k<=10;k++)s+=`<path d="${contourPath(Z,NX,NY,(k/11)**1.35*mx,sx,sy,ml,mt)}" fill="none" stroke="var(--fg)" stroke-width="${k%3?.55:1.1}" opacity="${k%3?.7:.95}" stroke-linecap="round"/>`;
+ rows.forEach(([y,t])=>{s+=T(ml-5,mt+y*ih+3.2,t,'text-anchor="end"')});
+ s+=`<rect x="${ml}" y="${mt}" width="${iw}" height="${ih}" fill="none" stroke="var(--fg)" stroke-width=".8"/>`+ticks;
+ const c=[];for(let i=3;i<NX-3;i++)for(let j=1;j<NY-1;j++){const z=at(i,j);if(z>mx*.45&&z>=at(i-1,j)&&z>=at(i+1,j)&&z>=at(i,j-1)&&z>=at(i,j+1))c.push([i,j,z])}
+ c.sort((a,b)=>b[2]-a[2]);const top=[];for(const p of c){if(top.every(o=>Math.abs(o[0]-p[0])/NX>.42||Math.abs(o[1]-p[1])/NY>.12))top.push(p);if(top.length===3)break}
+ top.forEach(([i,j])=>{const x=ml+i*sx,y=mt+j*sy,r=x>W-110;s+=`<path d="M${f1(x)} ${f1(y-4)}l4 7h-8z" fill="var(--fg)" stroke="var(--surf)" stroke-width=".8"/>`+T(x+(r?-12:12),y+2.5,name(i/(NX-1),j/(NY-1)),`class="b" ${halo} text-anchor="${r?'end':'start'}"`)});
+ const el=document.getElementById(id);el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Contour map. Highest ground: ${top.map(([i,j])=>name(i/(NX-1),j/(NY-1))).join(', ')}">${s}<g class="cur"><circle r="9" fill="none" stroke="var(--ac)" stroke-width="1.5"/><circle r="2.6" fill="var(--ac)"/></g></svg><div class="wk"></div><div class="out"></div>`;
+ const go=(x,y)=>{x=clamp(x,0,1);y=clamp(y,0,1);const [t,o]=read(x,y);el.querySelector('.cur').setAttribute('transform',`translate(${f1(ml+x*iw)} ${f1(mt+y*ih)})`);el.querySelector('.wk').textContent=t;el.querySelector('.out').innerHTML=o.map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('')};
+ const g=el.querySelector('svg'),mv=e=>{const r=g.getBoundingClientRect();go(((e.clientX-r.left)/r.width*W-ml)/iw,((e.clientY-r.top)/r.height*H-mt)/ih)};
+ g.style.touchAction='none';g.addEventListener('pointerdown',mv);g.addEventListener('pointermove',e=>{if(e.buttons)mv(e)});
+ const p=top[0];go(p[0]/(NX-1),p[1]/(NY-1));
+};
+const wkOf=x=>{const e=clamp(Math.round(x*(N-1))+3,6,N-1);return[R.filter(r=>r[0]>e-7&&r[0]<=e),e]};
+const row=(y,n)=>clamp(Math.floor(y*n),0,n-1),mins=m=>m<60?`${Math.round(m)} min`:`${(m/60).toFixed(1)} h`;
+draw('a',{pts:R.map(r=>[r[0]/(N-1),(r[1]+.5)/7,Math.sqrt(Math.min(r[2],150))]),bx:.058,by:.052,rows:DAYS.map((d,i)=>[(i+.5)/7,d]),ml:27,ticks:monthTicks(27),
+ name:(x,y)=>`${DAYS[row(y,7)]}, ${dayName(Math.round(x*(N-1)))}`,
+ read:(x,y)=>{const [l,e]=wkOf(x),d=row(y,7),a=l.filter(r=>r[1]===d),all=R.filter(r=>r[1]===d);return[`${DAYS[d]}, week to ${dayName(e)}`,[[mins(fsum(a,r=>r[2])),'that day'],[mins(fsum(all,r=>r[2])/12),`usual ${DAYS[d]}`],[new Set(all.map(r=>r[0])).size+' of 12','weeks trained']]]}});
+const mp=[];R.forEach(r=>r[4].forEach((v,i)=>{if(v)mp.push([r[0]/(N-1),(i+.5)/14,v])}));
+draw('b',{pts:mp,bx:.05,by:.034,rows:MUS.map((m,i)=>[(i+.5)/14,m]),ml:62,ticks:monthTicks(62),
+ name:(x,y)=>`${MUS[row(y,14)]}, ${dayName(Math.round(x*(N-1)))}`,
+ read:(x,y)=>{const [l,e]=wkOf(x),m=row(y,14);return[`${MUS[m]}, week to ${dayName(e)}`,[[fsum(l,r=>r[4][m]).toFixed(1),'hard sets that week'],[(fsum(R,r=>r[4][m])/12).toFixed(1),'usual week']]]}});
+const Q=R.filter(r=>r[3]!=null&&r[2]<=120),L0=15,L1=120,V0=68,V1=132,len=x=>L0+x*(L1-L0),val=y=>V1-y*(V1-V0);
+draw('c',{pts:Q.map(r=>[(r[2]-L0)/(L1-L0),(V1-clamp(r[3],V0,V1))/(V1-V0),1]),bx:.05,by:.055,ml:22,rows:[80,90,100,110,120].map(v=>[(V1-v)/(V1-V0),v]),
+ ticks:[30,45,60,75,90,105].map(m=>{const x=22+(m-L0)/(L1-L0)*(W-22-mr);return `<path d="M${f1(x)} ${H-mb}v4" stroke="var(--fg)" stroke-width=".7"/>`+T(x,H-4,m+(m===105?' min':''),'text-anchor="middle"')}).join(''),
+ name:(x,y)=>`${Math.round(len(x))} min, ${Math.round(val(y))}`,
+ read:(x,y)=>{const m=len(x),v=val(y),near=Q.filter(r=>Math.abs(r[2]-m)<=8),here=near.filter(r=>Math.abs(r[3]-v)<=6);return[`About ${Math.round(m)} minutes, scoring near ${Math.round(v)}`,[[here.length,here.length===1?'session here':'sessions here'],[near.length?Math.round(fsum(near,r=>r[3])/near.length):'–','average score at this length']]]}});
+}
+</script>
+</body>
+</html>
