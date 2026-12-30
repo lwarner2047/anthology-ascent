@@ -22,7 +22,8 @@ const EX = [
   [/deadlift/, { ha: 1, gl: 1, lb: 1, ub: 0.5, la: 0.5, fo: 0.5, qu: 0.5 }],
   [/hip thrust|glute bridge/, { gl: 1, ha: 0.5 }], [/split squat|lunge|step.?up|pistol/, { qu: 1, gl: 1, ha: 0.5 }],
   [/squat/, { qu: 1, gl: 1, lb: 0.5 }],
-  [/box jump|broad jump|long jump|triple jump|depth jump|single.?leg jump|vertical|jump squat|plyo/, { qu: 0.7, gl: 0.7, ca: 0.5, ha: 0.3 }], [/pogo|jump rope|skipping|double.?under/, { ca: 0.6, fo: 0.2 }],
+  // Forward jumps: hips 46%, ankles 50% and knees 4% of the work; upward ones 40, 36 and 24 (Robertson & Fleming 1987).
+  [/broad jump|long jump|triple jump|bound/, { ca: 0.7, gl: 0.65, ha: 0.4, qu: 0.1 }], [/box jump|depth jump|single.?leg jump|vertical|jump squat|plyo/, { gl: 0.7, ca: 0.6, qu: 0.45, ha: 0.4 }], [/pogo|jump rope|skipping|double.?under/, { ca: 0.6, fo: 0.2 }],
   [/carry|farmer|suitcase/, { fo: 1, ub: 0.5, co: 0.5, gl: 0.3, ca: 0.3 }],
   [/swing/, { gl: 1, ha: 1, lb: 0.5, fo: 0.5 }], [/clean|snatch|\bjerk/, { gl: 1, ha: 0.5, qu: 0.5, ub: 1, sh: 0.5 }],
   [/slam|ball throw|med(icine)? ball/, { co: 0.5, la: 0.5, sh: 0.5, tr: 0.3 }],

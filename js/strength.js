@@ -1,13 +1,14 @@
-// MUSCLE INDEX: how strong each muscle is, 0 to 100, from everything that shows strength.
+// MUSCLE INDEX: how strong each muscle is, with 100 as average, from everything that shows strength.
 //
 // 1. One scale. Every result (a lift for your bodyweight, a hold, a jump, a sprint) is placed on the same
-//    marks: 20 beginner, 40 novice, 60 intermediate, 80 advanced, 100 elite. The marks below are this
+//    marks: 33 beginner, 67 novice, 100 average, 133 advanced, 167 elite. Average is someone who trains
+//    regularly (what lifting tables call intermediate), not the whole population. The marks below are this
 //    app's own judgment, set beside published lifting tables (Denstar, Strength Level) and, for sprints,
 //    the share of world-record speed. A shared yardstick, not a medical or research standard.
 // 2. Time. Strength keeps well: a result counts in full for 4 weeks, then fades toward 70% of itself.
 //    History counts too: a one-off is worth 90% of its mark, six sessions of the same thing 100%.
 // 3. Muscles. A result speaks fully for the muscles it mainly works and less for its helpers. The best
-//    one sets the muscle's index, and each other one closes a little of the gap to 100, so doing more
+//    one sets the muscle's index, and each other one closes a little of the gap to elite, so doing more
 //    kinds of work can only raise it.
 // 4. The heart is the one muscle that cardio feeds; steady cardio counts for nothing else here.
 //
@@ -22,7 +23,7 @@ import { vo2, vdot } from './climb.js';
 import { sportById } from './sports.js';
 
 const DAY = 86400000, HISTORY = 730;
-export const MARKS = ['Beginner', 'Novice', 'Intermediate', 'Advanced', 'Elite'];
+export const AVG = 100, STEP = AVG / 3, TOP = STEP * 5;
 export const HEART = 'he';
 export const NAMES = { ...MUSCLES, [HEART]: 'Heart' };
 
@@ -61,14 +62,14 @@ const VO2 = { men: [30, 36, 44, 52, 62], women: [26, 32, 39, 47, 56] };
 const BIKE = [18, 23, 28, 34, 40]; // km/h, steady
 const mid = (r) => (r[0] + r[1]) / 2;
 
-// A value on the shared scale: 20 at the first mark, 100 at the last, and below 20 before it.
+// A value on the shared scale: one step (33) at the first mark, 100 at the third, 167 at the last.
 export function scoreOn(v, marks) {
   if (!(v > 0)) return 0;
-  if (v < marks[0]) return (20 * v) / marks[0];
-  for (let i = 1; i < 5; i++) if (v < marks[i]) return 20 * (i + (v - marks[i - 1]) / (marks[i] - marks[i - 1]));
-  return 100;
+  if (v < marks[0]) return (STEP * v) / marks[0];
+  for (let i = 1; i < 5; i++) if (v < marks[i]) return STEP * (i + (v - marks[i - 1]) / (marks[i] - marks[i - 1]));
+  return TOP;
 }
-export const markOf = (s) => (s < 20 ? 'Starting' : MARKS[Math.min(4, Math.floor(s / 20) - 1)]);
+export const markOf = (v, s = Math.round(v)) => (s < STEP ? 'Starting out' : s < 2 * STEP ? 'Beginner' : s < 90 ? 'Below average' : s < 110 ? 'Average' : s < 4 * STEP ? 'Above average' : s < TOP - 0.5 ? 'Advanced' : 'Elite');
 function recordTime(sport, m, who) {
   const T = RECORDS[sport], j = who === 'women' ? 2 : 1; let i = 0;
   while (i < T.length - 2 && m > T[i + 1][0]) i++;
@@ -96,16 +97,21 @@ function setScore(name, s, by, kg, who) {
 }
 
 // Every result: one per exercise (or rep distance, or kind of cardio) per session.
-// { key, name, ms, id, s: 0 to 100, trust, map: muscle links, set | rep | cardio: what it was }
+// { key, name, ms, id, s: its score, trust, map: muscle links, set | rep | cardio: what it was }
 export function resultsOf(workouts, profile) {
   const kg = profile.bodyKg, who = profile.standards, own = profile.muscles || {}, out = [];
   const hrMax = Math.max(Number(profile.maxHr) || 190, ...workouts.filter((w) => w.sport === 'run').map((w) => (w.avgHr || 0) + 6)), hrRest = Number(profile.restHr) || 60;
   for (const w of workouts) {
     const best = new Map(), put = (key, r) => { const h = best.get(key); if (!h || r.s > h.s) best.set(key, { key, ms: w.startMs, id: w.id, ...r }); };
     for (const e of w.exercises || []) {
-      const map = musclesOf(e.name, own); if (!map) continue;
       const by = byOf(e);
-      for (const s of e.sets || []) if (isMain(s)) { const r = setScore(e.name, s, by, kg, who); if (r) put(liftKey(e.name), { name: e.name.trim(), ...r, map, set: s, by }); }
+      for (const s of e.sets || []) {
+        if (!isMain(s)) continue;
+        // a "box jump" of 7 feet was a jump forward, not up
+        const name = by === 'dist' && s.m > 1.65 && /box jump/i.test(e.name) ? 'Broad jump' : e.name.trim(), raw = musclesOf(name, own), r = raw && setScore(name, s, by, kg, who); if (!r) continue;
+        const main = Math.max(...Object.values(raw)); // links are next to the muscle it works most
+        put(liftKey(name), { name, ...r, map: Object.fromEntries(Object.entries(raw).map(([m, c]) => [m, c / main])), set: s, by });
+      }
     }
     const sp = w.sport === 'sprint' ? 'run' : w.sport, reps = Array.isArray(w.laps) ? w.laps.filter((l) => isMain(l)) : [];
     if (w.repM > 0 && w.repSec > 0) reps.push({ m: w.repM, sec: w.repSec });
@@ -131,7 +137,7 @@ export function resultsOf(workouts, profile) {
 }
 
 const keep = (ms, now, heart) => { const d = (now - ms) / DAY, [full, floor, tau] = heart ? [14, 0.55, 90] : [28, 0.7, 180]; return d <= full ? 1 : floor + (1 - floor) * Math.exp(-(d - full) / tau); };
-const link = (c) => 0.55 + 0.45 * Math.min(1, c);
+const link = (c) => Math.sqrt(Math.min(1, c)); // a half helper speaks for 71%, a tenth for 32%
 
 // Every muscle on one date. { id: { index, from: [{ r: the result, n: sessions, now: what it's worth today, v: for this muscle }] } }
 export function indexAt(results, now = Date.now()) {
@@ -145,11 +151,11 @@ export function indexAt(results, now = Date.now()) {
   const out = Object.fromEntries(Object.keys(NAMES).map((k) => [k, { index: null, from: [] }]));
   for (const x of ex.values()) {
     const worth = x.best * (0.88 + 0.02 * Math.min(6, x.n)) * x.r.trust;
-    for (const m in x.r.map) if (x.r.map[m] >= 0.3) out[m].from.push({ r: x.r, n: x.n, now: worth, v: worth * link(x.r.map[m]) });
+    for (const m in x.r.map) if (x.r.map[m] >= 0.1) out[m].from.push({ r: x.r, n: x.n, now: worth, v: worth * link(x.r.map[m]) });
   }
   for (const k in out) {
     const l = out[k].from.sort((a, b) => b.v - a.v); if (!l.length) continue;
-    out[k].index = l.slice(1).reduce((i, x) => i + (100 - i) * 0.06 * (x.v / 100), l[0].v);
+    out[k].index = l.slice(1).reduce((i, x) => i + (TOP - i) * 0.06 * (x.v / TOP), l[0].v);
   }
   return out;
 }

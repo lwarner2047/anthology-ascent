@@ -161,18 +161,18 @@ function bodyData() {
 }
 
 function bodyView() {
-  const top = `<h1 class="sr-only">Body</h1><section class="sec" style="margin-top:12px">`, ctx = 'Strength <b>0–100</b>';
+  const top = `<h1 class="sr-only">Body</h1><section class="sec" style="margin-top:12px">`, ctx = '<b>100</b> = average';
   if (!(state.profile.bodyKg > 0) || !bodyWho()) return { ctx, html: `${top}${lab('Muscle index', 1)}<h2 class="hd">How strong you are.</h2><p class="sub">One number for every muscle, from your lifts, sprints, jumps and holds, and one for your heart.</p>
     <form class="form card" id="bwForm"><p style="margin:0">Lifts are judged for your size, so this needs your bodyweight first.</p>
     <div class="grid2"><div class="field"><label class="lb" for="bwKg">Bodyweight (${wUnit()})</label><input id="bwKg" name="body" inputmode="decimal" value="${kgField(state.profile.bodyKg)}"></div><div class="field"><label class="lb" for="bwWho">Compare with</label><select id="bwWho" name="who">${whoOptions(bodyWho())}</select></div></div>
     <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save</button></div></form></section>` };
   const { I, U, past, months, unknown } = bodyData(), has = Object.keys(M.MUSCLES).filter((k) => I[k].index != null), all = S.averageOf(I, Object.keys(S.NAMES));
   if (all == null) return { ctx, html: `${top}${lab('Muscle index', 1)}<h2 class="hd">How strong you are.</h2>${empty('Nothing to judge yet', 'Log a lift, a hold, a jump, a timed sprint or a run and your muscles get a number.')}</section>` };
-  const v = (k) => I[k].index ?? 0, n = (x) => (x == null ? '–' : Math.round(x)), F = S.averageOf(I, M.FRONT), B = S.averageOf(I, M.BACK), was = S.averageOf(past[8], Object.keys(S.NAMES));
+  const pos = (x) => (x / S.TOP) * 100, v = (k) => I[k].index ?? 0, n = (x) => (x == null ? '–' : Math.round(x)), F = S.averageOf(I, M.FRONT), B = S.averageOf(I, M.BACK), was = S.averageOf(past[8], Object.keys(S.NAMES));
   // the hills show differences between muscles, so the ground starts a little under the weakest
-  const vals = has.map(v), lo = Math.min(...vals) - 12, hi = Math.max(...vals, lo + 30), high = Object.fromEntries(Object.keys(M.MUSCLES).map((k) => [k, I[k].index == null ? 0 : (v(k) - lo) / (hi - lo)])), named = Object.fromEntries(Object.entries(M.MUSCLES).map(([k, name]) => [k, `${name} ${n(I[k].index)}`]));
+  const vals = has.map(v), lo = Math.min(...vals) - 20, hi = Math.max(...vals, lo + 50), high = Object.fromEntries(Object.keys(M.MUSCLES).map((k) => [k, I[k].index == null ? 0 : (v(k) - lo) / (hi - lo)])), named = Object.fromEntries(Object.entries(M.MUSCLES).map(([k, name]) => [k, `${name} ${n(I[k].index)}`]));
   const rank = [...has].sort((a, b) => v(b) - v(a)), weak = rank.slice(-2).reverse(), idle = has.filter((k) => U[k].up < 20).length;
-  const row = (k) => `<button type="button" class="mus" data-act="muscle" data-id="${k}" aria-label="${S.NAMES[k]}, index ${n(I[k].index)}, upkeep ${n(U[k].up)}"><span>${S.NAMES[k]}</span><span class="mb"><i style="width:${v(k)}%"></i><em style="width:${U[k].up}%"></em>${[20, 40, 60, 80].map((x) => `<u style="left:${x}%"></u>`).join('')}</span><b>${n(I[k].index)}</b></button>`;
+  const row = (k) => `<button type="button" class="mus" data-act="muscle" data-id="${k}" aria-label="${S.NAMES[k]}, index ${n(I[k].index)}, upkeep ${n(U[k].up)}"><span>${S.NAMES[k]}</span><span class="mb"><i style="width:${pos(v(k))}%"></i><em style="width:${pos(U[k].up)}%"></em>${[50, 100, 150].map((x) => `<u${x === 100 ? ' class="avg"' : ''} style="left:${pos(x)}%"></u>`).join('')}</span><b>${n(I[k].index)}</b></button>`;
   const group = (t, ids) => `<div class="lb ink" style="margin-top:14px">${t}</div>${[...ids].sort((a, b) => v(b) - v(a)).map(row).join('')}`;
   const line = (name, ids, color) => ({ name, color, v: past.map((P) => S.averageOf(P, ids)) }), lines = [line('Front', M.FRONT, 'var(--fg)'), line('Back', M.BACK, 'var(--f2)'), line('Heart', [S.HEART], 'var(--f1)')];
   const mon = months.map((t) => new Date(t)), ex = new Map();
@@ -182,14 +182,14 @@ function bodyView() {
   const html = `${top}${lab('Muscle index', 1)}<h2 class="hd">How strong you are.</h2>
     <div class="bix"><div><b>${n(all)}</b><span>${S.markOf(all)}${was == null ? '' : `, ${n(all) === n(was) ? 'level with' : `${signed(n(all) - n(was))} on`} 3 months ago`}</span></div><dl><div><dt>Front</dt><dd>${n(F)}</dd></div><div><dt>Back</dt><dd>${n(B)}</dd></div><div><dt>Heart</dt><dd>${n(I[S.HEART].index)}</dd></div></dl></div>
     ${has.length ? `<div class="card"><div class="maps">${charts.bodyMap(M.FRONT, named, high, 'Front')}${charts.bodyMap(M.BACK, named, high, 'Back')}</div></div>
-    <p class="why">Front and back from above. Higher ground is stronger. ${S.NAMES[rank[0]]} lead${rank[0] === 'ch' || rank[0] === 'co' || rank[0] === 'ub' || rank[0] === 'lb' ? 's' : ''}; ${low1(S.NAMES[weak[0]])}${weak[1] && weak[1] !== rank[0] ? ` and ${low1(S.NAMES[weak[1]])}` : ''} have the most room.</p>` : ''}</section>
+    <p class="why">Front and back from above. Higher ground is stronger, and 100 is average for someone who trains. ${S.NAMES[rank[0]]} lead${rank[0] === 'ch' || rank[0] === 'co' || rank[0] === 'ub' || rank[0] === 'lb' ? 's' : ''}; ${low1(S.NAMES[weak[0]])}${weak[1] && weak[1] !== rank[0] ? ` and ${low1(S.NAMES[weak[1]])}` : ''} have the most room.</p>` : ''}</section>
   ${sec(2, 'Tap one to see why', 'Every muscle.', '', `<div class="card"><div class="mkey"><span><i style="height:8px"></i>Index, how strong</span><span><i class="thin"></i>Upkeep, recent work</span></div>
     ${I[S.HEART].index == null ? '' : group('Heart', [S.HEART])}${group('Front', M.FRONT.filter((k) => I[k].index != null))}${group('Back', M.BACK.filter((k) => I[k].index != null))}
-    <div class="levs">${[20, 40, 60, 80, 100].map((x) => `<span style="left:${x}%">${x}</span>`).join('')}</div>
+    <div class="levs">${[50, 100, 150].map((x) => `<span style="left:${pos(x)}%">${x}</span>`).join('')}</div>
     ${unknown.length ? `<div class="btns" style="margin-top:10px">${unknown.slice(0, 4).map((x) => `<button type="button" class="btn" data-act="mus-set" data-name="${esc(x)}">What does ${esc(x)} work?</button>`).join('')}</div>` : ''}</div>
     ${idle ? `<p class="why">${idle === has.length ? 'Every muscle has' : `${idle} muscle${idle === 1 ? ' has' : 's have'}`} low upkeep, so ${idle === 1 ? 'its' : 'their'} index is drifting down. A few hard sets bring it back.</p>` : ''}`)}
   ${sec(3, 'Last 12 months', 'How it has moved.', '', `<div class="card ixl">${charts.indexLines(lines, mon.map((m) => m.toLocaleDateString(undefined, { month: 'short' })[0]))}${tapLine('Tap a month to read it.')}</div>`)}
-  ${sec(4, 'One scale for everything', 'Your results.', 'Your best of each, on the same 0 to 100: 20 beginner, 40 novice, 60 intermediate, 80 advanced, 100 elite.', `<table class="tb res"><tbody>${list.slice(0, 6).map(tr).join('')}</tbody></table>${list.length > 6 ? `<details class="more-d"><summary>${list.length - 6} more</summary><table class="tb res"><tbody>${list.slice(6).map(tr).join('')}</tbody></table></details>` : ''}
+  ${sec(4, 'One scale for everything', 'Your results.', 'Your best of each. 100 is average for someone who trains regularly, 133 is advanced and 167 is elite.', `<table class="tb res"><tbody>${list.slice(0, 6).map(tr).join('')}</tbody></table>${list.length > 6 ? `<details class="more-d"><summary>${list.length - 6} more</summary><table class="tb res"><tbody>${list.slice(6).map(tr).join('')}</tbody></table></details>` : ''}
     <p class="why">These are the scores on the day. A muscle’s index then allows for how long ago each was, how often you’ve done it and how directly it works that muscle. The marks are this app’s own judgment, a yardstick rather than a medical standard.</p>`)}`;
   return { html, ctx };
 }
@@ -207,7 +207,7 @@ async function saveBody(form) {
 }
 function muscleSheet(id) {
   const { I, U } = bodyData(), m = I[id]; if (!m || m.index == null) return;
-  const heart = id === S.HEART, u = U[id], line = (x) => `<button type="button" class="msrc" data-act="open" data-id="${esc(x.r.id)}"><span>${esc(resName(x.r))}<small>${esc(resText(x.r))}, ${ago(x.r.ms)}${x.n > 1 ? `. Done ${x.n} times` : ''}</small></span><b>${Math.round(x.v)}</b><i style="width:${Math.max(2, x.v)}%"></i></button>`;
+  const heart = id === S.HEART, u = U[id], line = (x) => `<button type="button" class="msrc" data-act="open" data-id="${esc(x.r.id)}"><span>${esc(resName(x.r))}<small>${esc(resText(x.r))}, ${ago(x.r.ms)}${x.n > 1 ? `. Done ${x.n} times` : ''}</small></span><b>${Math.round(x.v)}</b><i style="width:${Math.max(2, (x.v / S.TOP) * 100)}%"></i></button>`;
   openSheet(`<div class="sheet-top"><span class="lb ink">Muscle index</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
   <h2>${S.NAMES[id]} ${Math.round(m.index)}</h2>
   <p class="why">${S.markOf(m.index)}. ${esc(resName(m.from[0].r))} sets it${m.from.length > 1 ? `, and ${m.from.length - 1} other${m.from.length === 2 ? ' adds' : 's add'} ${Math.round(m.index) - Math.round(m.from[0].v)}` : ''}.</p>

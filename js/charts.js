@@ -214,15 +214,15 @@ export function bodyMap(ids, names, val, side) {
   let s = '';
   for (let q = 1; q <= 15; q++) { const d = contourPath(Z, NX, NY, q * 0.075, st, st, 0, 0); if (d) s += `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${q % 5 ? 0.6 : 1.3}" opacity="${q < 2 ? 0.45 : 0.9}"/>`; }
   s += `<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" fill="none" stroke="currentColor" stroke-width=".8"/>`;
-  s += ids.map((k) => T(LABEL_X[k] || 84, HILLS[k][0][1] + (k === top && val[k] > 0 ? 15 : 3), names[k], { a: 'middle', c: 'tb', halo: 1 })).join('');
+  s += ids.map((k) => T(LABEL_X[k] || 84, HILLS[k][0][1] + (k === top && val[k] > 0 && Math.abs((LABEL_X[k] || 84) - HILLS[k][0][0]) < 30 ? 15 : 3), names[k], { a: 'middle', c: 'tb', halo: 1 })).join('');
   if (val[top] > 0) { const [x, y] = HILLS[top][0]; s += `<path d="M${x - 4} ${y + 3}l4 -7l4 7z" fill="currentColor" stroke="var(--pa)" stroke-width=".7"/>`; }
   return svg(W, H, s, `${side} of the body from above. ${val[top] > 0 ? `Strongest: ${names[top]}` : 'Nothing yet'}`);
 }
 
 // The index over the last 12 months. lines: [{ name, color, v: [12 numbers or null] }], months: their first letters.
 export function indexLines(lines, months) {
-  const W = 320, H = 178, x0 = 20, x1 = 262, y0 = 10, y1 = 152, X = (i) => x0 + (i / (months.length - 1)) * (x1 - x0), Y = (v) => y1 - (v / 100) * (y1 - y0);
-  let s = [20, 40, 60, 80, 100].map((v) => L(x0, Y(v), x1, Y(v), 'stroke="var(--line2)" stroke-width=".8"') + T(x0 - 5, Y(v) + 3, v, { a: 'end' })).join('') + L(x0, y1, x1, y1, 'stroke="currentColor" stroke-width=".7"');
+  const W = 320, H = 178, x0 = 20, x1 = 262, y0 = 10, y1 = 152, X = (i) => x0 + (i / (months.length - 1)) * (x1 - x0), Y = (v) => y1 - (v / 167) * (y1 - y0);
+  let s = [50, 100, 150].map((v) => L(x0, Y(v), x1, Y(v), v === 100 ? 'stroke="var(--mu)" stroke-width=".9"' : 'stroke="var(--line2)" stroke-width=".8"') + T(x0 - 5, Y(v) + 3, v, { a: 'end' })).join('') + L(x0, y1, x1, y1, 'stroke="currentColor" stroke-width=".7"');
   s += months.map((m, i) => T(X(i), H - 12, m, { a: 'middle' })).join('');
   const ends = lines.map((l) => ({ l, y: Y(l.v[l.v.length - 1] ?? 0) })).filter((e) => e.l.v[e.l.v.length - 1] != null).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 13); // names never sit on each other
