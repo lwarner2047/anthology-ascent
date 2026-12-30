@@ -1,6 +1,6 @@
 // Anthology Ascent: pages, sheets and events.
 import * as store from './store.js';
-import { SPORTS, sportById, MODES } from './sports.js';
+import { SPORTS, CORE, sportById, MODES } from './sports.js';
 import { scoreAll, MIN_N, ALIKE_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
 import { fmtRace, parseRace } from './climb.js';
 import * as G from './goals.js';
@@ -14,9 +14,11 @@ import { createLive } from './live.js';
 import { pickerHtml, allNames, defaultGroup } from './exercises.js';
 import { typeBtn, typeMenu, typeField, setLabels, fillSets, isMain, typeName, grip, sortable, moveItem, workSplit } from './sets.js';
 import * as R from './reps.js';
+import * as X from './measure.js';
 import { testOf } from './scale.js';
 import { workings, splitHtml } from './workings.js';
 import * as M from './muscles.js';
+import { readJournal, matchJournal } from './journal.js';
 import { toFinish, guessIntention, withIntention, detailNeed, NEED_LABEL } from './inbox.js';
 import {
   setUnits, esc, distUnit, wUnit, kgTo, toKg, fmtW, upUnit, upTo, fromUp, perUnit, signed, fmtDuration, fmtClock, fmtDist, fmtPace,
@@ -139,7 +141,7 @@ function homeView() {
 // What each muscle gets in an average week, and whether you're getting stronger.
 const bodyData = () => ({ W: M.muscleMonth(state.workouts, state.profile.muscles), grow: M.growthOf(state.workouts, scores(), state.profile.muscles) });
 const pctTxt = (v) => (Math.abs(v) < 0.75 ? 'Level' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`);
-const growVal = (x, v) => (x.kind === 'lift' ? fmtW(v) : x.kind === 'reps' ? `${Math.round(v)} reps` : x.kind === 'rep' ? R.fmtRep(x.m / v) : '');
+const growVal = (x, v) => (x.kind === 'lift' ? fmtW(v) : x.kind === 'reps' ? `${Math.round(v)} reps` : x.kind === 'rep' ? R.fmtRep(x.m / v) : x.group?.endsWith(':kg') ? 'load × ' + (x.kind === 'time' ? 'time' : 'distance') : X.byOf({ by: x.kind }) ? X.fmtVal(v, x.kind) : '');
 const growName = (x) => (x.kind === 'rep' ? `${x.name} ${R.repDist(x.m)}` : x.name);
 const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 const low1 = (s) => s.toLowerCase(), cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -167,7 +169,7 @@ function bodyReading({ W, grow }) {
 function bodyView() {
   const B = bodyData(), { W, grow } = B, any = W.rows.some((r) => r.total > 0.05);
   if (!any) return { ctx: 'Body', html: `<h1 class="sr-only">Body</h1><section class="sec" style="margin-top:12px">${lab('Body', 1)}<h2 class="hd">Where you stand.</h2>${empty('Nothing in 28 days', 'Log a session and its muscles show up here.')}</section>` };
-  const lifts = grow.filter((x) => x.kind === 'lift' || x.kind === 'reps').map((x) => x.pct).sort((a, b) => a - b);
+  const lifts = grow.filter((x) => ['lift', 'reps', 'time', 'dist'].includes(x.kind)).map((x) => x.pct).sort((a, b) => a - b);
   const strength = lifts.length ? (lifts[(lifts.length - 1) >> 1] + lifts[lifts.length >> 1]) / 2 : null;
   const used = M.FAMILIES.map((f, i) => [f, i]).filter(([, i]) => W.rows.some((r) => r.fam[i] > 0));
   const from = stats.dayStart(Date.now()) - 27 * DAY;
@@ -266,6 +268,10 @@ function finishOne(id) {
   f.addEventListener('submit', onFinSubmit);
 }
 
+// Against par: 3 over, 2 under (-2), or E.
+const parField = (d) => `<div class="field"><label class="lb" for="fPar">Score against par</label><input id="fPar" data-k="toPar" inputmode="text" autocomplete="off" placeholder="+4, -2 or E" value="${Number.isFinite(d.golf?.toPar) ? (d.golf.toPar > 0 ? `+${d.golf.toPar}` : d.golf.toPar || 'E') : ''}"></div>`;
+const parsePar = (v) => { const t = String(v).trim().replace('−', '-'); return /^e/i.test(t) ? 0 : /^[+-]?\d+$/.test(t) ? +t : null; };
+const noGolf = (g) => !(g.score > 0) && !Number.isFinite(g.toPar);
 function renderFinish() {
   const { d, askInt, guess } = state.fin, sp = sportById(d.sport);
   let body = '';
@@ -281,6 +287,7 @@ function renderFinish() {
   if (need === 'dist') body += field('dist', `Distance (${dUnit})`, d.distanceM ? (sp.dist === 'm' ? Math.round(d.distanceM) : +(d.distanceM / perUnit()).toFixed(2)) : '');
   if (need === 'games') body += `<div class="grid2">${field('won', 'Games won', d.games?.won, 'numeric')}${field('lost', 'Games lost', d.games?.lost, 'numeric')}</div>`;
   if (need === 'golf') body += `<div class="grid3">${field('gScore', 'Score', d.golf?.score, 'numeric')}${field('gRating', 'Course rating', d.golf?.rating)}${field('gSlope', 'Slope', d.golf?.slope, 'numeric')}</div><span class="hint">Rating and slope are on the scorecard; they make different courses comparable.</span>`;
+  if (need === 'par') body += parField(d);
   if (need === 'rating') body += `<fieldset><legend class="lb">How well did you play?</legend><div class="scale">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-act="fin-perf" data-n="${n}" aria-pressed="${d.perf === n}">${n}</button>`).join('')}</div></fieldset>`;
   if (need === 'mixed') body += `<fieldset><legend class="lb">Score it as</legend><div class="chips" style="margin-top:2px">${[['endurance', 'Endurance'], ['speed', 'Speed']].map(([k, n]) => `<button type="button" class="chip" data-act="fin-mode" data-k="${k}">${n}</button>`).join('')}</div><span class="hint">A run/walk mix can’t be compared on pace per heartbeat.</span></fieldset>`;
   if (need === 'sets') body += `<p class="note" style="margin:0">${d.notes ? `${esc(d.notes)}\n` : ''}Sets are added in the full log.</p><div class="btns" style="margin-top:0"><button class="btn" type="button" data-act="fin-full">Add sets</button></div>`;
@@ -307,7 +314,7 @@ async function onFinSubmit(e) {
   err.textContent = '';
   const w = { ...d };
   if (w.games && !(w.games.won > 0 || w.games.lost > 0)) w.games = null;
-  if (w.golf && !(w.golf.score > 0)) w.golf = null;
+  if (w.golf && noGolf(w.golf)) w.golf = null;
   if (w.repM > 0 && !(w.repSec > 0)) return (err.textContent = 'Add the rep’s time too.');
   if (w.repSec > 0 && !(w.repM > 0)) return (err.textContent = 'Add the rep’s distance too.');
   try { await store.saveWorkout(w); invalidate(); finishDone(id, 'Saved'); }
@@ -387,6 +394,7 @@ const tplGroups = (act) => KINDS.map((k) => [k, sortedTemplates().filter((t) => 
   .map(([k, a]) => `<div class="group"><b>${k.name}</b><span>${a.length}</span></div><div class="list">${a.map((t) => tplLi(t, act)).join('')}</div>`).join('');
 
 function startView() {
+  const used = new Set(state.workouts.map((w) => w.sport)), near = SPORTS.filter((s) => (state.moreSports || CORE.includes(s.id) || used.has(s.id)) && s.id !== 'other');
   const now = Date.now();
   const head = `<div class="btns" style="margin:6px 0 0;justify-content:space-between"><a class="btn t" href="#/home" style="padding-left:0">${ic('close', 18)}Close</a></div>`;
   const routine = state.templates.length
@@ -394,10 +402,10 @@ function startView() {
     : `<div class="today">${lab('Your routine', 1)}<div class="tn">No workouts yet.</div><div class="tm">Write the workouts you do, with their targets, and start them from here.</div><div class="tf"><span></span><a class="btn p" href="#/routine">Write a workout</a></div></div>`;
   const html = `<h1 class="sr-only">Start a session</h1>${head}${routine}
   <section class="sec">${lab('Or start one fresh', 2)}<h2 class="hd sm">Fresh.</h2>
-    <div class="chips">${SPORTS.filter((s) => s.id !== 'other').map((s) => `<button type="button" class="chip" data-act="start-sport" data-sport="${s.id}">${ic(sportIcon(s.id, s.kind), 15)}${esc(s.name)}</button>`).join('')}</div>
+    <div class="chips">${near.map((s) => `<button type="button" class="chip" data-act="start-sport" data-sport="${s.id}">${ic(sportIcon(s.id, s.kind), 15)}${esc(s.name)}</button>`).join('')}<button type="button" class="chip" data-act="more-sports" aria-expanded="${!!state.moreSports}">${state.moreSports ? 'Fewer' : 'More'}</button></div>
     <div class="list" style="margin-top:16px">
       <button type="button" class="li" data-act="log-past"><span class="av">${ic('edit', 19)}</span><div><b>Log a past session</b><span>Type in one you’ve already done</span></div><em></em>${ic('chev', 16)}</button>
-      <button type="button" class="li" data-act="import"><span class="av">${ic('import', 19)}</span><div><b>Import from Garmin</b><span>From an Activities CSV</span></div><em></em>${ic('chev', 16)}</button>
+      <button type="button" class="li" data-act="import"><span class="av">${ic('import', 19)}</span><div><b>Import</b><span>A Garmin CSV, or a journal file</span></div><em></em>${ic('chev', 16)}</button>
     </div>
   </section>`;
   return { html, ctx: `<b>${esc(fmtDate(now))}</b>` };
@@ -714,7 +722,7 @@ function groupName(group) {
   const sp = (id) => sportById(id).name.toLowerCase();
   if (kind === 'end') return b === 'vdot' ? 'runs (by running fitness)' : `${sp(a)} sessions (endurance)`;
   if (kind === 'swim') return 'swims';
-  if (kind === 'speed') return b === 'gps' ? `${sp(a)} speed sessions (GPS)` : `${sp(a)} ${R.repDist(+b)} reps`;
+  if (kind === 'speed') return /^t\d+$/.test(b) ? `${sp(a)} sessions of ${fmtClock(+b.slice(1))} reps` : b === 'mix' ? `${sp(a)} sessions of mixed reps` : b === 'gps' ? `${sp(a)} speed sessions (GPS)` : `${sp(a)} ${R.repDist(+b)} reps`;
   if (kind === 'str') return `${a} sessions (strength)`;
   if (kind === 'sport') return `${sp(a)} sessions`;
   return 'sessions of this kind';
@@ -751,8 +759,8 @@ function detailSheet(id) {
     <table class="extable"><tbody>${s.exercises.map((e) => {
       const ex = (w.exercises || []).find((x) => x.name.trim() === e.name) || { sets: [] };
       const top = ex.sets.filter((x) => x.reps > 0 && isMain(x)).sort((a, b) => (b.kg || 0) - (a.kg || 0))[0];
-      const desc = `${e.kgRaw ? `est. 1RM ${fmtW(e.raw)}` : `${Math.round(e.raw)} reps max`}${e.volPts ? ` · volume ${signed(e.volPts)}` : ''}`;
-      return `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}<span class="lb">${MODES[e.mode].tag} · ${e.sets} set${e.sets === 1 ? '' : 's'}${e.other ? ` + ${e.other} not scored` : ''}${top ? ` · top ${top.kg ? fmtW(top.kg) : 'bw'} × ${top.reps}` : ''} · ${esc(desc)}</span></td><td>${e.fs == null ? '—' : `${e.live ? '' : '~'}${e.fs}`}</td></tr>`;
+      const desc = e.by ? `${e.best}${e.volPts ? ` · total time ${signed(e.volPts)}` : ''}` : `${e.kgRaw ? `est. 1RM ${fmtW(e.raw)}` : `${Math.round(e.raw)} reps max`}${e.volPts ? ` · volume ${signed(e.volPts)}` : ''}`;
+      return `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}<span class="lb">${MODES[e.mode].tag} · ${e.sets} set${e.sets === 1 ? '' : 's'}${e.other ? ` + ${e.other} not scored` : ''}${top && !e.by ? ` · top ${top.kg ? fmtW(top.kg) : 'bw'} × ${top.reps}` : ''} · ${esc(desc)}</span></td><td>${e.fs == null ? '—' : `${e.live ? '' : '~'}${e.fs}`}</td></tr>`;
     }).join('')}</tbody></table>
     ${s.top ? `<p class="why">Standout: ${esc(s.top.name)} ${s.top.live ? '' : '~'}${s.top.fs}. Accessories are shown but not counted.</p>` : ''}</section>` : '';
   const repList = Array.isArray(w.laps) && w.laps.length ? `<section class="sec" style="margin-top:20px">${lab('Reps · time')}${R.repTable(w.laps)}</section>` : '';
@@ -772,7 +780,7 @@ function detailSheet(id) {
     Array.isArray(w.hrZones) ? ['HR zones 1–5', w.hrZones.map((z) => `${Math.round(z / 60)}`).join(' · ') + ' min'] : null,
     w.ascentM ? ['Ascent', `${Math.round(upTo(w.ascentM))} ${upUnit()}`] : null,
     w.games ? ['Games', `${w.games.won}–${w.games.lost}`] : null,
-    w.golf ? ['Golf', `${w.golf.score}${w.golf.rating ? ` · ${w.golf.rating}/${w.golf.slope}` : ''}`] : null,
+    w.golf && Number.isFinite(w.golf.toPar) ? ['Against par', w.golf.toPar ? signed(w.golf.toPar) : 'E'] : w.golf ? ['Golf', `${w.golf.score}${w.golf.rating ? ` · ${w.golf.rating}/${w.golf.slope}` : ''}`] : null,
     w.perf ? ['Performance', `${w.perf}/10`] : null,
     s.effort?.effort != null ? ['Effort', `${s.effort.effort.toFixed(1)} · ${s.effort.from}`] : null,
     ['Load', s.load ? s.load.toLocaleString() : '–'],
@@ -788,7 +796,7 @@ function detailSheet(id) {
   <div class="field" style="margin-top:18px"><label class="lb" for="dInt">Intention: what was it for?</label><select id="dInt" data-id="${esc(w.id)}"><option value="">Not set</option>${intentionsFor(w.sport).map((i) => `<option value="${i.id}" ${i.id === intent?.id ? 'selected' : ''}>${esc(i.name)} · ${kindById(i.kind).name}</option>`).join('')}</select></div>
   <div class="kv">${stats2.map(([k, v]) => `<div><span class="lb">${k}</span>${esc(v)}</div>`).join('')}</div>
   ${w.notes ? `<p class="note">${esc(w.notes)}</p>` : ''}
-  ${w.source === 'garmin' ? '<p class="lb" style="margin-top:14px">Imported from Garmin</p>' : w.source === 'strava' ? '<p class="lb" style="margin-top:14px">Imported from Strava</p>' : w.source === 'live' ? '<p class="lb" style="margin-top:14px">Logged live</p>' : ''}
+  ${w.source === 'garmin' ? '<p class="lb" style="margin-top:14px">Imported from Garmin</p>' : w.source === 'strava' ? '<p class="lb" style="margin-top:14px">Imported from Strava</p>' : w.source === 'journal' ? '<p class="lb" style="margin-top:14px">From your journal</p>' : w.source === 'live' ? '<p class="lb" style="margin-top:14px">Logged live</p>' : ''}
   <div class="btns">${needsOf(w.id) && s.fs != null ? `<button class="btn p" type="button" data-act="fin-open" data-id="${esc(w.id)}">Finish: ${esc(needsOf(w.id).map((n) => NEED_LABEL[n]).join(', '))}</button>` : ''}<button class="btn" type="button" data-act="edit" data-id="${esc(w.id)}">${ic('edit', 16)}Edit</button><button class="btn t" type="button" data-act="delete" data-id="${esc(w.id)}">Delete</button></div>`, titleOf(w));
 }
 
@@ -806,11 +814,15 @@ function accDefault(name) {
   for (const w of [...state.workouts].sort((a, b) => b.startMs - a.startMs)) for (const e of w.exercises || []) if (normName(e.name) === n) return !!e.acc;
   return ISOLATION.test(n);
 }
-function lastSetsFor(name) {
+function lastEx(name) {
   const n = normName(name);
-  for (const w of [...state.workouts].sort((a, b) => b.startMs - a.startMs)) for (const e of w.exercises || []) if (normName(e.name) === n && e.sets?.length) return e.sets;
+  if (n) for (const w of [...state.workouts].sort((a, b) => b.startMs - a.startMs)) for (const e of w.exercises || []) if (normName(e.name) === n && e.sets?.length) return e;
   return null;
 }
+// Your last sets of an exercise, if they were counted the same way.
+function lastSetsFor(name, by = null) { const e = lastEx(name); return e && X.byOf(e) === by ? e.sets : null; }
+// What a new exercise is counted in: as last time, or a guess from its name.
+function byDefault(name) { const e = lastEx(name); return e ? X.byOf(e) : X.guessBy(name); }
 
 // Picking from the list: add the exercise (into a blank row if there is one), or take it out
 // again if no reps have been entered for it yet.
@@ -822,23 +834,40 @@ function pickExercise(list, name) {
     return;
   }
   const blank = list.findIndex((e) => !e.name.trim() && e.sets.every((s) => (s.reps === '' || s.reps == null) && (s.kg === '' || s.kg == null)));
-  const ex = { name, acc: accDefault(name), sets: [{ kg: '', reps: '', rir: '' }] };
+  const ex = { name, by: byDefault(name), acc: accDefault(name), sets: [{ kg: '', reps: '', rir: '' }] };
   if (blank >= 0) list[blank] = ex; else list.push(ex);
 }
 function pickAct(o, act, b, redraw) {
+  let rows;
   if (act === 'pick-open') o.pick = o.pick ? null : defaultGroup(exerciseNames());
   else if (act === 'pick-group') o.pick = b.dataset.k;
   else if (act === 'pick-ex') pickExercise(o.exercises, b.dataset.name);
-  else if (R.repAct(o, act, b)) { /* rows changed */ }
+  else if (act === 'ex-by') {
+    const ex = o.exercises[+b.dataset.ex]; ex.by = X.nextBy(X.byOf(ex)); ex.byTouched = true;
+    for (const x of ex.sets) { x.reps = ''; x.rir = ''; }
+  }
+  else if ((rows = R.repAct(o, act, b))) { if (rows === 'wait') return true; }
   else if (act === 'set-type') { const at = `${b.dataset.ex}:${b.dataset.set}`; o.typeAt = o.typeAt === at ? null : at; }
   else if (act === 'set-kind') { (b.dataset.ex === 'r' ? o.reps : o.exercises[+b.dataset.ex].sets)[+b.dataset.set].t = b.dataset.t; o.typeAt = null; }
   else return false;
   redraw(); return true;
 }
 
+// An exercise's rows. The third column's heading switches it between reps, time and distance.
+function setRows(ex, i, o) {
+  const by = X.byOf(ex), L = setLabels(ex.sets), what = by === 'time' ? 'time' : by === 'dist' ? 'distance' : 'reps';
+  return `<div class="sethead${by ? ' by' : ''}"><span>#</span><span>${wUnit()}</span><button type="button" class="unit" data-act="ex-by" data-ex="${i}" aria-label="Counted in ${what}. Switch between reps, time and distance">${X.byLabel(by)} ⇄</button>${by ? '' : '<span>RIR</span>'}<span></span></div>
+      ${ex.sets.map((s, j) => `<div class="setrow${by ? ' by' : ''}">${typeBtn('data-act', i, j, L[j], s, o.typeAt === `${i}:${j}`)}
+        <input data-ex="${i}" data-set="${j}" data-k="kg" inputmode="decimal" value="${s.kg ?? ''}" aria-label="Set ${j + 1} weight">
+        <input data-ex="${i}" data-set="${j}" data-k="reps" inputmode="${by === 'dist' ? 'text' : by ? 'decimal' : 'numeric'}" value="${esc(s.reps ?? '')}" placeholder="${by === 'time' ? '45' : by === 'dist' ? (wUnit() === 'lb' ? "7'10" : '2.4') : ''}" aria-label="Set ${j + 1} ${what}">
+        ${by ? '' : `<input data-ex="${i}" data-set="${j}" data-k="rir" inputmode="numeric" value="${s.rir ?? ''}" aria-label="Set ${j + 1} reps in reserve">`}
+        <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>${o.typeAt === `${i}:${j}` ? typeMenu('data-act', i, j, s) : ''}`).join('')}
+      ${by === 'time' ? '<span class="hint">Seconds, or 1:10.</span>' : ''}`;
+}
+
 function draftFrom(w) {
   const d = w ? JSON.parse(JSON.stringify(w)) : { sport: state.workouts[0]?.sport || 'run', startMs: Date.now() - 3600000, recovery: false };
-  d.exercises = (d.exercises || []).map((e) => ({ ...e, accTouched: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '', t: s.t })) }));
+  d.exercises = (d.exercises || []).map((e) => ({ ...e, accTouched: true, sets: e.sets.map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: X.toBox(s, X.byOf(e)), rir: s.rir ?? '', t: s.t })) }));
   const reps = R.logged(w);
   d.repU = R.repUnit(reps); d.reps = R.toRows(reps, d.repU);
   return d;
@@ -849,7 +878,8 @@ function formSheet(existing, preset) {
   state.form.existingId = existing?.id || null;
   openSheet(`<div class="sheet-top"><span class="lb ink">${existing ? 'Edit session' : 'Log a past session'}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
     <form class="form" id="wForm" novalidate><div id="wBody"></div><p class="err" id="wErr" role="alert"></p>
-    <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save</button><button class="btn t" type="button" data-act="close">Cancel</button></div></form>`, existing ? 'Edit session' : 'Log a past session');
+    <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save</button><button class="btn t" type="button" data-act="close">Cancel</button></div>
+    ${existing ? '' : '<div class="btns" style="margin-top:8px"><button class="btn t" type="submit" data-more="1" style="padding-left:0">Save and add another part</button></div><span class="hint">For a mixed day, like swim then lift. Each part is scored as what it is.</span>'}</form>`, existing ? 'Edit session' : 'Log a past session');
   renderForm();
   const f = $('#wForm');
   f.addEventListener('input', onFormInput);
@@ -859,6 +889,7 @@ function formSheet(existing, preset) {
   sortable(f, '.ex', (a, b) => { state.form.typeAt = null; moveItem(state.form.exercises, a, b); renderForm(); });
 }
 
+const HAS_LEVEL = ['bike', 'row', 'elliptical'];
 function renderForm() {
   const d = state.form, sp = sportById(d.sport);
   const cm = cardioModeOf(d);
@@ -886,7 +917,7 @@ function renderForm() {
       <div class="field"><label class="lb" for="fMax">Max HR</label><input id="fMax" data-k="maxHr" inputmode="numeric" value="${d.maxHr ?? ''}"></div></div>`;
     if (sp.eff || sp.id === 'walk') body += `<div class="grid2"><div class="field"><label class="lb" for="fUp">Ascent (${upUnit()})</label><input id="fUp" data-k="ascent" inputmode="numeric" value="${d.ascentM ? Math.round(upTo(d.ascentM)) : ''}"></div>
       <div class="field"><label class="lb" for="fMov">Moving time</label><input id="fMov" data-k="mov" inputmode="numeric" placeholder="optional" value="${d.movingSec ? fmtClock(d.movingSec) : ''}"></div></div>`;
-    if (R.hasReps(sp)) body += R.repsHtml(d, { need: speed, hint: speed ? (testOf(d) === 'held' ? 'Scored on your average main rep and how many you held it for.' : 'Scored on your fastest main rep first, then your average, over the distance you did most.') : 'This session is scored as endurance; reps are kept with it.' });
+    if (R.hasReps(sp)) body += R.repsHtml(d, { need: speed, level: HAS_LEVEL.includes(sp.id), hint: speed ? (testOf(d) === 'held' ? 'Scored on your average main rep and how many you held it for.' : 'Scored on your fastest main rep first, then your average. Each distance is compared with itself.') : 'This session is scored as endurance; reps are kept with it.' });
   }
 
   if (sp.kind === 'lift') {
@@ -894,12 +925,7 @@ function renderForm() {
     if (d.pick === undefined) d.pick = exs.some((e) => e.name.trim()) ? null : defaultGroup(exerciseNames());
     body += `<fieldset><legend class="lb">Exercises · weight in ${wUnit()} · RIR = reps left in the tank</legend><div class="form" style="margin:4px 0 0">${exs.map((ex, i) => `
       <div class="ex"><div class="ex-top">${grip(ex.name)}<input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">${ic('close', 16)}</button></div>
-      <div class="sethead"><span>#</span><span>${wUnit()}</span><span>reps</span><span>RIR</span><span></span></div>
-      ${ex.sets.map((s, j) => `<div class="setrow">${typeBtn('data-act', i, j, setLabels(ex.sets)[j], s, d.typeAt === `${i}:${j}`)}
-        <input data-ex="${i}" data-set="${j}" data-k="kg" inputmode="decimal" value="${s.kg ?? ''}" aria-label="Set ${j + 1} weight">
-        <input data-ex="${i}" data-set="${j}" data-k="reps" inputmode="numeric" value="${s.reps ?? ''}" aria-label="Set ${j + 1} reps">
-        <input data-ex="${i}" data-set="${j}" data-k="rir" inputmode="numeric" value="${s.rir ?? ''}" aria-label="Set ${j + 1} reps in reserve">
-        <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>${d.typeAt === `${i}:${j}` ? typeMenu('data-act', i, j, s) : ''}`).join('')}
+      ${setRows(ex, i, d)}
       <button type="button" class="addline" data-act="set-add" data-ex="${i}">+ set</button></div>`).join('')}
       <button type="button" class="addline" data-act="ex-add">+ exercise</button><button type="button" class="addline" data-act="pick-open">${d.pick ? '− hide the list' : '+ from the list'}</button>${d.pick ? pickerHtml({ group: d.pick, yours: exerciseNames(), chosen: d.exercises.map((e) => e.name) }) : ''}</div></fieldset>
       <fieldset id="accBox"></fieldset>
@@ -907,8 +933,9 @@ function renderForm() {
   }
 
   if (sp.outcome === 'games') body += `<div class="grid2"><div class="field"><label class="lb" for="fWon">Games won</label><input id="fWon" data-k="won" inputmode="numeric" value="${d.games?.won ?? ''}"></div><div class="field"><label class="lb" for="fLost">Games lost</label><input id="fLost" data-k="lost" inputmode="numeric" value="${d.games?.lost ?? ''}"></div></div>`;
+  if (sp.outcome === 'par') body += parField(d);
   if (sp.outcome === 'golf') body += `<div class="grid3"><div class="field"><label class="lb" for="fScore">Score</label><input id="fScore" data-k="gScore" inputmode="numeric" value="${d.golf?.score ?? ''}"></div><div class="field"><label class="lb" for="fRating">Course rating</label><input id="fRating" data-k="gRating" inputmode="decimal" value="${d.golf?.rating ?? ''}"></div><div class="field"><label class="lb" for="fSlope">Slope</label><input id="fSlope" data-k="gSlope" inputmode="numeric" value="${d.golf?.slope ?? ''}"></div></div><span class="hint">Rating and slope are on the scorecard; they make different courses comparable.</span>`;
-  if (sp.outcome === 'rating' || (sp.kind === 'sport' && sp.outcome !== 'golf')) body += `<fieldset><legend class="lb">How well did you play? ${sp.outcome === 'games' ? '(optional if you have games)' : ''}</legend><div class="scale">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-act="perf" data-n="${n}" aria-pressed="${d.perf === n}">${n}</button>`).join('')}</div></fieldset>`;
+  if (sp.outcome === 'rating' || (sp.kind === 'sport' && !['golf', 'par'].includes(sp.outcome))) body += `<fieldset><legend class="lb">How well did you play? ${sp.outcome === 'games' ? '(optional if you have games)' : ''}</legend><div class="scale">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-act="perf" data-n="${n}" aria-pressed="${d.perf === n}">${n}</button>`).join('')}</div></fieldset>`;
 
   body += `<fieldset><legend class="lb">Effort: how hard was it? (for load, optional)</legend><div class="scale">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-act="rpe" data-n="${n}" aria-pressed="${d.rpe === n}">${n}</button>`).join('')}</div></fieldset>
   <label class="toggle"><input type="checkbox" data-k="recovery" ${d.recovery ? 'checked' : ''}><span>Recovery session<br><span class="hint">Counts toward load, but isn’t scored and stays out of your baselines.</span></span></label>
@@ -927,6 +954,8 @@ function renderAcc() {
 
 function setIn(d, el) {
   const k = el.dataset.k, v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.bulk) { d.bulk[el.dataset.bulk] = v; return; }
+  if (el.dataset.lvl) { R.setLvl(d.reps, numOr(v)); return; }
   if (el.dataset.rest) { R.setRest(d.reps, numOr(v)); return; }
   if (el.dataset.rep != null) { d.reps[+el.dataset.rep][k] = v; return; }
   if (el.dataset.ex != null) {
@@ -941,11 +970,12 @@ function setIn(d, el) {
   if (k === 'dist') { const n = numOr(v); d.distanceM = n == null ? null : sportById(d.sport).dist === 'm' ? n : n * perUnit(); return; }
   if (k === 'ascent') { const n = numOr(v); d.ascentM = n == null ? null : Math.round(fromUp(n)); return; }
   if (k === 'won' || k === 'lost') { d.games = { won: 0, lost: 0, ...(d.games || {}) }; d.games[k] = numOr(v) ?? 0; return; }
+  if (k === 'toPar') { d.golf = { toPar: parsePar(v) }; return; }
   if (k === 'gScore' || k === 'gRating' || k === 'gSlope') { d.golf = { ...(d.golf || {}) }; d.golf[{ gScore: 'score', gRating: 'rating', gSlope: 'slope' }[k]] = numOr(v); return; }
   if (['avgHr', 'maxHr', 'repM', 'repSec'].includes(k)) { d[k] = numOr(v); return; }
   d[k] = v;
 }
-function onFormInput(e) { if (e.target.dataset.k) setIn(state.form, e.target); }
+function onFormInput(e) { if (e.target.dataset.k || e.target.dataset.bulk) setIn(state.form, e.target); }
 function onFormChange(e) {
   const el = e.target;
   if (!el.dataset.k) return;
@@ -965,7 +995,9 @@ function onFormChange(e) {
   else if (el.dataset.k === 'name' && el.dataset.ex != null) {
     const ex = state.form.exercises[+el.dataset.ex];
     if (!ex.accTouched) ex.acc = accDefault(ex.name);
-    renderAcc();
+    const by = byDefault(ex.name);
+    if (!ex.byTouched && by !== X.byOf(ex) && ex.sets.every((x) => x.reps === '' || x.reps == null)) { ex.by = by; renderForm(); $(`[data-ex="${el.dataset.ex}"][data-set="0"][data-k="kg"]`)?.focus(); }
+    else renderAcc();
   }
 }
 function onFormClick(e) {
@@ -997,8 +1029,8 @@ async function onFormSubmit(e) {
   delete w.existingId;
   if (sp.kind === 'lift') {
     w.exercises = d.exercises.filter((ex) => ex.name.trim()).map((ex) => ({
-      name: ex.name.trim(), acc: !!ex.acc,
-      sets: ex.sets.filter((s) => numOr(s.reps) > 0).map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: numOr(s.reps), rir: numOr(s.rir), ...typeField(s) })),
+      name: ex.name.trim(), acc: !!ex.acc, ...X.byField(ex),
+      sets: ex.sets.map((s) => [s, X.fromBox(s.reps, X.byOf(ex))]).filter(([, v]) => v).map(([s, v]) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, rir: X.byOf(ex) ? null : numOr(s.rir), ...v, ...typeField(s) })),
     })).filter((ex) => ex.sets.length);
   } else w.exercises = null;
   if (sp.kind !== 'cardio') { w.cardioMode = null; w.repM = w.repSec = null; w.laps = null; }
@@ -1012,13 +1044,18 @@ async function onFormSubmit(e) {
   if (!intentionOf(w.sport, w.intention)) w.intention = null;
   if (w.templateId && !state.templates.some((t) => t.id === w.templateId)) w.templateId = null;
   if (sp.outcome !== 'games') w.games = null;
-  if (sp.outcome !== 'golf') w.golf = null;
+  if (!['golf', 'par'].includes(sp.outcome)) w.golf = null;
   if (sp.kind !== 'sport') w.perf = null;
   if (w.games && !(w.games.won > 0 || w.games.lost > 0)) w.games = null;
-  if (w.golf && !(w.golf.score > 0)) w.golf = null;
+  if (w.golf && noGolf(w.golf)) w.golf = null;
   if (w.avgHr && (w.avgHr < 30 || w.avgHr > 230)) return (err.textContent = 'Average heart rate looks off.');
   try {
     const id = await store.saveWorkout(w);
+    if (e.submitter?.dataset.more) {
+      invalidate(); closeSheet(); toast(`${sp.name} saved. Now the next part`);
+      const next = { ...draftFrom(null), sport: sp.kind === 'lift' ? 'run' : 'lift', title: d.title || '', startMs: Math.min(Date.now(), d.startMs + d.durationSec * 1000) };
+      setTimeout(() => formSheet(null, next), 60); return;
+    }
     closeSheet(); toast(d.existingId ? 'Session updated' : 'Logged');
     invalidate(); setTimeout(() => detailSheet(id), 60);
   } catch (ex) { console.error(ex); err.textContent = "Couldn't save. Try again."; }
@@ -1028,10 +1065,10 @@ async function onFormSubmit(e) {
 function importSheet() {
   state.imp = null;
   const hasSamples = state.workouts.some((w) => w.source === 'sample');
-  openSheet(`<div class="sheet-top"><span class="lb ink">Import from Garmin</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+  openSheet(`<div class="sheet-top"><span class="lb ink">Import</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
   <ol class="stub"><li>On connect.garmin.com open Activities → All Activities.</li><li>Click <b>Export CSV</b> (top right).</li><li>Choose that file here.</li></ol>
   <form class="form" id="impForm">
-    <div class="field"><label class="lb" for="impFile">Activities CSV</label><input id="impFile" type="file" accept=".csv,text/csv"></div>
+    <div class="field"><label class="lb" for="impFile">Garmin CSV, or a journal file</label><input id="impFile" type="file" accept=".csv,text/csv,.json,application/json"></div>
     <div class="field"><label class="lb" for="impUnit">Distances in the file are in</label><select id="impUnit"><option value="km" ${distUnit() === 'km' ? 'selected' : ''}>Kilometres</option><option value="mi" ${distUnit() === 'mi' ? 'selected' : ''}>Miles</option></select><span class="hint">Match your Garmin Connect unit setting.</span></div>
     ${store.isDemo && hasSamples ? '<label class="toggle"><input type="checkbox" id="impClear" checked><span>Remove the sample sessions and goals<br><span class="hint">So your scores compare you with you, not with demo data.</span></span></label>' : ''}
     <div id="impPreview" class="why"></div>
@@ -1040,11 +1077,19 @@ function importSheet() {
   </form>`, 'Import from Garmin');
   const f = $('#impForm');
   const parse = async () => {
-    $('#impErr').textContent = ''; $('#impPreview').textContent = ''; $('#impGo').disabled = true; state.imp = null;
+    $('#impErr').textContent = ''; $('#impPreview').textContent = ''; $('#impGo').disabled = true; state.imp = null; state.impFill = [];
     const file = $('#impFile').files[0];
     if (!file) return;
     try {
-      const { workouts, skipped } = garminToWorkouts(await file.text(), $('#impUnit').value);
+      const text = await file.text();
+      if (/^\s*\{/.test(text)) {
+        const { fresh, fill, had } = matchJournal(readJournal(text), state.workouts), n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+        state.imp = fresh; state.impFill = fill;
+        $('#impPreview').innerHTML = `Journal: ${n(fresh.length, 'session', 'sessions')} to add.${fill.length ? ` ${n(fill.length, 'session you already have gets its', 'sessions you already have get their')} missing sets, reps or notes filled in.` : ''}${had ? ` ${n(had, 'is', 'are')} already here.` : ''}`;
+        $('#impGo').disabled = !fresh.length && !fill.length;
+        return;
+      }
+      const { workouts, skipped } = garminToWorkouts(text, $('#impUnit').value);
       const have = new Set(state.workouts.map((w) => w.garminKey).filter(Boolean));
       const fresh = workouts.filter((w) => !have.has(w.garminKey));
       const by = {};
@@ -1058,15 +1103,16 @@ function importSheet() {
   $('#impUnit').addEventListener('change', parse);
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!state.imp?.length) return;
+    if (!state.imp?.length && !state.impFill.length) return;
     $('#impGo').disabled = true;
     try {
       if ($('#impClear')?.checked) await store.deleteSamples();
-      await store.saveMany(state.imp);
-      const n = state.imp.length;
+      if (state.imp.length) await store.saveMany(state.imp);
+      for (const w of state.impFill) await store.saveWorkout(w);
+      const n = state.imp.length + state.impFill.length;
       closeSheet(); location.hash = '#/home';
       // straight to what the import left to finish
-      setTimeout(() => { const left = todo().length; toast(`Imported ${n} activit${n === 1 ? 'y' : 'ies'}${left ? `. ${left} to finish` : ''}`); if (left) finishSheet(); }, 400);
+      setTimeout(() => { const left = todo().length; toast(`Imported ${n} session${n === 1 ? '' : 's'}${left ? `. ${left} to finish` : ''}`); if (left) finishSheet(); }, 400);
     } catch (ex) { console.error(ex); $('#impErr').textContent = "Couldn't import. Try again."; $('#impGo').disabled = false; }
   });
 }
@@ -1087,14 +1133,14 @@ function scoreInfoSheet() {
 }
 
 // ------------------------------------------------------------ routine sheets
-const setText = (s) => `${isMain(s) ? '' : `${typeName(s)}: `}${!(s.reps > 0) ? 'as last time' : `${s.kg ? fmtW(s.kg) : 'bw'} × ${s.reps}${s.rir != null && s.rir !== '' ? ` · RIR ${s.rir}` : ''}`}`;
+const setText = (s, by) => `${isMain(s) ? '' : `${typeName(s)}: `}${!(s.reps > 0) ? 'as last time' : `${X.shownSet(s, by)}${s.rir != null && s.rir !== '' ? ` · RIR ${s.rir}` : ''}`}`;
 
 function draftFromTemplate(t, dayMs) {
   const sp = sportById(t.sport), it = intentionOf(t.sport, t.intention);
   const durationSec = t.durationMin ? t.durationMin * 60 : null;
   const today = dayStart(Date.now());
   const startMs = dayMs != null && dayMs < today ? dayMs + 12 * 3600000 : Date.now() - (durationSec || 3600) * 1000;
-  const exercises = sp.kind === 'lift' ? (t.exercises || []).map((e) => ({ ...e, sets: e.sets?.length ? fillSets(e.sets, lastSetsFor(e.name)) : lastSetsFor(e.name) || [{ kg: '', reps: '', rir: '' }] })) : null;
+  const exercises = sp.kind === 'lift' ? (t.exercises || []).map((e) => ({ ...e, sets: e.sets?.length ? fillSets(e.sets, lastSetsFor(e.name, X.byOf(e))) : lastSetsFor(e.name, X.byOf(e)) || [{ kg: '', reps: '', rir: '' }] })) : null;
   const d = draftFrom({ sport: t.sport, title: t.name, exercises, startMs, recovery: false });
   Object.assign(d, { intention: it ? it.id : null, templateId: t.id, durationSec, notes: '' });
   if (sp.kind === 'cardio') {
@@ -1118,7 +1164,7 @@ function tplSheet(id) {
   if (!t) return;
   const sp = sportById(t.sport);
   const ex = sp.kind === 'lift' && t.exercises?.length ? `<section class="sec" style="margin-top:18px">${lab('Exercises · sets')}
-    <table class="extable"><tbody>${t.exercises.map((e) => `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}${e.sets.length ? e.sets.map((s) => `<span class="lb">${esc(setText(s))}</span>`).join('') : '<span class="lb">sets from last time</span>'}</td><td>${e.sets.length || '–'}</td></tr>`).join('')}</tbody></table></section>` : '';
+    <table class="extable"><tbody>${t.exercises.map((e) => `<tr class="${e.acc ? 'acc' : ''}"><td>${esc(e.name)}${e.acc ? ' <span class="lb">· accessory</span>' : ''}${e.sets.length ? e.sets.map((s) => `<span class="lb">${esc(setText(s, X.byOf(e)))}</span>`).join('') : '<span class="lb">sets from last time</span>'}</td><td>${e.sets.length || '–'}</td></tr>`).join('')}</tbody></table></section>` : '';
   const kv = [
     ['Sport', sp.name], ['Intention', intentText(t)], ['Kind', kindById(kindOfTemplate(t)).name],
     t.durationMin ? ['Time', `${t.durationMin} min`] : null,
@@ -1137,7 +1183,7 @@ function tplSheet(id) {
 // Template editor. Weights in the draft are in display units, like the log form.
 function tplEditSheet(existing) {
   const t = existing ? JSON.parse(JSON.stringify(existing)) : { sport: 'lift', intention: 'max', exercises: [] };
-  t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: (e.sets?.length ? e.sets : [{}]).map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: s.reps ?? '', rir: s.rir ?? '', t: s.t })) }));
+  t.exercises = (t.exercises || []).map((e) => ({ ...e, accSet: true, sets: (e.sets?.length ? e.sets : [{}]).map((s) => ({ kg: s.kg ? Math.round(kgTo(s.kg) * 10) / 10 : s.kg === 0 ? 0 : '', reps: X.toBox(s, X.byOf(e)), rir: s.rir ?? '', t: s.t })) }));
   const plan = R.planOf(existing);
   t.repU = R.repUnit(plan); t.reps = R.toRows(plan, t.repU, true);
   state.tpl = t;
@@ -1146,7 +1192,7 @@ function tplEditSheet(existing) {
     <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save workout</button><button class="btn t" type="button" data-act="close">Cancel</button></div></form>`, existing ? 'Edit workout' : 'New workout');
   renderTplForm();
   const f = $('#tForm');
-  f.addEventListener('input', (e) => { if (e.target.dataset.k) setTpl(e.target); });
+  f.addEventListener('input', (e) => { if (e.target.dataset.k || e.target.dataset.bulk) setTpl(e.target); });
   f.addEventListener('change', onTplChange);
   f.addEventListener('click', onTplClick);
   f.addEventListener('submit', onTplSubmit);
@@ -1164,18 +1210,13 @@ function renderTplForm() {
   <div class="field"><label class="lb" for="tInt">Intention</label><select id="tInt" data-k="intention">${intentionsFor(t.sport).map((i) => `<option value="${i.id}" ${i.id === t.intention ? 'selected' : ''}>${i.name}</option>`).join('')}</select><span class="hint">Counts as ${esc(kindById(it?.kind).name)}</span></div></div>
   <div class="field"><label class="lb" for="tDur">Planned time (minutes)</label><input id="tDur" data-k="durationMin" inputmode="numeric" value="${t.durationMin ?? ''}" placeholder="60"></div>`;
   if (sp.kind === 'cardio' && !speed) body += `<div class="field"><label class="lb" for="tDist">Distance (${dUnit}, optional)</label><input id="tDist" data-k="dist" inputmode="decimal" value="${distVal}"></div>`;
-  if (R.hasReps(sp)) body += R.repsHtml(t, { plan: true, need: speed });
+  if (R.hasReps(sp)) body += R.repsHtml(t, { plan: true, need: speed, level: HAS_LEVEL.includes(sp.id) });
   if (sp.kind === 'lift') {
     const exs = t.exercises.length ? t.exercises : (t.exercises = [{ name: '', acc: false, sets: [{ kg: '', reps: '', rir: '' }] }]);
     if (t.pick === undefined) t.pick = exs.some((e) => e.name.trim()) ? null : defaultGroup(exerciseNames());
     body += `<fieldset><legend class="lb">Exercises · target weight in ${wUnit()} · RIR = reps left in the tank</legend><div class="form" style="margin:4px 0 0">${exs.map((ex, i) => `
       <div class="ex"><div class="ex-top">${grip(ex.name)}<input class="exname" data-ex="${i}" data-k="name" list="exNames" placeholder="Exercise" value="${esc(ex.name)}" aria-label="Exercise ${i + 1} name"><button type="button" class="mini" data-act="ex-del" data-ex="${i}" aria-label="Remove exercise">${ic('close', 16)}</button></div>
-      <div class="sethead"><span>#</span><span>${wUnit()}</span><span>reps</span><span>RIR</span><span></span></div>
-      ${ex.sets.map((s, j) => `<div class="setrow">${typeBtn('data-act', i, j, setLabels(ex.sets)[j], s, t.typeAt === `${i}:${j}`)}
-        <input data-ex="${i}" data-set="${j}" data-k="kg" inputmode="decimal" value="${s.kg ?? ''}" aria-label="Set ${j + 1} weight">
-        <input data-ex="${i}" data-set="${j}" data-k="reps" inputmode="numeric" value="${s.reps ?? ''}" aria-label="Set ${j + 1} reps">
-        <input data-ex="${i}" data-set="${j}" data-k="rir" inputmode="numeric" value="${s.rir ?? ''}" aria-label="Set ${j + 1} reps in reserve">
-        <button type="button" class="mini" data-act="set-del" data-ex="${i}" data-set="${j}" aria-label="Remove set">${ic('close', 14)}</button></div>${t.typeAt === `${i}:${j}` ? typeMenu('data-act', i, j, s) : ''}`).join('')}
+      ${setRows(ex, i, t)}
       <button type="button" class="addline" data-act="set-add" data-ex="${i}">+ set</button>
       <label class="toggle"><input type="checkbox" data-ex="${i}" data-k="acc" ${ex.acc ? 'checked' : ''}><span>Accessory <span class="hint">(not counted in the session score)</span></span></label></div>`).join('')}
       <button type="button" class="addline" data-act="ex-add">+ exercise</button><button type="button" class="addline" data-act="pick-open">${t.pick ? '− hide the list' : '+ from the list'}</button>${t.pick ? pickerHtml({ group: t.pick, yours: exerciseNames(), chosen: t.exercises.map((e) => e.name) }) : ''}</div></fieldset>
@@ -1187,6 +1228,8 @@ function renderTplForm() {
 
 function setTpl(el) {
   const t = state.tpl, k = el.dataset.k, v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.bulk) { t.bulk[el.dataset.bulk] = v; return; }
+  if (el.dataset.lvl) { R.setLvl(t.reps, numOr(v)); return; }
   if (el.dataset.rest) { R.setRest(t.reps, numOr(v)); return; }
   if (el.dataset.rep != null) { t.reps[+el.dataset.rep][k] = v; return; }
   if (el.dataset.ex != null) {
@@ -1211,7 +1254,9 @@ function onTplChange(e) {
   } else if (el.dataset.k === 'intention') renderTplForm();
   else if (el.dataset.k === 'name' && el.dataset.ex != null) {
     const ex = t.exercises[+el.dataset.ex];
-    if (!ex.accTouched && !ex.accSet) { ex.acc = accDefault(ex.name); renderTplForm(); }
+    if (!ex.byTouched && ex.sets.every((x) => x.reps === '' || x.reps == null)) ex.by = byDefault(ex.name);
+    if (!ex.accTouched && !ex.accSet) ex.acc = accDefault(ex.name);
+    renderTplForm();
   } else if (el.dataset.k === 'acc') t.exercises[+el.dataset.ex].accSet = true;
 }
 function onTplClick(e) {
@@ -1227,10 +1272,10 @@ function onTplClick(e) {
 }
 // Every row you made is kept, so a workout planned as 4 sets starts with 4. A row without reps
 // takes them from last time. One untouched row means "same sets as last time".
-function plannedSets(rows) {
-  const blank = (s) => !(numOr(s.reps) > 0);
+function plannedSets(rows, by) {
+  const blank = (s) => !X.fromBox(s.reps, by);
   if (rows.length === 1 && blank(rows[0]) && !numOr(rows[0].kg) && isMain(rows[0])) return [];
-  return rows.map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: blank(s) ? null : numOr(s.reps), rir: numOr(s.rir), ...typeField(s) }));
+  return rows.map((s) => ({ kg: numOr(s.kg) ? Math.round(toKg(numOr(s.kg)) * 100) / 100 : 0, reps: null, ...X.fromBox(s.reps, by), rir: by ? null : numOr(s.rir), ...typeField(s) }));
 }
 async function onTplSubmit(e) {
   e.preventDefault();
@@ -1248,8 +1293,8 @@ async function onTplSubmit(e) {
   if (!out.name) return (err.textContent = 'Give the workout a name, like Upper or Long run.');
   if (sp.kind === 'lift') {
     out.exercises = t.exercises.filter((ex) => ex.name.trim()).map((ex) => ({
-      name: ex.name.trim(), acc: !!ex.acc,
-      sets: plannedSets(ex.sets),
+      name: ex.name.trim(), acc: !!ex.acc, ...X.byField(ex),
+      sets: plannedSets(ex.sets, X.byOf(ex)),
     })); // a named exercise stays even with no sets yet: it starts from last time's sets
   }
   try {
@@ -1305,7 +1350,7 @@ function setMenu(open) {
 
 // ------------------------------------------------------------ live sessions
 const live = createLive({
-  state, scores, store, toast, exerciseNames, lastSetsFor, accDefault, allScores: allFs,
+  state, scores, store, toast, exerciseNames, lastSetsFor, byDefault, parsePar, accDefault, allScores: allFs,
   done(id, openIt) { invalidate(); if (openIt) { location.hash = '#/history'; render(); setTimeout(() => detailSheet(id), 60); } else { location.hash = '#/home'; render(); } },
 });
 
@@ -1399,6 +1444,7 @@ document.addEventListener('click', async (e) => {
   }
   else if (act === 'goal-pick') { state.goalIdx = Number(el.dataset.idx); render(); }
   else if (act === 'import') importSheet();
+  else if (act === 'more-sports') { state.moreSports = !state.moreSports; render(); }
   else if (act === 'clear-samples') { await store.deleteSamples(); toast('Sample data removed'); }
   else if (act === 'reset-demo') { await store.resetDemo(); toast('Demo reset'); }
   else if (act === 'sign-out') store.signOut();

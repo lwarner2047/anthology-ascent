@@ -34,9 +34,10 @@
 
 import { sportById } from './sports.js';
 import { vdot } from './climb.js';
+import { byOf, valueOf, fmtVal } from './measure.js';
 import { isMain } from './sets.js';
-import { repDist, fmtRep, bestRep } from './reps.js';
-import { alike, cardioModeOf, mainReps, setsShare, shareOf, testOf } from './scale.js';
+import { repDist, fmtRep, bestRep, byClock } from './reps.js';
+import { alike, cardioModeOf, mainReps, setsShare, repsShare, shareOf, testOf } from './scale.js';
 
 export { cardioModeOf };
 
@@ -50,6 +51,7 @@ export const toFs = (z) => Math.round(clamp(100 + 15 * z, 55, 145));
 // spread floors: rel = share of the typical value, abs = fixed amount
 const FLOORS = {
   end: { rel: 0.03 }, swim: { rel: 0.03 }, vdot: { rel: 0.02 }, speed: { rel: 0.03 },
+  hold: { rel: 0.08 }, jump: { rel: 0.03 }, par: { abs: 2 },
   str: { rel: 0.04 }, strbw: { rel: 0.04, abs: 1 }, work: { rel: 0.08 }, games: { abs: 0.08 }, golf: { abs: 3 }, perf: { abs: 1 },
   liftsession: { abs: 0.5 },
 };
@@ -75,14 +77,28 @@ function itemsOf(w, profile) {
     const mode = cardioModeOf(w), test = testOf(w), a = shareOf(w);
     if (mode === 'mixed') return { why: 'Run/walk mix: pace per heartbeat isn’t comparable. Set it to endurance or speed to score it.' };
     if (mode === 'speed' || test === 'held') {
-      const best = bestRep(mainReps(w));
-      if (best) {
+      const best = bestRep(mainReps(w)), mains = mainReps(w).filter((r) => r.m > 0), count = (r) => mains.filter((x) => Math.round(x.m) === Math.round(r.m)).length;
+      const clock = byClock(mainReps(w));
+      if (clock) {
+        const speed = (r) => (r.m / r.sec) * 3.6, avg = clock.reduce((s, r) => s + speed(r), 0) / clock.length, sec = Math.round(clock[0].sec), held = test === 'held';
+        out.push({ group: `speed:${sp.id}:t${sec}${held ? ':held' : ''}`, floor: 'speed', mode: 'speed', test, a, raw: held ? avg * clock.length ** RIEGEL : Math.max(...clock.map(speed)), second: avg, floor2: 'speed', label: `${clock.length} × ${fmtRep(sec)}, averaging ${repDist((avg / 3.6) * sec)}` });
+      } else if (test === 'held' && mains.length >= 3 && mains.every((r) => count(r) < 3) && new Set(mains.map((r) => Math.round(r.m))).size > 2) {
+        // a ladder or pyramid: no distance is done often enough to stand for the day, so all of it counts
+        const m = mains.reduce((s, r) => s + r.m, 0), sec = mains.reduce((s, r) => s + r.sec, 0), avg = (m / sec) * 3.6;
+        out.push({ group: `speed:${sp.id}:mix:held`, floor: 'speed', mode: 'speed', test, a, raw: avg * (m / 1000) ** RIEGEL, second: avg, floor2: 'speed', label: `${mains.length} mixed reps, ${repDist(m)} in ${fmtRep(sec)}` });
+      } else if (best) {
         // the reps over the distance you did most; an older session kept only its best one
         const all = Array.isArray(w.laps) ? mainReps(w).filter((r) => Math.round(r.m) === Math.round(best.m)) : [];
         const speed = (r) => (r.m / r.sec) * 3.6, avg = all.length ? all.reduce((s, r) => s + speed(r), 0) / all.length : null;
         const avgSec = avg ? (best.m / avg) * 3.6 : null, base = { group: `speed:${sp.id}:${Math.round(best.m)}`, floor: 'speed', mode: 'speed', test, a };
         if (test === 'held' && avg) out.push({ ...base, group: `${base.group}:held`, raw: avg * all.length ** RIEGEL, second: all.length > 1 ? avg : null, floor2: 'speed', label: `${all.length} × ${repDist(best.m)}, averaging ${fmtRep(avgSec)}` });
-        else out.push({ ...base, raw: speed(best), second: all.length > 1 ? avg : null, floor2: 'speed', label: `${repDist(best.m)} in ${fmtRep(+best.sec)} · ${speed(best).toFixed(1)} km/h${all.length > 1 ? ` · averaged ${fmtRep(avgSec)}` : ''}` });
+        else out.push({ ...base, raw: speed(best), second: all.length > 1 ? avg : null, floor2: 'speed', label: `${repDist(best.m)} in ${fmtRep(+best.sec)} · ${speed(best).toFixed(1)} km/h${all.length > 1 ? ` · averaged ${fmtRep(avgSec)}` : ''}`, count: all.length || 1 });
+        // other distances the same day, each against its own past
+        if (test === 'best') for (const d of new Set(mains.map((r) => Math.round(r.m)))) {
+          if (d === Math.round(best.m)) continue;
+          const same = mains.filter((r) => Math.round(r.m) === d), fast = same.reduce((x, r) => (r.sec < x.sec ? r : x)), mean = same.reduce((s, r) => s + speed(r), 0) / same.length;
+          out.push({ group: `speed:${sp.id}:${d}`, floor: 'speed', mode: 'speed', test, a: repsShare(same), raw: speed(fast), second: same.length > 1 ? mean : null, floor2: 'speed', count: same.length, label: `${repDist(fast.m)} in ${fmtRep(+fast.sec)}${same.length > 1 ? ` · averaged ${fmtRep((fast.m / mean) * 3.6)}` : ''}` });
+        }
       } else if (w.repM > 0 && w.repSec > 0) {
         const kmh = (w.repM / w.repSec) * 3.6;
         out.push({ group: `speed:${sp.id}:${Math.round(w.repM)}`, floor: 'speed', mode, raw: kmh, label: `${repDist(w.repM)} in ${fmtRep(+w.repSec)} · ${kmh.toFixed(1)} km/h` });
@@ -117,11 +133,20 @@ function itemsOf(w, profile) {
   if (sp.kind === 'lift') {
     let unscored = false;
     for (const ex of w.exercises || []) {
-      const name = normName(ex.name);
+      const name = normName(ex.name), by = byOf(ex);
       const all = (ex.sets || []).filter((s) => s.reps > 0);
       const sets = all.filter(isMain).map((s) => ({ kg: Number(s.kg) || 0, reps: Number(s.reps) || 0, rir: s.rir === '' || s.rir == null ? null : Number(s.rir) }));
       if (all.length && !sets.length) unscored = true;
       if (!name || !sets.length) continue;
+      if (by) {
+        // a hold on its longest set and its total time; a jump or throw on its furthest only
+        const mine = (ex.sets || []).filter((s) => s.reps > 0 && isMain(s) && valueOf(s, by) > 0), load = mine.some((s) => s.kg > 0), v = (s) => valueOf(s, by) * (load ? Number(s.kg) || 0 : 1);
+        if (!mine.length) continue;
+        const top = Math.max(...mine.map(v)), best = mine.find((s) => v(s) === top);
+        out.push({ group: `str:${name}:${by}${load ? ':kg' : ''}`, floor: by === 'time' ? 'hold' : 'jump', mode: 'strength', test: 'best', a: setsShare(mine), raw: top, ...(by === 'time' ? { second: mine.reduce((x, s) => x + v(s), 0), floor2: 'work', volume: true } : {}),
+          ex: { name: ex.name.trim(), acc: !!ex.acc, by, best: `${by === 'time' ? 'longest' : 'best'} ${fmtVal(valueOf(best, by), by)}`, hard: mine.length, sets: mine.length, other: all.length - mine.length } });
+        continue;
+      }
       // One Strength score: the best set (peak) and the work (every hard set), on the same measure.
       const bw = sets.every((s) => !s.kg);
       const e1 = (s) => (bw ? s.reps + (s.rir ?? 0) : s.kg * (1 + (s.reps + (s.rir ?? 0)) / 30));
@@ -140,10 +165,13 @@ function itemsOf(w, profile) {
     const g = w.golf;
     const diff = g.rating > 0 && g.slope > 0 ? (113 / g.slope) * (g.score - g.rating) : g.score;
     out.push({ group: g.rating > 0 && g.slope > 0 ? 'sport:golf:diff' : 'sport:golf:raw', floor: 'golf', mode: 'sport', raw: -diff, label: g.rating > 0 && g.slope > 0 ? `${g.score} · differential ${diff.toFixed(1)}` : `${g.score} strokes` });
+  } else if (sp.outcome === 'par' && Number.isFinite(w.golf?.toPar)) {
+    const p = w.golf.toPar;
+    out.push({ group: `sport:${sp.id}:par`, floor: 'par', mode: 'sport', raw: -p, label: p === 0 ? 'level par' : `${Math.abs(p)} ${p > 0 ? 'over' : 'under'} par` });
   } else if (w.perf > 0) {
     out.push({ group: `sport:${sp.id}:perf`, floor: 'perf', mode: 'sport', raw: Number(w.perf), label: `performance ${w.perf}/10 (your rating)` });
   } else {
-    const ask = { games: 'Add games won and lost', golf: 'Add your score (and course rating and slope)', rating: 'Rate how well you played (1–10)' }[sp.outcome];
+    const ask = { games: 'Add games won and lost', golf: 'Add your score (and course rating and slope)', par: 'Add your score against par', rating: 'Rate how well you played (1–10)' }[sp.outcome];
     return { why: `${ask} to score this session.` };
   }
   return { items: out };
@@ -249,11 +277,18 @@ export function scoreAll(workouts, profile = {}) {
   for (const { w, sp, items, base } of perWorkout) {
     if (sp.kind !== 'lift') {
       const it = items[0];
+      if (items.length > 1) {
+        // several rep distances: averaged, each counting by how many you did
+        const use = items.filter((x) => x.s.z != null), n = use.reduce((t, x) => t + x.count, 0), z = n ? use.reduce((t, x) => t + x.s.z * x.count, 0) / n : null, live = n > 0 && use.every((x) => x.s.live);
+        const lead = use.includes(it) ? it : use[0] || it;
+        res.set(w.id, { ...base, status: live ? 'live' : 'calibrating', mode: it.mode, fs: z == null ? null : toFs(z), z, raw: it.raw, label: it.label, group: it.group, test: it.test, base: { ...lead.s, w1: null, two: null }, provisional: !live, parts: items.map((x) => ({ label: x.label, n: x.count, fs: x.s.fs, live: x.s.live })) });
+        continue;
+      }
       res.set(w.id, { ...base, status: it.s.fs == null ? 'calibrating' : it.s.live ? 'live' : 'calibrating', mode: it.mode, fs: it.s.fs, z: it.s.z, raw: it.raw, label: it.label, group: it.group, test: it.test, base: it.s, provisional: !it.s.live });
       continue;
     }
     const exercises = items.map((it) => ({
-      name: it.ex.name, acc: it.ex.acc, mode: it.mode, hard: it.ex.hard, sets: it.ex.sets, other: it.ex.other, raw: it.raw, kgRaw: it.kgRaw, volPts: it.s.volPts, s: it.s,
+      name: it.ex.name, acc: it.ex.acc, mode: it.mode, hard: it.ex.hard, sets: it.ex.sets, other: it.ex.other, by: it.ex.by, best: it.ex.best, raw: it.raw, kgRaw: it.kgRaw, volPts: it.s.volPts, s: it.s,
       fs: it.s.fs, z: it.s.z, live: it.s.live, n: it.s.n, group: it.group,
     }));
     const counted = exercises.filter((e) => !e.acc && e.z != null);

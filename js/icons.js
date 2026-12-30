@@ -30,5 +30,5 @@ export const ic = (name, size = 20, cls = '') => `<svg class="i ${cls}" viewBox=
 
 // The icon for a sport.
 export const sportIcon = (sportId, kind) => ({
-  run: 'run', sprint: 'run', hike: 'walk', walk: 'walk', swim: 'swim', bike: 'bike', lift: 'lift', calisthenics: 'lift',
+  run: 'run', sprint: 'run', hike: 'walk', walk: 'walk', yoga: 'leaf', climbing: 'mtn', row: 'swim', swim: 'swim', bike: 'bike', lift: 'lift', calisthenics: 'lift',
 }[sportId] || (kind === 'lift' ? 'lift' : kind === 'cardio' ? 'run' : 'ball'));

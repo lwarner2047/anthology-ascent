@@ -248,6 +248,9 @@ input::placeholder, textarea::placeholder { color: var(--mu); opacity: .7; }
 .ex-top { display: flex; gap: 6px; align-items: center; }
 .setrow, .sethead { display: grid; grid-template-columns: 32px 1fr 1fr 1fr 34px; gap: 8px; align-items: center; }
 .setrow.reprow, .sethead.reprow { grid-template-columns: 32px 1fr 1fr 34px; }
+.setrow.by, .sethead.by { grid-template-columns: 32px 1fr 1fr 34px; }
+.sethead .unit { font: 700 10px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--fg); min-height: 36px; white-space: nowrap; }
+.bulk { display: grid; gap: 12px; padding: 12px; margin-top: 8px; border-radius: var(--R); background: var(--bg); box-shadow: var(--inset); }
 .lrow.rep { grid-template-columns: 38px 1fr 1fr 30px; }
 .lopen .three.rep { grid-template-columns: 1fr 1fr; }
 .setrow input { min-height: 40px; text-align: center; padding: 6px; }

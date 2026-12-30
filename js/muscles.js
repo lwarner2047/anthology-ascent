@@ -12,18 +12,19 @@ import { aerobicShare, testOf } from './scale.js';
 
 export const MUSCLES = { sh: 'Shoulders', ch: 'Chest', bi: 'Biceps', tr: 'Triceps', fo: 'Forearms', ub: 'Upper back', la: 'Lats', co: 'Core', lb: 'Lower back', gl: 'Glutes', hf: 'Hip flexors', qu: 'Quads', ha: 'Hamstrings', ca: 'Calves' };
 export const FAMILIES = ['Lifting', 'Running', 'Swimming', 'Cycling', 'Sport'];
-const FAM = { run: 1, sprint: 1, hike: 1, walk: 1, swim: 2, bike: 3, lift: 0, calisthenics: 0 };
+const FAM = { run: 1, sprint: 1, hike: 1, walk: 1, elliptical: 1, swim: 2, bike: 3, lift: 0, calisthenics: 0 };
 const norm = (s) => String(s || '').trim().toLowerCase();
 
 // Exercises by name. The first match wins, so the particular ones come before the general.
 const EX = [
+  [/reverse plank|rev\.? plank/, { gl: 0.7, ha: 0.5, lb: 0.5, sh: 0.3 }], [/horse stance|wall sit/, { qu: 1, gl: 0.5 }], [/push.?up hold/, { ch: 0.7, tr: 0.7, sh: 0.5, co: 0.5 }],
   [/leg curl|ham(string)? curl|nordic/, { ha: 1 }], [/leg ext/, { qu: 1 }], [/calf|calves/, { ca: 1 }],
   [/leg raise|knee raise|toes to bar/, { co: 1, hf: 0.5 }], [/leg press/, { qu: 1, gl: 0.5 }],
   [/romanian|\brdl\b|good morning|stiff.?leg/, { ha: 1, gl: 1, lb: 0.5, fo: 0.5 }],
   [/deadlift/, { ha: 1, gl: 1, lb: 1, ub: 0.5, la: 0.5, fo: 0.5, qu: 0.5 }],
   [/hip thrust|glute bridge/, { gl: 1, ha: 0.5 }], [/split squat|lunge|step.?up|pistol/, { qu: 1, gl: 1, ha: 0.5 }],
   [/squat/, { qu: 1, gl: 1, lb: 0.5 }],
-  [/box jump|broad jump|long jump|jump squat|plyo/, { qu: 0.7, gl: 0.7, ca: 0.5, ha: 0.3 }], [/jump rope|skipping|double.?under/, { ca: 0.6, fo: 0.2 }],
+  [/box jump|broad jump|long jump|triple jump|depth jump|single.?leg jump|vertical|jump squat|plyo/, { qu: 0.7, gl: 0.7, ca: 0.5, ha: 0.3 }], [/pogo|jump rope|skipping|double.?under/, { ca: 0.6, fo: 0.2 }],
   [/carry|farmer|suitcase/, { fo: 1, ub: 0.5, co: 0.5, gl: 0.3, ca: 0.3 }],
   [/swing/, { gl: 1, ha: 1, lb: 0.5, fo: 0.5 }], [/clean|snatch|\bjerk/, { gl: 1, ha: 0.5, qu: 0.5, ub: 1, sh: 0.5 }],
   [/slam|ball throw|med(icine)? ball/, { co: 0.5, la: 0.5, sh: 0.5, tr: 0.3 }],
@@ -47,6 +48,11 @@ const WORK = {
   run: RUN, sprint: RUN, swim: SWIM, bike: BIKE,
   hike: { easy: { qu: 0.3, gl: 0.3, ca: 0.3, ha: 0.1 } }, walk: { easy: { ca: 0.1, gl: 0.05 } },
   tennis: { easy: { ca: 0.3, qu: 0.3, sh: 0.3, fo: 0.3, co: 0.2, gl: 0.2, ha: 0.15 } }, soccer: { easy: { ha: 0.35, qu: 0.35, ca: 0.35, gl: 0.3, hf: 0.3, co: 0.1 } },
+  row: { rep: { la: 0.8, ub: 0.8, qu: 0.8, gl: 0.5, bi: 0.4, ha: 0.4, lb: 0.4, fo: 0.4 }, easy: { la: 0.3, ub: 0.3, qu: 0.3, gl: 0.2, bi: 0.1, ha: 0.15, lb: 0.15, fo: 0.15 }, hard: { la: 0.5, ub: 0.5, qu: 0.5, gl: 0.35, bi: 0.2, ha: 0.25, lb: 0.25, fo: 0.25 } },
+  elliptical: { easy: { qu: 0.25, gl: 0.2, ca: 0.1, ha: 0.1 }, hard: { qu: 0.45, gl: 0.35, ca: 0.2, ha: 0.2 } },
+  pickleball: { easy: { ca: 0.25, qu: 0.25, sh: 0.2, fo: 0.25, gl: 0.15, co: 0.1 } }, basketball: { easy: { ca: 0.4, qu: 0.35, gl: 0.3, ha: 0.25, sh: 0.1, co: 0.1 } }, volleyball: { easy: { ca: 0.3, qu: 0.3, gl: 0.2, sh: 0.3, co: 0.1 } },
+  climbing: { easy: { fo: 0.8, la: 0.5, bi: 0.4, ub: 0.3, co: 0.3 } }, martial: { easy: { co: 0.3, sh: 0.3, qu: 0.25, gl: 0.25, ca: 0.2, hf: 0.2 } }, yoga: { easy: { co: 0.15, sh: 0.1, gl: 0.1 } },
+  discgolf: { easy: { co: 0.05, sh: 0.05, ca: 0.05, gl: 0.03 } },
   golf: { easy: { co: 0.05, lb: 0.05, gl: 0.03, ca: 0.03, fo: 0.03 } },
 };
 const HARD = ['threshold', 'vo2', 'middle', 'race'];
@@ -130,9 +136,11 @@ export function growthOf(workouts, scores, own = {}, now = Date.now()) {
   for (const w of [...workouts].sort((a, b) => a.startMs - b.startMs)) {
     if (w.startMs < now - 182 * DAY || w.startMs > now) continue;
     const s = scores.get(w.id), sp = sportById(w.sport);
-    for (const e of s?.exercises || []) add(e.group, w, e.raw, { name: e.name.trim(), kind: e.kgRaw ? 'lift' : 'reps', muscles: main(musclesOf(e.name, own)) });
+    for (const e of s?.exercises || []) add(e.group, w, e.raw, { name: e.name.trim(), kind: e.by || (e.kgRaw ? 'lift' : 'reps'), muscles: main(musclesOf(e.name, own)) });
     if (sp.kind !== 'cardio' || w.recovery) continue;
-    if (w.repM > 0 && w.repSec > 0) add(`rep:${w.sport}:${Math.round(w.repM)}`, w, w.repM / w.repSec, { name: sp.name, kind: 'rep', m: w.repM, muscles: w.repSec <= 90 ? main(WORK[w.sport]?.rep) : [] });
+    const t = /^speed:\w+:t(\d+)/.exec(s?.group || '');
+    if (t) add(s.group, w, s.raw, { name: `${sp.name} ${Math.floor(t[1] / 60)}:${String(t[1] % 60).padStart(2, '0')} reps`, kind: 'steady', muscles: [] });
+    else if (w.repM > 0 && w.repSec > 0) add(`rep:${w.sport}:${Math.round(w.repM)}`, w, w.repM / w.repSec, { name: sp.name, kind: 'rep', m: w.repM, muscles: w.repSec <= 90 ? main(WORK[w.sport]?.rep) : [] });
     else if (s?.mode === 'endurance' && s.raw > 0) add(s.group, w, s.raw, { name: `${sp.name}, steady`, kind: 'steady', muscles: [] });
   }
   return [...by.values()].filter((x) => x.pts.length >= 6 && x.pts[x.pts.length - 1][0] >= now - 42 * DAY).map((x) => {

@@ -5,6 +5,14 @@
 // doesn't create duplicates.
 
 const TYPE_TO_SPORT = [
+  [/disc golf/i, 'discgolf'],
+  [/row/i, 'row'],
+  [/elliptical/i, 'elliptical'],
+  [/pickleball/i, 'pickleball'],
+  [/basketball/i, 'basketball'],
+  [/volleyball/i, 'volleyball'],
+  [/climb|boulder/i, 'climbing'],
+  [/yoga|pilates/i, 'yoga'],
   [/swim/i, 'swim'],
   [/run/i, 'run'],
   [/(cycl|bik|ride)/i, 'bike'],
@@ -85,7 +93,7 @@ export function garminToWorkouts(text, unit = 'km') {
       bestPaceSec: sport !== 'swim' && best ? Math.round((best / perKm) * 1000) : null,
       laps: num(r['Number of Laps']),
       title: r['Title'] || type,
-      recovery: sport === 'walk',
+      recovery: sport === 'walk' || sport === 'yoga',
       source: 'garmin',
       garminKey: `${type}|${r['Date']}`,
     };

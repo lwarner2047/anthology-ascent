@@ -50,7 +50,7 @@ export function fillSets(sets, last) {
     if (s.reps > 0 || !last?.length) return s;
     const same = last.filter((x) => typeOf(x) === t), from = same.length ? same : last;
     const p = from[Math.min(i, from.length - 1)];
-    return { ...s, kg: s.kg || p.kg, reps: p.reps, rir: s.rir ?? p.rir };
+    return { ...s, kg: s.kg || p.kg, reps: p.reps, rir: s.rir ?? p.rir, ...(p.sec ? { sec: p.sec } : {}), ...(p.m ? { m: p.m } : {}) };
   });
 }
 

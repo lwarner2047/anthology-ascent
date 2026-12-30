@@ -59,11 +59,14 @@ export function logged(w) {
   const list = Array.isArray(w?.laps) ? w.laps.filter((r) => r && (r.m > 0 || r.sec > 0)) : [];
   return w?.repM > 0 && !bestRep(list) ? [...list, { m: w.repM, sec: w.repSec || null }] : list;
 }
-export const toRows = (list, u, plan = false) => list.map((r) => ({ m: shown(r.m, u), sec: plan ? '' : fmtRep(r.sec), aim: plan ? fmtRep(r.sec) : '', t: typeOf(r), rest: r.rest ?? null }));
+export const toRows = (list, u, plan = false) => list.map((r) => ({ m: shown(r.m, u), sec: plan ? '' : fmtRep(r.sec), aim: plan ? fmtRep(r.sec) : '', t: typeOf(r), rest: r.rest ?? null, lvl: r.lvl ?? null }));
 // Rest before each main rep after the first, as one number to show and edit.
 export function restOf(rows) { const a = rows.filter((r, i) => i && isMain(r) && r.rest > 0).map((r) => r.rest).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; }
 export function setRest(rows, sec) { let n = 0; for (const r of rows) r.rest = isMain(r) && n++ && sec > 0 ? Math.min(3600, Math.round(sec)) : null; }
-export const fromRows = (rows, u, k = 'sec') => rows.map((r) => ({ m: metres(r.m, u), sec: parseRep(r[k]), ...typeField(r), ...(r.rest > 0 ? { rest: r.rest } : {}) })).filter((r) => r.m || r.sec);
+// Resistance level, for a stationary bike or a rower: one number for the main reps.
+export const lvlOf = (rows) => rows.find((r) => isMain(r) && r.lvl > 0)?.lvl ?? null;
+export function setLvl(rows, v) { for (const r of rows) r.lvl = isMain(r) && v > 0 ? Math.min(999, v) : null; }
+export const fromRows = (rows, u, k = 'sec') => rows.map((r) => ({ m: metres(r.m, u), sec: parseRep(r[k]), ...typeField(r), ...(r.rest > 0 ? { rest: r.rest } : {}), ...(r.lvl > 0 ? { lvl: r.lvl } : {}) })).filter((r) => r.m || r.sec);
 export function convertRows(rows, from, to) { for (const r of rows) r.m = shown(metres(r.m, from), to); }
 
 // ------------------------------------------------------------ the rep that's scored
@@ -76,6 +79,12 @@ export function bestRep(list) {
   return main ? main.reduce((a, r) => (r.sec < a.sec ? r : a)) : null;
 }
 export const totalM = (list) => Math.round(list.reduce((a, r) => a + (r.m || 0), 0));
+// Reps run by the clock (4 × 4 minutes): the same time each, so the distance is what changes.
+export function byClock(list) {
+  const l = list.filter((r) => isMain(r) && r.m > 0 && r.sec > 0);
+  const set = (m) => isYd(m) || Math.round(m) % 50 === 0; // a distance someone would choose to run
+  return l.length > 1 && l.every((r) => Math.abs(r.sec - l[0].sec) <= 0.01 * l[0].sec) && (new Set(l.map((r) => Math.round(r.m))).size > 1 || !set(l[0].m)) ? l : null;
+}
 // A session's rep fields from its list.
 export function repFields(list) {
   const b = bestRep(list);
@@ -98,10 +107,26 @@ export function repSummary(list, aim = true) {
   }).join(' · ');
 }
 
+// ------------------------------------------------------------ a whole set at once
+// "4 × 4:00, 3:00 rest": fill in what's fixed (the distance, the time or both) and the rows appear.
+// b: { n, m, sec, rest } as typed.
+export function bulkHtml(b, unit, attr, plan = false) {
+  const f = (k, name, ph, mode = 'decimal') => `<div class="field"><label class="lb" for="bulk_${k}">${name}</label><input id="bulk_${k}" data-bulk="${k}" inputmode="${mode}" value="${esc(b[k] ?? '')}" placeholder="${ph}"></div>`;
+  return `<div class="bulk"><div class="grid2">${f('n', 'How many', '4', 'numeric')}${f('m', `Distance (${unit})`, 'if fixed')}</div>
+    <div class="grid2">${f('sec', plan ? 'Aim time' : 'Time each (s)', 'if fixed')}${f('rest', 'Rest between (s)', 'seconds')}</div>
+    <span class="hint">For 4 × 4 minutes: 4, time 240, rest 180. Then add how far each one went.</span>
+    <button type="button" class="btn" ${attr}="bulk-go">Add these</button></div>`;
+}
+export function bulkRows(b, k = 'sec') {
+  const n = Math.min(60, Math.round(numOr(b.n) || 0)), m = numOr(b.m) > 0 ? numOr(b.m) : '', sec = fmtRep(parseRep(b.sec)), rest = parseRep(b.rest);
+  if (!(n > 0) || (m === '' && !sec)) return null;
+  return Array.from({ length: n }, (_, i) => ({ m, sec: '', aim: '', [k]: sec, t: 'main', rest: i && rest ? Math.min(3600, Math.round(rest)) : null, lvl: null }));
+}
+
 // ------------------------------------------------------------ rows in the sheets
 // o: the draft, with reps, repU and typeAt. plan: a routine's aims rather than logged times.
-export function repsHtml(o, { plan = false, need = false, hint = '' } = {}) {
-  if (!o.reps.length && !need) return `<button type="button" class="addline" data-act="rep-add">+ ${plan ? 'plan' : 'log'} each rep</button>`;
+export function repsHtml(o, { plan = false, need = false, hint = '', level = false } = {}) {
+  if (!o.reps.length && !need) return `<button type="button" class="addline" data-act="rep-add">+ ${plan ? 'plan' : 'log'} each rep</button>`; // a set of reps can be added once this is open
   if (!o.reps.length) o.reps.push({ m: '', sec: '', aim: '', t: 'main' });
   const k = plan ? 'aim' : 'sec', L = setLabels(o.reps);
   return `<fieldset><legend class="lb">Reps</legend><div class="ex" style="margin-top:4px">
@@ -111,12 +136,17 @@ export function repsHtml(o, { plan = false, need = false, hint = '' } = {}) {
       <input data-rep="${j}" data-k="m" inputmode="decimal" value="${esc(r.m)}" placeholder="–" aria-label="Rep ${j + 1} distance">
       <input data-rep="${j}" data-k="${k}" inputmode="decimal" value="${esc(r[k])}" placeholder="${plan ? '–' : r.aim ? `aim ${esc(r.aim)}` : '–'}" aria-label="Rep ${j + 1} ${plan ? 'aim' : 'time'}">
       <button type="button" class="mini" data-act="rep-del" data-rep="${j}" aria-label="Remove rep">${ic('close', 14)}</button></div>${o.typeAt === `r:${j}` ? typeMenu('data-act', 'r', j, r) : ''}`).join('')}
-    <button type="button" class="addline" data-act="rep-add">+ rep</button>
-    <div class="field"><label class="lb" for="repRest">Rest between main reps (seconds, optional)</label><input id="repRest" data-k="rest" data-rest="1" inputmode="numeric" placeholder="left blank: fully rested" value="${restOf(o.reps) ?? ''}"></div></div>
+    <button type="button" class="addline" data-act="rep-add">+ rep</button><button type="button" class="addline" data-act="bulk" aria-expanded="${!!o.bulk}">${o.bulk ? '− never mind' : '+ a set of reps, like 4 × 4:00'}</button>${o.bulk ? bulkHtml(o.bulk, o.repU, 'data-act', plan) : ''}
+    <div class="field"><label class="lb" for="repRest">Rest between main reps (seconds, optional)</label><input id="repRest" data-k="rest" data-rest="1" inputmode="numeric" placeholder="left blank: fully rested" value="${restOf(o.reps) ?? ''}"></div>${level ? `<div class="field"><label class="lb" for="repLvl">Resistance level (optional)</label><input id="repLvl" data-k="lvl" data-lvl="1" inputmode="decimal" placeholder="18" value="${lvlOf(o.reps) ?? ''}"><span class="hint">Kept with the session. Only a distance and a time can be scored.</span></div>` : ''}</div>
     <span class="hint">Tap a number to mark a warm-up, finisher or cool-down. Times in seconds: 65.2 is 1:05.2.${hint ? ` ${hint}` : ''}</span></fieldset>`;
 }
 export function repAct(o, act, b) {
   if (act === 'rep-add') { const p = o.reps[o.reps.length - 1]; o.reps.push(p ? { ...p, sec: '' } : { m: '', sec: '', aim: '', t: 'main' }); }
+  else if (act === 'bulk') o.bulk = o.bulk ? null : {};
+  else if (act === 'bulk-go') {
+    const rows = bulkRows(o.bulk, b.closest('#tForm') ? 'aim' : 'sec'); if (!rows) { b.closest('.bulk').querySelector('.hint').textContent = 'Say how many, and a distance or a time.'; return 'wait'; }
+    o.reps = o.reps.filter((r) => r.m || r.sec || r.aim); o.reps.push(...rows); o.bulk = null;
+  }
   else if (act === 'rep-del') { o.reps.splice(+b.dataset.rep, 1); o.typeAt = null; }
   else if (act === 'rep-unit') { if (o.repU !== b.dataset.u) { convertRows(o.reps, o.repU, b.dataset.u); o.repU = b.dataset.u; setRepUnit(o.repU); } }
   else return false;
@@ -125,5 +155,5 @@ export function repAct(o, act, b) {
 // A logged session's reps as rows: number, distance, time.
 export function repTable(list) {
   const L = setLabels(list), b = bestRep(list);
-  return `<table class="extable"><tbody>${list.map((r, i) => `<tr class="${isMain(r) ? '' : 'acc'}"><td style="width:42px">${L[i]}</td><td>${r.m ? repDist(r.m) : ''}${isMain(r) ? '' : `<span class="lb">${typeName(r)}</span>`}</td><td>${r === b ? '<span class="lb" style="display:inline;margin-right:8px">best</span>' : ''}${fmtRep(r.sec) || '–'}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="extable"><tbody>${list.map((r, i) => `<tr class="${isMain(r) ? '' : 'acc'}"><td style="width:42px">${L[i]}</td><td>${r.m ? repDist(r.m) : ''}${r.lvl ? `${r.m ? ' · ' : ''}level ${r.lvl}` : ''}${isMain(r) ? '' : `<span class="lb">${typeName(r)}</span>`}</td><td>${r === b ? '<span class="lb" style="display:inline;margin-right:8px">best</span>' : ''}${fmtRep(r.sec) || '–'}</td></tr>`).join('')}</tbody></table>`;
 }

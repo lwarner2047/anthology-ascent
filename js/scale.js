@@ -8,7 +8,7 @@
 //   Reps      each rep's own time, plus what's left over from the reps before it: you're taken to
 //             recover halfway every 60 seconds, so short rest slides a session toward aerobic.
 //             Rest that wasn't logged counts as full.
-//   Lifts     4 seconds a rep, fully rested between sets.
+//   Lifts     4 seconds a rep, or the length of a hold, fully rested between sets.
 //   Steady    the whole session's time.
 //   Sports    off the scale: stop and start, so effort length says little.
 //
@@ -23,7 +23,7 @@ const MID = 75, HALF_REST = 60, REP_SEC = 4;
 const ALIKE = 12, LEAST = 0.1;
 
 export const aerobicShare = (sec) => sec / (sec + MID);
-export const setSec = (s) => (Number(s.reps) || 0) * REP_SEC;
+export const setSec = (s) => (s.sec > 0 ? s.sec : (Number(s.reps) || 0) * REP_SEC); // a hold is as long as it's held
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 
 export function cardioModeOf(w) {

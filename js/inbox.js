@@ -17,7 +17,7 @@ export const DETAIL_DAYS = 120;
 
 // Short labels for the amber marker on a session.
 export const NEED_LABEL = {
-  intention: 'intention?', sets: 'add sets', games: 'add games', golf: 'add score', rating: 'rate it',
+  intention: 'intention?', sets: 'add sets', games: 'add games', golf: 'add score', par: 'add score', rating: 'rate it',
   mixed: 'endurance or speed?', rep: 'add best rep', dist: 'add distance',
 };
 
@@ -37,6 +37,7 @@ export function detailNeed(w, s) {
   if (sp.kind === 'lift') return s.exercises ? null : 'sets'; // with exercises, nothing is missing; they're new or all accessories
   if (sp.kind === 'sport') return sp.outcome;
   const m = cardioModeOf(w);
+  if (m === 'speed' && Array.isArray(w.laps) && w.laps.some((r) => r.sec > 0 && r.lvl > 0)) return null; // timed at a level: complete, just not scorable
   return m === 'mixed' ? 'mixed' : m === 'speed' ? 'rep' : 'dist';
 }
 
@@ -76,7 +77,7 @@ export function guessIntention(w, profile = {}) {
   } else if (sp.kind === 'lift') {
     // reps per set, from the sets you logged or Garmin's totals in the notes ("3 × 15 reps" = 3 sets, 15 reps in all)
     let sets = 0, reps = 0;
-    for (const e of w.exercises || []) for (const s of e.sets || []) if (s.reps > 0) { sets++; reps += +s.reps; }
+    for (const e of w.exercises || []) for (const s of e.sets || []) if (s.reps > 0 && !s.sec && !s.m) { sets++; reps += +s.reps; }
     if (!sets) for (const [, s, r] of String(w.notes || '').matchAll(/(\d+) × (\d+) reps/g)) { sets += +s; reps += +r; }
     const per = sets ? reps / sets : null;
     if (/mobility|core|stretch|rehab|prehab/.test(title)) add('mobility', 'Named like mobility work.');

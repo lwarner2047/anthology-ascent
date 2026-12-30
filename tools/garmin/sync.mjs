@@ -54,6 +54,14 @@ async function get(path, bearer, params) {
 
 // Garmin activity types (typeKey, e.g. trail_running, lap_swimming) → the app's sports.
 const TYPE_TO_SPORT = [
+  [/disc.?golf/, 'discgolf'],
+  [/row/, 'row'],
+  [/elliptical/, 'elliptical'],
+  [/pickleball/, 'pickleball'],
+  [/basketball/, 'basketball'],
+  [/volleyball/, 'volleyball'],
+  [/climb|boulder/, 'climbing'],
+  [/yoga|pilates/, 'yoga'],
   [/swim/, 'swim'],
   [/run/, 'run'],
   [/(cycl|bik|ride)/, 'bike'],

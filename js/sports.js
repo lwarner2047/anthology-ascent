@@ -10,15 +10,27 @@ export const SPORTS = [
   { id: 'sprint', name: 'Sprint', kind: 'cardio', dist: 'm', speedOnly: true },
   { id: 'swim', name: 'Swim', kind: 'cardio', dist: 'm' },
   { id: 'bike', name: 'Bike', kind: 'cardio', dist: 'km', eff: true },
+  { id: 'row', name: 'Row', kind: 'cardio', dist: 'm', eff: true },
+  { id: 'elliptical', name: 'Elliptical', kind: 'cardio', dist: 'km', eff: true },
   { id: 'hike', name: 'Hike', kind: 'cardio', dist: 'km', eff: true },
   { id: 'walk', name: 'Walk', kind: 'cardio', dist: 'km', recovery: true },
   { id: 'lift', name: 'Lift', kind: 'lift', dist: null },
   { id: 'calisthenics', name: 'Calisthenics', kind: 'lift', dist: null },
   { id: 'tennis', name: 'Tennis', kind: 'sport', dist: 'km', outcome: 'games' },
+  { id: 'pickleball', name: 'Pickleball', kind: 'sport', dist: 'km', outcome: 'games' },
+  { id: 'discgolf', name: 'Disc golf', kind: 'sport', dist: 'km', outcome: 'par' },
   { id: 'golf', name: 'Golf', kind: 'sport', dist: 'km', outcome: 'golf' },
   { id: 'soccer', name: 'Soccer', kind: 'sport', dist: 'km', outcome: 'rating' },
+  { id: 'basketball', name: 'Basketball', kind: 'sport', dist: 'km', outcome: 'rating' },
+  { id: 'volleyball', name: 'Volleyball', kind: 'sport', dist: null, outcome: 'rating' },
+  { id: 'climbing', name: 'Climbing', kind: 'sport', dist: null, outcome: 'rating' },
+  { id: 'martial', name: 'Martial arts', kind: 'sport', dist: null, outcome: 'rating' },
+  { id: 'yoga', name: 'Yoga', kind: 'sport', dist: null, outcome: 'rating', recovery: true },
   { id: 'other', name: 'Other', kind: 'sport', dist: 'km', outcome: 'rating' },
 ];
+
+// Offered first when starting a session; the rest are under More until you've used them.
+export const CORE = ['run', 'sprint', 'swim', 'bike', 'lift', 'calisthenics', 'tennis', 'soccer'];
 
 const BY_ID = Object.fromEntries(SPORTS.map((s) => [s.id, s]));
 export const sportById = (id) => BY_ID[id] || BY_ID.other;

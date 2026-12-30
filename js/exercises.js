@@ -10,8 +10,9 @@ export const COMMON = [
   ['push', 'Push', ['Bench press', 'Incline bench press', 'Dumbbell bench press', 'Incline dumbbell press', 'Overhead press', 'Dumbbell shoulder press', 'Push press', 'Push-up', 'Dip', 'Chest fly', 'Lateral raise', 'Triceps pushdown', 'Skull crusher', 'Overhead triceps extension']],
   ['pull', 'Pull', ['Deadlift', 'Pull-up', 'Chin-up', 'Barbell row', 'Dumbbell row', 'Lat pulldown', 'Seated cable row', 'Face pull', 'Rear delt fly', 'Shrug', 'Biceps curl', 'Hammer curl']],
   ['legs', 'Legs', ['Back squat', 'Front squat', 'Goblet squat', 'Romanian deadlift', 'Leg press', 'Bulgarian split squat', 'Lunge', 'Step-up', 'Hip thrust', 'Leg curl', 'Leg extension', 'Calf raise']],
-  ['core', 'Core', ['Plank', 'Side plank', 'Hanging leg raise', 'Ab wheel rollout', 'Cable crunch', 'Pallof press', 'Dead bug', 'Russian twist']],
-  ['power', 'Power', ['Power clean', 'Hang clean', 'Clean and jerk', 'Snatch', 'Box jump', 'Kettlebell swing', 'Medicine ball slam', 'Broad jump']],
+  ['core', 'Core', ['Plank', 'Side plank', 'Hanging leg raise', 'Ab wheel rollout', 'Cable crunch', 'Pallof press', 'Dead bug', 'Russian twist', 'Hollow hold', 'Superman hold', 'Reverse plank']],
+  ['power', 'Power', ['Power clean', 'Hang clean', 'Clean and jerk', 'Snatch', 'Box jump', 'Kettlebell swing', 'Medicine ball slam', 'Broad jump', 'Triple broad jump', 'Vertical jump', 'Depth jump', 'Pogo jumps', 'Medicine ball throw']],
+  ['holds', 'Holds', ['Horse stance', 'Wall sit', 'Push-up hold', 'L-sit', 'Dead hang', 'Farmer’s carry', 'Suitcase carry', 'Handstand hold']],
 ];
 
 const norm = (s) => String(s || '').trim().toLowerCase();

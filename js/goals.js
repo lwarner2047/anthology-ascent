@@ -119,7 +119,7 @@ export function splitOf(g) {
 
 // ---------------------------------------------------------------- strength goals
 const norm = (s) => String(s || '').trim().toLowerCase();
-const setsOf = (w, name) => (w.exercises || []).filter((e) => norm(e.name) === norm(name)).flatMap((e) => e.sets || []);
+const setsOf = (w, name) => (w.exercises || []).filter((e) => norm(e.name) === norm(name)).flatMap((e) => e.sets || []).filter((s) => !s.sec && !s.m); // holds and jumps aren't weight for reps
 const topKg = (sets) => Math.max(0, ...sets.filter((s) => s.kg > 0 && s.reps >= 1).map((s) => s.kg));
 const topReps = (sets) => Math.max(0, ...sets.filter((s) => s.reps > 0).map((s) => s.reps));
 

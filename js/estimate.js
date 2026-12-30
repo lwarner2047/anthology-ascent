@@ -35,12 +35,12 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 
 // [low, high] single from one set, or null if it can't say
 export function singleRange(s) {
   const n = Number(s.reps) + (Number(s.rir) || 0);
-  if (!(s.kg > 0) || !(s.reps > 0) || n > 12 || Number(s.rir) > 4) return null;
+  if (s.sec || s.m || !(s.kg > 0) || !(s.reps > 0) || n > 12 || Number(s.rir) > 4) return null;
   if (n === 1) return [s.kg, s.kg];
   const a = (s.kg * 36) / (37 - n), b = s.kg * (1 + n / 30);
   return [Math.min(a, b), Math.max(a, b)];
 }
-const repsRange = (s) => (s.reps > 0 && !(Number(s.rir) > 4) ? [Number(s.reps), Number(s.reps) + (Number(s.rir) || 0)] : null);
+const repsRange = (s) => (s.reps > 0 && !s.sec && !s.m && !(Number(s.rir) > 4) ? [Number(s.reps), Number(s.reps) + (Number(s.rir) || 0)] : null);
 
 // The best set of one exercise in each session, oldest first.
 function bests(workouts, name, range) {

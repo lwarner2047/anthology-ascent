@@ -37,8 +37,11 @@ const BY_SPORT = {
   sprint: [SPEED, MIDDLE, RACE],
   swim: [RECOVERY, I('aerobic', 'Aerobic', 'endurance', 'endurance'), THRESHOLD, VO2, MIDDLE, I('sprint', 'Sprint', 'strength', 'speed')],
   bike: [RECOVERY, AEROBIC, LONG, THRESHOLD, VO2, I('power', 'Power', 'strength', 'speed'), RACE],
+  row: [RECOVERY, AEROBIC, LONG, THRESHOLD, VO2, I('power', 'Power', 'strength', 'speed'), RACE],
+  elliptical: [RECOVERY, AEROBIC, LONG, THRESHOLD, VO2],
   hike: [RECOVERY, AEROBIC, LONG],
   walk: [RECOVERY],
+  yoga: [RECOVERY],
   lift: LIFT,
   calisthenics: LIFT,
 };

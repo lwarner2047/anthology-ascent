@@ -6,7 +6,8 @@ import { sportById } from './sports.js';
 import { scoreAll } from './fieldscore.js';
 import { intentionsFor, intentionOf, KINDS, kindById, kindOfWorkout } from './routine.js';
 import { typeBtn, typeMenu, typeField, typeOf, typeName, isMain, setLabels, fillSets, grip, sortable, moveItem } from './sets.js';
-import { hasReps, planOf, toRows, fromRows, repUnit, setRepUnit, convertRows, repFields, planFields, repSummary, bestRep, totalM, fmtRep, parseRep, repDist } from './reps.js';
+import { hasReps, planOf, toRows, fromRows, repUnit, setRepUnit, convertRows, repFields, planFields, repSummary, bestRep, totalM, fmtRep, parseRep, repDist, bulkHtml, bulkRows } from './reps.js';
+import { byOf, byField, byLabel, nextBy, toBox, fromBox, fmtVal, step as stepBy } from './measure.js';
 import { forecast } from './fieldscore.js';
 import { scaleHtml, setSec } from './scale.js';
 import { workings, splitHtml } from './workings.js';
@@ -56,10 +57,10 @@ export function createLive(ctx) {
   }
   function liftFrom(exercises) {
     return (exercises || []).map((e) => {
-      const last = ctx.lastSetsFor(e.name);
-      const sets = (e.sets?.length ? fillSets(e.sets, last) : last || [{ kg: 0, reps: 5, rir: 2 }]).map((s) => ({ kg: s.kg ? r1(kgTo(s.kg)) : 0, reps: s.reps ?? 5, rir: s.rir ?? 2, ...typeField(s), done: false }));
+      const by = byOf(e.sets ? e : { by: ctx.byDefault(e.name) }), last = ctx.lastSetsFor(e.name, by);
+      const sets = (e.sets?.length ? fillSets(e.sets, last) : last || [{ kg: 0, reps: by ? null : 5, rir: 2 }]).map((s) => ({ kg: s.kg ? r1(kgTo(s.kg)) : 0, reps: by ? toBox(s, by) : s.reps ?? 5, rir: by ? '' : s.rir ?? 2, ...typeField(s), done: false }));
       const mains = sets.filter(isMain), { kg, reps, rir } = mains[0] || sets[0]; // the plan, kept as it was while sets change
-      return { name: e.name, acc: !!e.acc, sets, plan: { n: mains.length || sets.length, kg, reps, rir }, last: last ? last.map((s) => ({ kg: s.kg ? r1(kgTo(s.kg)) : 0, reps: s.reps, rir: s.rir })) : null };
+      return { name: e.name, acc: !!e.acc, ...byField({ by }), sets, plan: { n: mains.length || sets.length, kg, reps, rir }, last: last ? last.map((s) => ({ kg: s.kg ? r1(kgTo(s.kg)) : 0, reps: by ? toBox(s, by) : s.reps, rir: s.rir })) : null };
     });
   }
   function startTemplate(t) {
@@ -77,6 +78,13 @@ export function createLive(ctx) {
     if (sp.kind === 'cardio') { L.steps = cardioSteps(null, sp); if (sp.speedOnly) startReps([]); }
     begin();
   }
+  // A row as it's stored; null when it's empty.
+  function packSet(e, s) {
+    const by = byOf(e), v = fromBox(s.reps, by); if (!v) return null;
+    return { kg: s.kg ? Math.round(toKg(Number(s.kg)) * 100) / 100 : 0, rir: by || s.rir === '' || s.rir == null ? null : Number(s.rir), ...v, ...typeField(s) };
+  }
+  const packEx = (doneOnly) => L.ex.map((e) => ({ name: e.name, acc: !!e.acc, ...byField(e), sets: e.sets.filter((s) => s.done || !doneOnly).map((s) => packSet(e, s)).filter(Boolean) }));
+  const boxTxt = (e, s) => { const by = byOf(e), v = by && fromBox(s.reps, by); return v ? `${s.kg ? `${s.kg} ${wUnit()} · ` : ''}${fmtVal(v.sec || v.m, by)}` : `${s.kg || 'bw'} × ${s.reps || '–'}`; };
   const confirmReplace = () => window.confirm('A session is already running. Discard it and start this one?');
   function begin() { save(); open(); wake(true); }
 
@@ -123,7 +131,7 @@ export function createLive(ctx) {
     if (L.reps) {
       const laps = fromRows(L.reps.map((x) => (x.done || parseRep(x.sec) ? x : { ...x, sec: x.aim })), L.repU).filter((x) => x.m && x.sec);
       Object.assign(w, repFields(laps)); w.cardioMode = it?.cardioMode || 'speed';
-    } else w.exercises = L.ex.map((e) => ({ name: e.name, acc: !!e.acc, sets: e.sets.filter((s) => s.reps > 0).map((s) => ({ kg: s.kg ? toKg(Number(s.kg)) : 0, reps: Number(s.reps), rir: s.rir === '' || s.rir == null ? null : Number(s.rir), ...typeField(s) })) }));
+    } else w.exercises = packEx(false);
     const s = forecast(w, ctx.state.workouts, ctx.state.profile);
     if (s.a == null) return '';
     return `<div class="fcast"><div><span>On pace for<br>Field score</span><b>${s.fs == null ? '–' : `~${s.fs}`}</b></div>${scaleHtml(s.a)}</div>`;
@@ -173,7 +181,8 @@ export function createLive(ctx) {
       <div class="lsets"><div class="lrow rep lhead"><span>Rep</span><button type="button" class="unit" data-live="rep-unit" aria-label="Switch between metres and yards">${U} ⇄</button><span>TIME</span><span></span></div>
         ${L.reps.map((x, i) => (i === at ? opened(x, i) : closed(x, i))).join('')}</div>
       <div class="btns two"><button type="button" class="btn" data-live="rep-add">${ic('plus', 16)}Rep</button>${left ? pauseBtn() : `<button type="button" class="btn p" data-live="to-finish">Finish</button>`}</div>
-      <div class="btns" style="justify-content:center;margin-top:14px">${left ? '<button type="button" class="btn t" data-live="to-finish">Finish session</button>' : pauseBtn()}</div>`;
+      ${L.bulk ? bulkHtml(L.bulk, L.repU, 'data-live', true) : ''}
+      <div class="btns" style="justify-content:center;margin-top:14px"><button type="button" class="btn t" data-live="bulk" aria-expanded="${!!L.bulk}">${L.bulk ? 'Never mind' : 'Add a set of reps'}</button>${left ? '<button type="button" class="btn t" data-live="to-finish">Finish session</button>' : pauseBtn()}</div>`;
   }
 
   // The set being worked on: one you tapped, or the first not logged yet.
@@ -182,14 +191,15 @@ export function createLive(ctx) {
   const setKey = (i, label, s) => typeBtn('data-live', L.exIdx, i, label, s, L.typeAt === i);
   function closedRow(s, i, label) {
     const cell = (v, k) => `<button type="button" class="v" data-live="pick-set" data-i="${i}" aria-label="${k} ${v}. Edit ${setName(s, label)}">${v}</button>`;
-    return `<div class="lrow${s.done ? ' done' : ''}">${setKey(i, label, s)}${cell(s.kg || 'bw', wUnit())}${cell(s.reps, 'Reps')}${cell(s.rir === '' || s.rir == null ? '–' : s.rir, 'RIR')}<span>${s.done ? ic('check', 18) : ''}</span></div>${L.typeAt === i ? typeMenu('data-live', L.exIdx, i, s) : ''}`;
+    const by = byOf(L.ex[L.exIdx]);
+    return `<div class="lrow${by ? ' rep' : ''}${s.done ? ' done' : ''}">${setKey(i, label, s)}${cell(s.kg || (by ? '–' : 'bw'), wUnit())}${cell(esc(s.reps) || '–', by ? byLabel(by) : 'Reps')}${by ? '' : cell(s.rir === '' || s.rir == null ? '–' : s.rir, 'RIR')}<span>${s.done ? ic('check', 18) : ''}</span></div>${L.typeAt === i ? typeMenu('data-live', L.exIdx, i, s) : ''}`;
   }
   function openRow(e, i, label) {
-    const s = e.sets[i], name = setName(s, label), kg = wUnit() === 'lb' ? 5 : 2.5;
-    const step = (k, lab, d, less, more, aria, mode) => `<div class="stp"><span class="llab">${lab}</span><div class="sg big"><input inputmode="${mode}" data-live-in="${k}" value="${s[k] ?? ''}" aria-label="${aria}"><button type="button" data-live="adj" data-k="${k}" data-d="${-d}" aria-label="${less}">${ic('minus', 20)}</button><button type="button" data-live="adj" data-k="${k}" data-d="${d}" aria-label="${more}">${ic('plus', 20)}</button></div></div>`;
-    return `<div class="lopen" aria-current="step"><div class="ltop">${setKey(i, label, s)}<b>${s.done ? `Fixing ${name}` : name[0].toUpperCase() + name.slice(1)}</b>${s.reps > 0 ? `<small class="mu">${setSec(s)} s of work</small>` : ''}</div>
+    const by = byOf(e), s = e.sets[i], sec = setSec(packSet(e, s) || {}), name = setName(s, label), kg = wUnit() === 'lb' ? 5 : 2.5;
+    const step = (k, lab, d, less, more, aria, mode) => `<div class="stp"><span class="llab">${lab}</span><div class="sg big"><input inputmode="${mode}" data-live-in="${k}" value="${esc(s[k] ?? '')}" aria-label="${aria}"><button type="button" data-live="adj" data-k="${k}" data-d="${-d}" aria-label="${less}">${ic('minus', 20)}</button><button type="button" data-live="adj" data-k="${k}" data-d="${d}" aria-label="${more}">${ic('plus', 20)}</button></div></div>`;
+    return `<div class="lopen" aria-current="step"><div class="ltop">${setKey(i, label, s)}<b>${s.done ? `Fixing ${name}` : name[0].toUpperCase() + name.slice(1)}</b>${sec > 0 && by !== 'dist' ? `<small class="mu">${sec} s of work</small>` : ''}</div>
       ${L.typeAt === i ? typeMenu('data-live', L.exIdx, i, s) : ''}
-      <div class="three">${step('kg', wUnit().toUpperCase(), kg, 'Less weight', 'More weight', 'Weight', 'decimal')}${step('reps', 'REPS', 1, 'One rep fewer', 'One rep more', 'Reps', 'numeric')}${step('rir', 'RIR', 1, 'Less in reserve', 'More in reserve', 'Reps in reserve', 'numeric')}</div>
+      <div class="three${by ? ' rep' : ''}">${step('kg', wUnit().toUpperCase(), kg, 'Less weight', 'More weight', 'Weight', 'decimal')}${by ? step('reps', byLabel(by).toUpperCase(), 1, 'Less', 'More', by === 'time' ? 'Time' : 'Distance', by === 'dist' ? 'text' : 'decimal') : `${step('reps', 'REPS', 1, 'One rep fewer', 'One rep more', 'Reps', 'numeric')}${step('rir', 'RIR', 1, 'Less in reserve', 'More in reserve', 'Reps in reserve', 'numeric')}`}</div>
       ${s.done ? `<div class="btns two"><button type="button" class="btn" data-live="unlog-set">Not done yet</button><button type="button" class="btn p" data-live="fixed-set">Done</button></div>`
         : `<button type="button" class="btn dng wide" data-live="log-set">${ic('check', 18)}Log ${name}</button>`}</div>`;
   }
@@ -199,17 +209,17 @@ export function createLive(ctx) {
       <div class="btns two">${pauseBtn()}<button type="button" class="btn p" data-live="to-finish">Finish</button></div>`;
     const e = L.ex[L.exIdx], si = openSet(e);
     const tgt = e.plan || { n: e.sets.length, ...e.sets[0] }, labels = setLabels(e.sets), left = e.sets.some((s) => !s.done);
-    const lastTxt = e.last ? e.last.map((s) => `${s.kg || 'bw'} × ${s.reps}`).slice(0, 4).join(', ') : null;
+    const lastTxt = e.last ? e.last.map((s) => boxTxt(e, s)).slice(0, 4).join(', ') : null;
     const next = L.ex.findIndex((x, i) => i !== L.exIdx && x.sets.some((s) => !s.done));
     return `${liveStrip()}
       <div class="exlist">${L.ex.map((x, i) => `<div class="chip xc${x.sets.every((s) => s.done) ? ' done' : ''}${i === L.exIdx ? ' on' : ''}">${L.ex.length > 1 ? grip(x.name) : ''}<button type="button" data-live="ex" data-i="${i}" aria-pressed="${i === L.exIdx}">${x.sets.every((s) => s.done) ? ic('check', 14) : ''}${esc(x.name)}${x.acc ? ' · acc' : ''}</button></div>`).join('')}<button type="button" class="chip" data-live="add-ex-open" aria-expanded="${!!L.addOpen}">${ic(L.addOpen ? 'close' : 'plus', 14)}${L.addOpen ? 'Done adding' : 'Exercise'}</button></div>
       ${L.addOpen ? `<div id="addEx">${addExForm()}</div>` : ''}
       <div class="lab" style="margin-top:8px"><span>Exercise ${L.exIdx + 1} of ${L.ex.length}${e.acc ? ' · accessory, not in the score' : ''}</span><span class="n">01</span></div>
       <h3 class="hd">${esc(e.name)}.</h3>
-      <p class="sub">Target ${tgt.n} × ${tgt.reps} at ${tgt.kg ? `${tgt.kg} ${wUnit()}` : 'bodyweight'}${tgt.rir !== '' && tgt.rir != null ? `, RIR ${tgt.rir}` : ''}.${lastTxt ? ` Last time: ${lastTxt}.` : ''}</p>
+      <p class="sub">${byOf(e) ? (tgt.reps ? `Target ${tgt.n} × ${esc(boxTxt(e, tgt))}.` : `${tgt.n} set${tgt.n === 1 ? '' : 's'}.`) : `Target ${tgt.n} × ${tgt.reps} at ${tgt.kg ? `${tgt.kg} ${wUnit()}` : 'bodyweight'}${tgt.rir !== '' && tgt.rir != null ? `, RIR ${tgt.rir}` : ''}.`}${lastTxt ? ` Last time: ${esc(lastTxt)}.` : ''}</p>
       ${forecastHtml()}
       <button type="button" class="restbar" data-live="skip-rest"><i data-clock="restfill"></i><span data-clock="restlab"></span><b data-clock="rest"></b></button>
-      <div class="lsets"><div class="lrow lhead"><span>Set</span><span>${wUnit().toUpperCase()}</span><span>REPS</span><span>RIR</span><span></span></div>
+      <div class="lsets"><div class="lrow${byOf(e) ? ' rep' : ''} lhead"><span>Set</span><span>${wUnit().toUpperCase()}</span><button type="button" class="unit" data-live="ex-by" aria-label="Switch between reps, time and distance">${byLabel(byOf(e)).toUpperCase()} ⇄</button>${byOf(e) ? '' : '<span>RIR</span>'}<span></span></div>
         ${e.sets.map((s, i) => (i === si ? openRow(e, i, labels[i]) : closedRow(s, i, labels[i]))).join('')}</div>
       <div class="btns two">
         <button type="button" class="btn" data-live="add-set">${ic('plus', 16)}Set</button>
@@ -251,7 +261,8 @@ export function createLive(ctx) {
         ${sp.kind === 'cardio' ? `<div class="grid2"><div class="field"><label class="lb" for="finDist">Distance (${dUnit})</label><input id="finDist" data-fin="dist" inputmode="decimal" value="${dist}"></div>
           <div class="field"><label class="lb" for="finHr">Avg heart rate</label><input id="finHr" data-fin="avgHr" inputmode="numeric" value="${f.avgHr ?? ''}" placeholder="optional"></div></div>` : ''}
         ${sp.outcome === 'golf' ? `<div class="field"><label class="lb" for="finGolf">Score</label><input id="finGolf" data-fin="golf" inputmode="numeric" value="${f.golf ?? ''}"></div>` : ''}
-        ${sp.kind === 'sport' && sp.outcome !== 'golf' ? `<fieldset><legend class="lb">How well did you play?</legend><div class="seg">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-live="perf" data-n="${n}" aria-pressed="${f.perf === n}">${n}</button>`).join('')}</div></fieldset>` : ''}
+        ${sp.outcome === 'par' ? `<div class="field"><label class="lb" for="finPar">Score against par</label><input id="finPar" data-fin="par" inputmode="text" autocomplete="off" placeholder="+4, -2 or E" value="${esc(f.par ?? '')}"></div>` : ''}
+        ${sp.kind === 'sport' && !['golf', 'par'].includes(sp.outcome) ? `<fieldset><legend class="lb">How well did you play?</legend><div class="seg">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-live="perf" data-n="${n}" aria-pressed="${f.perf === n}">${n}</button>`).join('')}</div></fieldset>` : ''}
         <fieldset><legend class="lb">How hard was it? 1 easy · 10 all out</legend><div class="seg">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-live="rpe" data-n="${n}" aria-pressed="${f.rpe === n}">${n}</button>`).join('')}</div></fieldset>
         <div class="field"><label class="lb" for="finNotes">Note</label><textarea id="finNotes" data-fin="notes" maxlength="2000" placeholder="Legs heavy after the long run.">${esc(f.notes || '')}</textarea></div>
         <p class="err" id="finErr" role="alert"></p>
@@ -289,7 +300,8 @@ export function createLive(ctx) {
     const names = new Set(L.ex.map((e) => nm(e.name)));
     const exercises = L.ex.filter((e) => old.has(nm(e.name)) || e.sets.some((s) => s.done)).map((e) => {
       const p = old.get(nm(e.name)), done = L.saved.exercises?.find((x) => nm(x.name) === nm(e.name))?.sets || [];
-      if (!p) { changed = true; return { name: e.name, acc: !!e.acc, sets: done }; }
+      if (!p) { changed = true; return { name: e.name, acc: !!e.acc, ...byField(e), sets: done }; }
+      if (byOf(p) !== byOf(e) && done.length) { changed = true; return { ...p, by: byOf(e), sets: done }; }
       if (!p.sets?.length || !done.length) return p; // no fixed sets: it already follows last time
       const sets = Array.from({ length: Math.max(p.sets.length, done.length) }, (_, i) => {
         if (!p.sets[i]) return done[i];
@@ -364,15 +376,26 @@ export function createLive(ctx) {
     else if (a === 'adj') {
       const e = L.ex[L.exIdx], cur = e.sets[openSet(e)]; if (!cur) return;
       const k = b.dataset.k, d = +b.dataset.d;
-      cur[k] = Math.max(0, r1((Number(cur[k]) || 0) + d));
+      cur[k] = k === 'reps' && byOf(e) ? stepBy(cur[k], byOf(e), d) : Math.max(0, r1((Number(cur[k]) || 0) + d));
     } else if (a === 'log-set') {
       const e = L.ex[L.exIdx], cur = e.sets[openSet(e)]; if (!cur) return;
+      if (byOf(e) && !fromBox(cur.reps, byOf(e))) { ctx.toast(`Add the ${byOf(e) === 'time' ? 'time' : 'distance'} first`); return; }
       cur.done = true; L.sel = null; L.typeAt = null;
       L.restFor = e.acc ? 90 : 180; L.restUntil = (L.pauseAt ?? now()) + L.restFor * 1000; restBuzzed = false;
       navigator.vibrate?.(40);
     } else if (a === 'pick-set') { if (L.repAt != null) { ctx.toast('Stop the clock first'); return; } L.sel = +b.dataset.i; L.typeAt = null; }
     else if (a === 'fixed-set') { L.sel = null; L.typeAt = null; }
     else if (a === 'unlog-set') { const e = L.ex[L.exIdx], s = L.reps ? L.reps[openRep()] : e.sets[openSet(e)]; if (s) s.done = false; L.typeAt = null; }
+    else if (a === 'ex-by') {
+      const e = L.ex[L.exIdx]; if (e.sets.some((x) => x.done)) { ctx.toast('Sets are logged already. Undo them to switch'); return; }
+      e.by = nextBy(byOf(e)); e.last = null; e.plan = { n: e.sets.length, kg: 0, reps: e.by ? '' : 5, rir: '' };
+      e.sets.forEach((x) => { x.reps = e.by ? '' : 5; x.rir = e.by ? '' : 2; });
+    }
+    else if (a === 'bulk') L.bulk = L.bulk ? null : {};
+    else if (a === 'bulk-go') {
+      const rows = bulkRows(L.bulk || {}, 'aim'); if (!rows) { ctx.toast('Say how many, and a distance or a time'); return; }
+      L.reps = L.reps.filter((x) => x.done || x.m || x.aim || x.sec); L.reps.push(...rows.map((x) => ({ ...x, done: false }))); L.bulk = null; L.sel = null;
+    }
     else if (a === 'use-reps') { startReps([]); L.repPlan = null; }
     else if (a === 'rep-unit') { const u = L.repU === 'yd' ? 'm' : 'yd'; convertRows(L.reps, L.repU, u); L.repU = u; setRepUnit(u); }
     else if (a === 'rep-add') { const p = L.reps[L.reps.length - 1]; L.reps.push({ m: p?.m ?? '', sec: '', aim: p?.aim ?? '', t: p?.t || 'main', done: false }); }
@@ -430,6 +453,7 @@ export function createLive(ctx) {
     if (v('dist') != null) L.fin.dist = v('dist');
     if (v('avgHr') != null) L.fin.avgHr = numOr(v('avgHr'));
     if (v('golf') != null) L.fin.golf = numOr(v('golf'));
+    if (v('par') != null) L.fin.par = v('par');
     if (v('notes') != null) L.fin.notes = v('notes');
   }
 
@@ -455,10 +479,11 @@ export function createLive(ctx) {
       } else if (it?.cardioMode && !sp.speedOnly && sp.id !== 'walk') w.cardioMode = it.cardioMode;
     }
     if (sp.kind === 'lift') {
-      w.exercises = L.ex.map((e) => ({ name: e.name, acc: !!e.acc, sets: e.sets.filter((s) => s.done && s.reps > 0).map((s) => ({ kg: s.kg ? Math.round(toKg(Number(s.kg)) * 100) / 100 : 0, reps: Number(s.reps), rir: s.rir === '' || s.rir == null ? null : Number(s.rir), ...typeField(s) })) })).filter((e) => e.sets.length);
+      w.exercises = packEx(true).filter((e) => e.sets.length);
     }
     if (sp.outcome === 'games' && (L.games.won || L.games.lost)) w.games = { ...L.games };
     if (sp.outcome === 'golf' && f.golf > 0) w.golf = { score: f.golf };
+    if (sp.outcome === 'par') { const p = ctx.parsePar(f.par ?? ''); if (p != null) w.golf = { toPar: p }; }
     if (sp.kind === 'sport') w.perf = f.perf;
     const btn = e.submitter || $('#finForm button[type="submit"]');
     if (btn) btn.disabled = true;
@@ -477,6 +502,7 @@ export function createLive(ctx) {
   root().addEventListener('click', (e) => { const b = e.target.closest('[data-live]'); if (b && L) act(b); });
   sortable(root(), '.xc', (a, b) => { const on = L.ex[L.exIdx]; moveItem(L.ex, a, b); L.exIdx = L.ex.indexOf(on); save(); draw(); });
   root().addEventListener('submit', (e) => { if (e.target.id === 'finForm' && L) finish(e); });
+  root().addEventListener('input', (e) => { const k = e.target.dataset.bulk; if (k && L?.bulk) { L.bulk[k] = e.target.value; save(); } });
   root().addEventListener('change', (e) => {
     const k = e.target.dataset.liveIn; if (!k || !L) return;
     if (L.reps) {
@@ -485,6 +511,7 @@ export function createLive(ctx) {
       e.target.value = x[k]; save(); return;
     }
     const e2 = L.ex[L.exIdx], cur = e2?.sets[openSet(e2)]; if (!cur) return;
+    if (k === 'reps' && byOf(e2)) { const v = fromBox(e.target.value, byOf(e2)); cur.reps = v ? toBox(v, byOf(e2)) : ''; e.target.value = cur.reps; save(); return; }
     const n = numOr(e.target.value);
     cur[k] = k === 'rir' && e.target.value.trim() === '' ? '' : Math.max(0, n ?? 0);
     save();
