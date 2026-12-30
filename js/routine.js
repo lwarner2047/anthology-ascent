@@ -7,6 +7,7 @@
 // from, otherwise by sport.
 
 import { sportById } from './sports.js';
+import { shareOf, testOf } from './scale.js';
 
 // The training mix: where the time goes.
 export const KINDS = [
@@ -26,7 +27,7 @@ const LONG = I('long', 'Long', 'endurance', 'endurance');
 const THRESHOLD = I('threshold', 'Threshold', 'endurance', 'endurance');
 const VO2 = I('vo2', 'VO2 intervals', 'endurance', 'speed');
 const MIDDLE = I('middle', 'Middle-distance repeats', 'endurance', 'speed');
-const SPEED = I('speed', 'Speed', 'endurance', 'speed');
+const SPEED = I('speed', 'Speed', 'strength', 'speed');
 const RACE = I('race', 'Race / time trial', 'endurance', 'speed');
 const LIFT = [I('max', 'Max strength', 'strength'), I('hypertrophy', 'Hypertrophy', 'strength'), I('power', 'Power', 'strength'),
   I('technique', 'Technique / deload', 'technique'), I('mobility', 'Mobility and core', 'accessory')];
@@ -34,9 +35,9 @@ const SPORT = [I('match', 'Match', 'technique'), I('practice', 'Practice', 'tech
 
 const BY_SPORT = {
   run: [RECOVERY, AEROBIC, LONG, THRESHOLD, VO2, MIDDLE, SPEED, RACE],
-  sprint: [SPEED, RACE],
-  swim: [RECOVERY, I('aerobic', 'Aerobic', 'endurance', 'endurance'), THRESHOLD, I('sprint', 'Sprint', 'endurance', 'speed')],
-  bike: [RECOVERY, AEROBIC, LONG, THRESHOLD, VO2, RACE],
+  sprint: [SPEED, MIDDLE, RACE],
+  swim: [RECOVERY, I('aerobic', 'Aerobic', 'endurance', 'endurance'), THRESHOLD, VO2, MIDDLE, I('sprint', 'Sprint', 'strength', 'speed')],
+  bike: [RECOVERY, AEROBIC, LONG, THRESHOLD, VO2, I('power', 'Power', 'strength', 'speed'), RACE],
   hike: [RECOVERY, AEROBIC, LONG],
   walk: [RECOVERY],
   lift: LIFT,
@@ -47,6 +48,9 @@ export const intentionOf = (sportId, id) => (id ? intentionsFor(sportId).find((i
 
 // The kind a session is, before accessories are split out.
 export function kindOfWorkout(w) {
+  // cardio with timed reps goes by where it landed on the effort scale
+  const a = sportById(w.sport).kind === 'cardio' && !w.recovery && testOf(w) !== 'steady' ? shareOf(w) : null;
+  if (a != null) return a < 0.5 ? 'strength' : 'endurance';
   const it = intentionOf(w.sport, w.intention);
   if (it) return it.kind;
   const kind = sportById(w.sport).kind;
@@ -66,7 +70,12 @@ export function mixOf(w, minutes = (w.durationSec || 0) / 60) {
   const out = { endurance: 0, strength: 0, technique: 0, accessory: 0 };
   const k = kindOfWorkout(w);
   const a = k === 'accessory' ? 1 : accShare(w.exercises);
-  out[k] += minutes * (1 - a);
+  // Lifts and reps are split by the effort scale: the anaerobic share is Strength, the aerobic share
+  // Endurance. Steady cardio is all Endurance.
+  const rest = minutes * (1 - a), cardio = sportById(w.sport).kind === 'cardio';
+  const share = (k === 'strength' || k === 'endurance') && !w.recovery && !(cardio && testOf(w) === 'steady') ? shareOf(w) : null;
+  if (share == null) out[k] += rest;
+  else { out.strength += rest * (1 - share); out.endurance += rest * share; }
   out.accessory += minutes * a;
   return out;
 }

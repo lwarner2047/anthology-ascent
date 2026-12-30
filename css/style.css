@@ -274,8 +274,8 @@ input::placeholder, textarea::placeholder { color: var(--mu); opacity: .7; }
 .k { border: 0; background: var(--surf); box-shadow: var(--raise-s); border-radius: 9px; width: 32px; height: 36px; padding: 0; font: 700 14px var(--sans); text-align: center; font-variant-numeric: tabular-nums; }
 .k[aria-expanded="true"] { box-shadow: var(--inset); }
 .k:not(.st-main) { color: var(--mu); }
-.stypes { display: grid; grid-template-columns: repeat(4, auto); padding: 3px; border-radius: var(--r); background: var(--bg); box-shadow: var(--inset); }
-.stypes button { border: 0; background: none; min-height: 40px; padding: 0 4px; border-radius: 9px; font-size: 13px; }
+.stypes { display: grid; grid-template-columns: repeat(5, auto); padding: 3px; border-radius: var(--r); background: var(--bg); box-shadow: var(--inset); }
+.stypes button { border: 0; background: none; min-height: 40px; padding: 0 2px; border-radius: 9px; font-size: 13px; }
 .stypes button[aria-pressed="true"] { background: var(--pf); color: var(--pfg); }
 .grip { flex: none; display: grid; place-items: center; width: 36px; height: 44px; margin-left: -8px; padding: 0; border: 0; background: none; color: var(--mu); touch-action: none; cursor: grab; }
 .sorting { user-select: none; -webkit-user-select: none; }
@@ -443,3 +443,31 @@ legend { padding: 0; margin-bottom: 6px; }
 [data-look="frontier"][data-theme="night"] .today::after { filter: none; opacity: .3; }
 [data-look="frontier"] .welcome .art-wrap { margin: 8px 0 16px; height: 300px; border-radius: var(--R); box-shadow: var(--raise); -webkit-mask-image: none; mask-image: none; }
 [data-look="frontier"] .welcome .art-wrap img { filter: none; left: 0; margin-left: 0; width: 100%; top: -70px; }
+
+/* the effort scale, the working behind a score, and muscles */
+:root { --f0: #22243A; --f1: #C8102E; --f2: #23809E; --f3: #C4851A; --f4: #5C7F49; }
+[data-theme="night"] { --f0: #D9D2BC; --f1: #E8486A; --f2: #4FAFCD; --f3: #E0A640; --f4: #86AD70; }
+.escale { margin: 14px 0 4px; }
+.ebar { position: relative; height: 12px; border-radius: 99px; box-shadow: var(--inset); }
+.ebar b { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--ac); box-shadow: 0 0 0 3px var(--pa); transition: left .25s; }
+.eends { display: flex; justify-content: space-between; margin-top: 9px; font-size: 13px; color: var(--mu); }
+.eends b { color: var(--fg); }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.halves div { padding: 11px 13px; border-radius: var(--r); box-shadow: var(--inset); font-size: 13px; line-height: 1.3; color: var(--mu); }
+.halves b { display: block; font: 600 28px/1.15 var(--sans); letter-spacing: -.03em; color: var(--fg); }
+.fcast { --pa: var(--surf); margin-top: 14px; padding: 12px 16px; border-radius: 14px; background: var(--surf); box-shadow: var(--raise-s); }
+.fcast > div:first-child { display: flex; align-items: center; justify-content: space-between; font-size: 13px; line-height: 1.3; color: var(--mu); }
+.fcast > div:first-child b { font: 600 34px/1 var(--sans); letter-spacing: -.04em; color: var(--fg); }
+.lopen .ltop small { margin-left: auto; font-size: 13px; }
+.split { display: grid; gap: 12px; margin-top: 18px; font-size: 14px; line-height: 1.45; }
+.split .lb { display: block; margin-bottom: 2px; }
+.mkey { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-bottom: 8px; font-size: 13px; color: var(--mu); }
+.mkey span { display: flex; align-items: center; gap: 6px; }
+.mkey i { width: 11px; height: 11px; border-radius: 3px; }
+.mrow { display: grid; grid-template-columns: 82px minmax(0, 1fr) 76px; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; }
+.mbar { position: relative; display: flex; height: 15px; border-radius: 5px; box-shadow: var(--inset); }
+.mbar i { height: 100%; box-shadow: inset -1.5px 0 var(--surf); }
+.mbar u { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--fg); }
+.mw { font-size: 13px; color: var(--mu); } .mw.up { color: var(--act); font-weight: 600; }
+.msrc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line2); font-size: 15px; }
+.msrc i { grid-column: 1 / -1; height: 6px; border-radius: 9px; }

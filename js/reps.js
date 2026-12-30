@@ -1,6 +1,7 @@
 // REPS: a swim, sprint, run or ride logged rep by rep, the way a lift is logged set by set.
 //
-// Stored on a session as `laps`: [{ m, sec, t? }], metres and seconds (sec null when untimed), with the
+// Stored on a session as `laps`: [{ m, sec, t?, rest? }], metres and seconds (sec null when untimed; rest is
+// the seconds before that rep, which moves the effort scale), with the
 // set types from sets.js: no mark = main rep. A planned workout keeps the same list as `reps`, where sec
 // is the aim. repM / repSec stay the one rep speed is scored on, worked out here, so older sessions and
 // newer ones share the same normal.
@@ -58,8 +59,11 @@ export function logged(w) {
   const list = Array.isArray(w?.laps) ? w.laps.filter((r) => r && (r.m > 0 || r.sec > 0)) : [];
   return w?.repM > 0 && !bestRep(list) ? [...list, { m: w.repM, sec: w.repSec || null }] : list;
 }
-export const toRows = (list, u, plan = false) => list.map((r) => ({ m: shown(r.m, u), sec: plan ? '' : fmtRep(r.sec), aim: plan ? fmtRep(r.sec) : '', t: typeOf(r) }));
-export const fromRows = (rows, u, k = 'sec') => rows.map((r) => ({ m: metres(r.m, u), sec: parseRep(r[k]), ...typeField(r) })).filter((r) => r.m || r.sec);
+export const toRows = (list, u, plan = false) => list.map((r) => ({ m: shown(r.m, u), sec: plan ? '' : fmtRep(r.sec), aim: plan ? fmtRep(r.sec) : '', t: typeOf(r), rest: r.rest ?? null }));
+// Rest before each main rep after the first, as one number to show and edit.
+export function restOf(rows) { const a = rows.filter((r, i) => i && isMain(r) && r.rest > 0).map((r) => r.rest).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; }
+export function setRest(rows, sec) { let n = 0; for (const r of rows) r.rest = isMain(r) && n++ && sec > 0 ? Math.min(3600, Math.round(sec)) : null; }
+export const fromRows = (rows, u, k = 'sec') => rows.map((r) => ({ m: metres(r.m, u), sec: parseRep(r[k]), ...typeField(r), ...(r.rest > 0 ? { rest: r.rest } : {}) })).filter((r) => r.m || r.sec);
 export function convertRows(rows, from, to) { for (const r of rows) r.m = shown(metres(r.m, from), to); }
 
 // ------------------------------------------------------------ the rep that's scored
@@ -107,7 +111,8 @@ export function repsHtml(o, { plan = false, need = false, hint = '' } = {}) {
       <input data-rep="${j}" data-k="m" inputmode="decimal" value="${esc(r.m)}" placeholder="–" aria-label="Rep ${j + 1} distance">
       <input data-rep="${j}" data-k="${k}" inputmode="decimal" value="${esc(r[k])}" placeholder="${plan ? '–' : r.aim ? `aim ${esc(r.aim)}` : '–'}" aria-label="Rep ${j + 1} ${plan ? 'aim' : 'time'}">
       <button type="button" class="mini" data-act="rep-del" data-rep="${j}" aria-label="Remove rep">${ic('close', 14)}</button></div>${o.typeAt === `r:${j}` ? typeMenu('data-act', 'r', j, r) : ''}`).join('')}
-    <button type="button" class="addline" data-act="rep-add">+ rep</button></div>
+    <button type="button" class="addline" data-act="rep-add">+ rep</button>
+    <div class="field"><label class="lb" for="repRest">Rest between main reps (seconds, optional)</label><input id="repRest" data-k="rest" data-rest="1" inputmode="numeric" placeholder="left blank: fully rested" value="${restOf(o.reps) ?? ''}"></div></div>
     <span class="hint">Tap a number to mark a warm-up, finisher or cool-down. Times in seconds: 65.2 is 1:05.2.${hint ? ` ${hint}` : ''}</span></fieldset>`;
 }
 export function repAct(o, act, b) {

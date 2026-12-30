@@ -1,7 +1,7 @@
 // Anthology Ascent: pages, sheets and events.
 import * as store from './store.js';
 import { SPORTS, sportById, MODES } from './sports.js';
-import { scoreAll, MIN_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
+import { scoreAll, MIN_N, ALIKE_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
 import { fmtRace, parseRace } from './climb.js';
 import * as G from './goals.js';
 import { estimate } from './estimate.js';
@@ -12,8 +12,11 @@ import * as charts from './charts.js';
 import { ic, sportIcon } from './icons.js';
 import { createLive } from './live.js';
 import { pickerHtml, allNames, defaultGroup } from './exercises.js';
-import { typeBtn, typeMenu, typeField, setLabels, fillSets, isMain, typeName, grip, sortable, moveItem } from './sets.js';
+import { typeBtn, typeMenu, typeField, setLabels, fillSets, isMain, typeName, grip, sortable, moveItem, workSplit } from './sets.js';
 import * as R from './reps.js';
+import { testOf } from './scale.js';
+import { workings, splitHtml } from './workings.js';
+import * as M from './muscles.js';
 import { toFinish, guessIntention, withIntention, detailNeed, NEED_LABEL } from './inbox.js';
 import {
   setUnits, esc, distUnit, wUnit, kgTo, toKg, fmtW, upUnit, upTo, fromUp, perUnit, signed, fmtDuration, fmtClock, fmtDist, fmtPace,
@@ -22,7 +25,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v2.12';
+const VERSION = 'v3.0';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -149,13 +152,51 @@ function homeView() {
   ${sec(6, `Field index · ${dates}`, 'Field index.', 'The 7-day index, day by day around the circle from the top. Thin spokes are single sessions; the red dot is today.',
     `<div class="card">${charts.loopChart(P.loop, P.index, (d) => fmtShort(P.start + d * DAY))}</div><div class="key"><span><i class="thick"></i>7-day index</span><span><i></i>A session</span><span><i class="o"></i>Rest day</span></div>`)}
   ${sec(7, 'Four kinds · 28 days', 'Training mix.', P.minutes ? 'Where the time went. Rings at 10, 25 and 50%.' : '',
-    P.minutes ? `<div class="card">${charts.mixChart(P.pct, null, P.ticks, P.minutes, KINDS)}</div>`
+    P.minutes ? `<div class="card">${charts.mixChart(P.pct, null, P.ticks, P.minutes, KINDS)}</div><p class="why">Lifts and reps are split by the effort scale: the anaerobic share is Strength, the aerobic share Endurance.</p>`
       : empty('No sessions yet', 'Tap + to start one, or import from Garmin in the menu.'))}
-  ${sec(8, 'Last sessions', 'Sessions.', '', last.length ? `<table class="tb"><thead><tr><th>Date</th><th>Session</th><th class="n">Min</th><th class="n">Score</th></tr></thead><tbody>${last.map((w) => {
+  ${muscleSec()}
+  ${sec(9, 'Last sessions', 'Sessions.', '', last.length ? `<table class="tb"><thead><tr><th>Date</th><th>Session</th><th class="n">Min</th><th class="n">Score</th></tr></thead><tbody>${last.map((w) => {
     const s = sc.get(w.id) || {};
     return `<tr data-act="open" data-id="${esc(w.id)}"><td>${fmtDayNum(w.startMs)}</td><td>${esc(titleOf(w))}<span>${esc(intentName(w) || kindById(kindOfWorkout(w)).name)}</span></td><td class="n">${Math.round((w.durationSec || 0) / 60)}</td><td class="n"><b>${needsOf(w.id) && s.fs == null ? needTag(needsOf(w.id)) : scoreHtml(s)}</b></td></tr>`;
   }).join('')}</tbody></table><div class="more"><span>Showing ${last.length} of ${P.sessions}</span><a href="#/history">All in History →</a></div>` : empty('Nothing in 28 days', 'Rest. Part of the work.'))}`;
   return { html, ctx: `Rolling <b>28 days</b>` };
+}
+
+// What the last 7 days worked, muscle by muscle, and the supporting work that never moves a score.
+const muscleWeek = () => M.muscleWeek(state.workouts, state.profile.muscles);
+function muscleSec() {
+  const W = muscleWeek(), any = W.rows.some((r) => r.total > 0.05);
+  const from = stats.dayStart(Date.now()) - 6 * DAY;
+  const sup = Math.round(state.workouts.filter((w) => w.startMs >= from).reduce((a, w) => a + ((w.durationSec || 0) / 60) * workSplit(w).share, 0));
+  const used = M.FAMILIES.map((f, i) => [f, i]).filter(([, i]) => W.rows.some((r) => r.fam[i] > 0));
+  return sec(8, 'Muscles · last 7 days', 'What it worked.', any ? `Every sport added up, in hard-set credits.${W.weeks >= 3 ? ' The upright line is your usual week.' : ' Your usual week appears after three weeks.'} Tap one to see where it came from.` : '',
+    any ? `<div class="card"><div class="mkey">${used.map(([f, i]) => `<span><i style="background:var(--f${i})"></i>${f}</span>`).join('')}</div>
+      ${W.rows.map((r) => `<button type="button" class="mrow" data-act="muscle" data-id="${r.id}"><span>${r.name}</span><span class="mbar">${r.fam.map((v, i) => (v ? `<i style="width:${(v / W.max) * 100}%;background:var(--f${i})"></i>` : '')).join('')}${r.usual ? `<u style="left:${(r.usual / W.max) * 100}%"></u>` : ''}</span><span class="mw${r.up ? ' up' : ''}">${r.word || r.total.toFixed(1)}</span></button>`).join('')}
+      ${W.unknown.length ? `<div class="btns" style="margin-top:10px">${W.unknown.slice(0, 4).map((n) => `<button type="button" class="btn" data-act="mus-set" data-name="${esc(n)}">What does ${esc(n)} work?</button>`).join('')}</div>` : ''}</div>
+      ${sup ? `<p class="why"><b>Supporting work: ${sup} min.</b> Warm-ups, drills, finishers, accessories and recovery. It helps, and never changes a score.</p>` : ''}` : empty('Nothing in 7 days', 'Log a session and its muscles show up here.'));
+}
+function muscleSheet(id) {
+  const r = muscleWeek().rows.find((x) => x.id === id); if (!r) return;
+  const st = M.strengthOf(id, state.workouts, scores(), state.profile.muscles), top = r.from[0]?.v || 1;
+  openSheet(`<div class="sheet-top"><span class="lb ink">Muscles · last 7 days</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+  <h2>${r.name}</h2><p class="why"><b>${r.total.toFixed(1)}</b> hard-set credits${r.usual != null ? `. Your usual week is ${r.usual.toFixed(1)}` : ''}${r.sup > 0.05 ? `. ${r.sup.toFixed(1)} of it was supporting work` : ''}.</p>
+  ${r.from.map((x) => `<div class="msrc"><span>${esc(x.label)}${x.sup ? ' <span class="mu">supporting</span>' : ''}</span><b>${x.v.toFixed(1)}</b><i style="width:${Math.max(2, (x.v / top) * 100)}%;background:var(--f${x.fam})"></i></div>`).join('')}
+  <section class="sec" style="margin-top:20px">${lab('Strength · 6 weeks against the 6 before')}${st.length ? `<div class="kv">${st.slice(0, 6).map((x) => `<div><span class="lb">${esc(x.name)}</span>${Math.abs(x.pct) < 0.75 ? 'Level' : `${x.pct > 0 ? 'Up' : 'Down'} ${Math.abs(x.pct).toFixed(1)}%`}</div>`).join('')}</div>` : '<p class="why">Not enough to say yet. It needs a lift or timed rep that leans on this muscle, done at least twice in each six weeks.</p>'}</section>
+  <p class="why">A hard set gives its main muscles 1 and helpers ½. Credits outside lifting are estimates. More than usual isn’t an injury warning.</p>`, r.name);
+}
+// Which muscles an exercise works, for a name the app doesn't know: tap once for main, twice for helper.
+function muscleSetSheet(name) {
+  const cur = state.musSet?.name === name ? state.musSet.map : { ...(M.musclesOf(name, state.profile.muscles) || {}) };
+  state.musSet = { name, map: cur };
+  openSheet(`<div class="sheet-top"><span class="lb ink">Muscles</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+  <h2>${esc(name)}</h2><p class="why">Tap once for a main muscle, again for a helper, again to clear.</p>
+  <div class="chips" style="margin-top:12px">${Object.entries(M.MUSCLES).map(([k, n]) => `<button type="button" class="chip" data-act="mus-tog" data-k="${k}" aria-pressed="${cur[k] === 1}">${n}${cur[k] === 0.5 ? ' · helper' : ''}</button>`).join('')}</div>
+  <div class="btns"><button type="button" class="btn p" data-act="mus-save">Save</button></div>`, name);
+}
+async function saveMuscles() {
+  const { name, map } = state.musSet, muscles = { ...(state.profile.muscles || {}), [normName(name)]: map };
+  try { await store.saveProfile({ muscles }); state.profile = { ...state.profile, muscles }; state.musSet = null; closeSheet(); toast('Saved'); render(); }
+  catch (e) { console.error(e); toast("Couldn't save. Try again."); }
 }
 
 // The header on the page the app opens on: a greeting under the Matterhorn.
@@ -705,6 +746,13 @@ function groupName(group) {
   return 'sessions of this kind';
 }
 
+// Does what you did match what you said it was for? Only said when it's well off.
+function offTarget(w, s) {
+  if (s.a == null || !['speed', 'sprint', 'power'].includes(w.intention) || sportById(w.sport).kind !== 'cardio' || s.a < 0.5) return '';
+  const opts = intentionsFor(w.sport), to = opts.find((i) => i.id === 'middle') || opts.find((i) => i.id === 'vo2');
+  return to ? `<p class="why">These reps came out ${Math.round(s.a * 100)}% aerobic, more like ${to.name} than ${intentName(w)}. If that was the plan, change the intention below.</p>` : '';
+}
+
 function detailSheet(id) {
   const w = state.workouts.find((x) => x.id === id);
   if (!w) return;
@@ -712,15 +760,17 @@ function detailSheet(id) {
   const sp = sportById(w.sport);
   let scoreBlock;
   if (s.status === 'recovery') scoreBlock = `<div class="big prov">Recovery</div><p class="why">Counts toward load, not scored, and kept out of your baselines.</p>`;
-  else if (s.fs == null) scoreBlock = `<div class="big prov">—</div><p class="why">${esc(s.why || 'Not scored yet.')}</p>${s.why ? `<div class="btns" style="margin-top:12px"><button class="btn dng" type="button" data-act="${needsOf(w.id) ? 'fin-open' : 'edit'}" data-id="${esc(w.id)}">Add the missing details</button></div>` : ''}`;
+  else if (s.fs == null) scoreBlock = `<div class="big prov">—</div><p class="why">${esc(s.why || 'Not scored yet.')}</p>${s.why ? `<div class="btns" style="margin-top:12px"><button class="btn dng" type="button" data-act="${needsOf(w.id) ? 'fin-open' : 'edit'}" data-id="${esc(w.id)}">Add the missing details</button></div>` : ''}${s.a != null ? workings({ a: s.a }) : ''}`;
   else {
     const b = s.base || {};
     const explain = s.mode === 'lift'
-      ? (s.provisional ? `Calibrating: ${b.n || 0} of ${MIN_N} earlier lift sessions. Until then this is the hard-set-weighted average of your exercises.` : `Your exercises averaged together, then compared with your ${b.n} earlier lift sessions.`)
-      : s.provisional ? `Calibrating: ${b.n} of ${MIN_N} earlier ${groupName(s.group)}. Provisional: compared with all your ${groupName(s.group)} so far.`
-        : `Compared with your ${b.n} earlier ${groupName(s.group)}, recent ones counting most.`;
+      ? (s.provisional ? `${b.n >= MIN_N ? 'Provisional: an exercise here has few similar days yet.' : `Calibrating: ${b.n || 0} of ${MIN_N} earlier lift sessions.`} Until then this is the hard-set-weighted average of your exercises.` : `Your exercises averaged together, then compared with your ${b.n} earlier lift sessions.`)
+      : s.provisional && b.n >= MIN_N ? `Provisional: only ${b.near} of your ${b.n} earlier ${groupName(s.group)} were alike enough on the effort scale. It firms up at ${ALIKE_N}.`
+        : s.provisional ? `Calibrating: ${b.n} of ${MIN_N} earlier ${groupName(s.group)}. Provisional: compared with all your ${groupName(s.group)} so far.`
+        : `Compared with your ${b.n} earlier ${groupName(s.group)}. Recent ones count most, and so do the ones closest on the effort scale.`;
     scoreBlock = `<div class="big">${scoreHtml(s)}</div><div class="lb ink">${esc(MODES[s.mode]?.name || '')} · 100 = your normal</div>
       ${s.label ? `<p class="why" style="color:var(--fg)">${esc(s.label)}</p>` : ''}<p class="why">${explain}</p>
+      ${workings(s)}${offTarget(w, s)}
       <div class="well" style="margin-top:12px;--pa:var(--bg)">${charts.normalMini(allFs(), s.fs)}</div>`;
   }
   const exTable = s.exercises?.length ? `<section class="sec" style="margin-top:20px">${lab('Exercises · score')}
@@ -760,6 +810,7 @@ function detailSheet(id) {
   <h2>${esc(titleOf(w))}</h2>
   ${scoreBlock}
   ${exTable}${repList}
+  ${splitHtml(w)}
   <div class="field" style="margin-top:18px"><label class="lb" for="dInt">Intention: what was it for?</label><select id="dInt" data-id="${esc(w.id)}"><option value="">Not set</option>${intentionsFor(w.sport).map((i) => `<option value="${i.id}" ${i.id === intent?.id ? 'selected' : ''}>${esc(i.name)} · ${kindById(i.kind).name}</option>`).join('')}</select></div>
   <div class="kv">${stats2.map(([k, v]) => `<div><span class="lb">${k}</span>${esc(v)}</div>`).join('')}</div>
   ${w.notes ? `<p class="note">${esc(w.notes)}</p>` : ''}
@@ -861,7 +912,7 @@ function renderForm() {
       <div class="field"><label class="lb" for="fMax">Max HR</label><input id="fMax" data-k="maxHr" inputmode="numeric" value="${d.maxHr ?? ''}"></div></div>`;
     if (sp.eff || sp.id === 'walk') body += `<div class="grid2"><div class="field"><label class="lb" for="fUp">Ascent (${upUnit()})</label><input id="fUp" data-k="ascent" inputmode="numeric" value="${d.ascentM ? Math.round(upTo(d.ascentM)) : ''}"></div>
       <div class="field"><label class="lb" for="fMov">Moving time</label><input id="fMov" data-k="mov" inputmode="numeric" placeholder="optional" value="${d.movingSec ? fmtClock(d.movingSec) : ''}"></div></div>`;
-    if (R.hasReps(sp)) body += R.repsHtml(d, { need: speed, hint: speed ? 'Speed is scored on your fastest main rep, over the distance you did most.' : 'This session is scored as endurance; reps are kept with it.' });
+    if (R.hasReps(sp)) body += R.repsHtml(d, { need: speed, hint: speed ? (testOf(d) === 'held' ? 'Scored on your average main rep and how many you held it for.' : 'Scored on your fastest main rep first, then your average, over the distance you did most.') : 'This session is scored as endurance; reps are kept with it.' });
   }
 
   if (sp.kind === 'lift') {
@@ -902,6 +953,7 @@ function renderAcc() {
 
 function setIn(d, el) {
   const k = el.dataset.k, v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.rest) { R.setRest(d.reps, numOr(v)); return; }
   if (el.dataset.rep != null) { d.reps[+el.dataset.rep][k] = v; return; }
   if (el.dataset.ex != null) {
     const ex = d.exercises[+el.dataset.ex];
@@ -1161,6 +1213,7 @@ function renderTplForm() {
 
 function setTpl(el) {
   const t = state.tpl, k = el.dataset.k, v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.rest) { R.setRest(t.reps, numOr(v)); return; }
   if (el.dataset.rep != null) { t.reps[+el.dataset.rep][k] = v; return; }
   if (el.dataset.ex != null) {
     const ex = t.exercises[+el.dataset.ex];
@@ -1354,6 +1407,10 @@ document.addEventListener('click', async (e) => {
   else if (act === 'more') { state.showMonths += 3; render(); }
   else if (act === 'goal-new') goalSheet();
   else if (act === 'goal-edit') goalSheet(state.goals.find((g) => g.id === id));
+  else if (act === 'muscle') muscleSheet(id);
+  else if (act === 'mus-set') { state.musSet = null; muscleSetSheet(el.dataset.name); }
+  else if (act === 'mus-tog') { const m = state.musSet.map, k = el.dataset.k; if (m[k] === 1) m[k] = 0.5; else if (m[k]) m[k] = 0; else m[k] = 1; muscleSetSheet(state.musSet.name); }
+  else if (act === 'mus-save') saveMuscles();
   else if (act === 'goal-log') {
     const g = state.goals.find((x) => x.id === id);
     if (g) {

@@ -34,9 +34,9 @@ Each session gets a score on an IQ-style scale: `100 + 15 × z`, capped at 55–
 
 | Mode | Tag | Raw measure | Compared within |
 |---|---|---|---|
-| Strength | STR | Estimated 1RM, `kg × (1 + (reps + RIR) / 30)`: 70% the best main set, 30% the sum over hard main sets (RIR ≤ 3) | Exercise |
+| Strength | STR | Estimated 1RM, `kg × (1 + (reps + RIR) / 30)`: the best main set and the sum over hard main sets (RIR ≤ 3), weighted by the effort scale | Exercise |
 | Endurance | END | `(metres + 8 × ascent) / minutes / (avg HR − resting HR)`. Without HR: VDOT for runs, speed otherwise. Swims: metres per minute moving | Sport |
-| Speed | SPD | Fastest main rep (`repM / repSec`) over the distance you did most, or Garmin's best pace | Sport and rep distance |
+| Speed | SPD | Reps over the distance you did most. Speed work: fastest rep and average, weighted by the effort scale. Repeats, VO2 and threshold reps: average speed × reps^0.06. Without reps, Garmin's best pace | Sport and rep distance |
 | Sport | SPT | Tennis: share of games won. Golf: score differential `113 / slope × (score − rating)`, lower is better. Others: your 1–10 performance rating | Sport |
 
 Lifting never uses heart rate.
@@ -49,7 +49,13 @@ Lifting never uses heart rate.
 
 **Lift sessions.** Each exercise gets its own score. The session score averages the exercises' z, weighted by hard sets, and compares that average with your past lift sessions. The average is scaled by the square root of the number of exercises, so a 2-exercise day and a 5-exercise day are on the same footing. Exercises you tick as **accessories** are shown but not counted.
 
-**Set types.** Tap a set's number to mark it warm-up, main, finisher or cool-down. Only main sets are scored; the others are kept in the session but stay out of the Field score. Sets with no mark are main sets, so older sessions score as before.
+**The effort scale** (`js/scale.js`). Aerobic share = effort time ÷ (effort time + 75 s), averaged over the main sets or reps; the rest is anaerobic. Lifts count 4 s a rep. Short rest between reps carries over (half recovered every 60 s). Steady sessions use the whole session's time; sports stay off the scale. It weights the two halves of a score (anaerobic share × best effort + aerobic share × sustained; lift volume moves it 5 points at most), splits lift and rep minutes between Strength and Endurance in the training mix, and decides which past sessions count most: a bell curve, 89% at 5 points apart, 50% at 12, never under 10%. A score stays provisional until 4 of at least 8 earlier sessions are within 12 points. All of these are starting values.
+
+**Supporting work.** Warm-ups, drills, finishers, cool-downs, accessories and recovery never change a score. They're listed under "Supported it" and added up over 7 days.
+
+**Muscles** (`js/muscles.js`). Every session gives hard-set credits: 1 to an exercise's main muscles, ½ to helpers (from lifting research); credits for running, swimming, cycling and sport are estimates. The last 7 days are shown against your usual week. Exercises the app doesn't know can be given their muscles once; they're kept in the profile as `muscles`.
+
+**Set types.** Tap a set's number to mark it warm-up, main, drill, finisher or cool-down. Only main sets are scored; the others are kept in the session but stay out of the Field score. Sets with no mark are main sets, so older sessions score as before.
 
 **Recovery sessions** (walks and anything you tag) count toward load but are never scored and stay out of every baseline.
 
@@ -163,6 +169,9 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 | `js/charts.js`, `js/stats.js` | Charts and the statistics behind them |
 | `js/icons.js`, `js/fmt.js` | Icons; units and formatting |
 | `js/fieldscore.js` | Field score model, load, weekly summaries |
+| `js/scale.js` | The anaerobic to aerobic effort scale |
+| `js/muscles.js` | Muscle credits across sports |
+| `js/workings.js` | How a score was worked out, and what moved it |
 | `js/climb.js` | VDOT, training paces, race-time predictions |
 | `js/routine.js` | Intentions and the four kinds of training |
 | `js/garmin.js` | Garmin Activities CSV reader |

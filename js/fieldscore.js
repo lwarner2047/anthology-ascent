@@ -18,12 +18,15 @@
 //   endurance   run/bike/hike: hill-adjusted metres per minute ÷ beats above resting HR
 //               (no heart rate: running fitness (VDOT) for runs, speed otherwise)
 //               swim: metres per minute of swimming
-//   speed       best rep speed over a set distance, or GPS top speed for imported runs
+//   speed       reps over a set distance: fastest and average for speed work, average and how many
+//               for repeats and threshold reps. GPS top speed for imported runs without reps
 //   strength    per exercise, estimated 1-rep max: kg × (1 + (reps + reps in reserve) ÷ 30).
-//               70% your best main set, 30% that number added up over every hard main set.
-//               Volume moves the score by 5 points at most, so extra sets can't fake a big day.
+//               Your best main set, and that number added up over every hard main set.
 //   sport       tennis: share of games won · golf: handicap differential (lower is better)
 //               anything else: your 1–10 performance rating
+//
+// The two halves of a speed or strength score are weighted by the effort scale (scale.js), and
+// earlier sessions count more the closer they sit on it.
 //
 // Lift sessions: each exercise gets its own score. The session is the hard-set-weighted mean
 // of the counted exercises' z, re-scored against your past lift sessions. Accessories you
@@ -32,7 +35,10 @@
 import { sportById } from './sports.js';
 import { vdot } from './climb.js';
 import { isMain } from './sets.js';
-import { repDist, fmtRep } from './reps.js';
+import { repDist, fmtRep, bestRep } from './reps.js';
+import { alike, cardioModeOf, mainReps, setsShare, shareOf, testOf } from './scale.js';
+
+export { cardioModeOf };
 
 const DAY = 86400000;
 export const MIN_N = 8;
@@ -59,17 +65,6 @@ export function periodWeeksAt(profile, ms) {
 const normName = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 const hardSet = (s) => s.reps > 0 && (s.rir == null || s.rir === '' || Number(s.rir) <= 3);
 
-export function cardioModeOf(w) {
-  const sp = sportById(w.sport);
-  if (sp.kind !== 'cardio') return null;
-  if (sp.id === 'swim') return w.cardioMode === 'speed' ? 'speed' : 'endurance';
-  if (sp.speedOnly || w.cardioMode === 'speed') return 'speed';
-  if (w.cardioMode === 'endurance') return 'endurance';
-  const ratio = w.movingSec && w.durationSec ? w.movingSec / w.durationSec : 1;
-  if (sp.id === 'run' && ratio < 0.85) return (w.distanceM || 0) >= 5000 ? 'mixed' : 'speed';
-  return 'endurance';
-}
-
 // ---------------------------------------------------------------- raw measures
 // Returns the things a workout is measured by: { key, group, mode, raw, label, ex?, w }
 function itemsOf(w, profile) {
@@ -77,10 +72,18 @@ function itemsOf(w, profile) {
   const out = [];
   const mins = (w.durationSec || 0) / 60;
   if (sp.kind === 'cardio') {
-    const mode = cardioModeOf(w);
+    const mode = cardioModeOf(w), test = testOf(w), a = shareOf(w);
     if (mode === 'mixed') return { why: 'Run/walk mix: pace per heartbeat isn’t comparable. Set it to endurance or speed to score it.' };
-    if (mode === 'speed') {
-      if (w.repM > 0 && w.repSec > 0) {
+    if (mode === 'speed' || test === 'held') {
+      const best = bestRep(mainReps(w));
+      if (best) {
+        // the reps over the distance you did most; an older session kept only its best one
+        const all = Array.isArray(w.laps) ? mainReps(w).filter((r) => Math.round(r.m) === Math.round(best.m)) : [];
+        const speed = (r) => (r.m / r.sec) * 3.6, avg = all.length ? all.reduce((s, r) => s + speed(r), 0) / all.length : null;
+        const avgSec = avg ? (best.m / avg) * 3.6 : null, base = { group: `speed:${sp.id}:${Math.round(best.m)}`, floor: 'speed', mode: 'speed', test, a };
+        if (test === 'held' && avg) out.push({ ...base, group: `${base.group}:held`, raw: avg * all.length ** RIEGEL, second: all.length > 1 ? avg : null, floor2: 'speed', label: `${all.length} × ${repDist(best.m)}, averaging ${fmtRep(avgSec)}` });
+        else out.push({ ...base, raw: speed(best), second: all.length > 1 ? avg : null, floor2: 'speed', label: `${repDist(best.m)} in ${fmtRep(+best.sec)} · ${speed(best).toFixed(1)} km/h${all.length > 1 ? ` · averaged ${fmtRep(avgSec)}` : ''}` });
+      } else if (w.repM > 0 && w.repSec > 0) {
         const kmh = (w.repM / w.repSec) * 3.6;
         out.push({ group: `speed:${sp.id}:${Math.round(w.repM)}`, floor: 'speed', mode, raw: kmh, label: `${repDist(w.repM)} in ${fmtRep(+w.repSec)} · ${kmh.toFixed(1)} km/h` });
       } else if (w.bestPaceSec > 0) {
@@ -92,20 +95,20 @@ function itemsOf(w, profile) {
       const sec = w.movingSec || w.durationSec;
       if (!(w.distanceM > 0 && sec > 0)) return { why: 'Add distance and time to score this swim.' };
       const mpm = w.distanceM / (sec / 60);
-      out.push({ group: 'swim', floor: 'swim', mode, raw: mpm, label: `${Math.round(6000 / mpm)} s per 100 m` });
+      out.push({ group: 'swim', floor: 'swim', mode, a, raw: mpm, label: `${Math.round(6000 / mpm)} s per 100 m` });
     } else {
       if (!(w.distanceM > 0 && mins > 0)) return { why: 'Add distance and time to score this session.' };
       const flat = w.distanceM + 8 * (w.ascentM || 0);
       const rest = restHrOf(profile);
       if (w.avgHr > rest + 10 && sp.eff) {
         const raw = flat / mins / (w.avgHr - rest);
-        out.push({ group: `end:${sp.id}`, floor: 'end', mode, raw, label: `${raw.toFixed(2)} m/min per beat above rest` });
+        out.push({ group: `end:${sp.id}`, floor: 'end', mode, a, raw, label: `${raw.toFixed(2)} m/min per beat above rest` });
       } else if (sp.id === 'run' && w.distanceM >= 1000) {
         const v = vdot(w.distanceM, w.durationSec);
-        out.push({ group: 'end:run:vdot', floor: 'vdot', mode, raw: v, label: `running fitness ${v.toFixed(1)} (no heart rate)` });
+        out.push({ group: 'end:run:vdot', floor: 'vdot', mode, a, raw: v, label: `running fitness ${v.toFixed(1)} (no heart rate)` });
       } else {
         const raw = flat / mins;
-        out.push({ group: `end:${sp.id}:speed`, floor: 'end', mode, raw, label: `${(raw * 0.06).toFixed(1)} km/h (no heart rate)` });
+        out.push({ group: `end:${sp.id}:speed`, floor: 'end', mode, a, raw, label: `${(raw * 0.06).toFixed(1)} km/h (no heart rate)` });
       }
     }
     return { items: out };
@@ -123,7 +126,7 @@ function itemsOf(w, profile) {
       const bw = sets.every((s) => !s.kg);
       const e1 = (s) => (bw ? s.reps + (s.rir ?? 0) : s.kg * (1 + (s.reps + (s.rir ?? 0)) / 30));
       const hardSets = sets.filter(hardSet), hard = hardSets.length;
-      const item = { group: `str:${name}${bw ? ':bw' : ''}`, floor: bw ? 'strbw' : 'str', mode: 'strength', raw: Math.max(...sets.map(e1)), work: hardSets.reduce((a, s) => a + e1(s), 0), kgRaw: !bw };
+      const item = { group: `str:${name}${bw ? ':bw' : ''}`, floor: bw ? 'strbw' : 'str', mode: 'strength', test: 'best', a: setsShare(sets), raw: Math.max(...sets.map(e1)), second: hardSets.reduce((a, s) => a + e1(s), 0), floor2: 'work', volume: true, kgRaw: !bw };
       out.push({ ...item, ex: { name: ex.name.trim(), acc: !!ex.acc, hard: Math.max(1, hard), sets: sets.length, other: all.length - sets.length } });
     }
     return out.length ? { items: out } : { why: unscored ? 'No main sets, so there’s nothing to score. Warm-ups, finishers and cool-downs aren’t counted.' : 'Add exercises with sets to score this lift.' };
@@ -163,31 +166,44 @@ function baseline(pairs, floorKey) {
 }
 const weight = (dtMs, weeks) => Math.pow(0.5, Math.abs(dtMs) / (weeks * 7 * DAY));
 
-// Score one measurement against the others in its group.
+// Score one measurement against the others in its group. Recent sessions count most, and so do the
+// ones closest to it on the effort scale, so a day of heavy doubles is mostly compared with other
+// heavy days. It stays provisional until there are 8 earlier ones, 4 of them alike.
+export const ALIKE_N = 4;
 function scoreAgainst(it, group, profile) {
   const weeks = periodWeeksAt(profile, it.ms);
-  const earlier = group.filter((o) => o !== it && o.ms < it.ms);
-  if (earlier.length >= MIN_N) {
-    const b = baseline(earlier.map((o) => [o.raw, weight(it.ms - o.ms, weeks)]), it.floor);
-    const z = (it.raw - b.med) / b.spread;
-    return { z, fs: toFs(z), live: true, n: earlier.length, ...b };
+  const wt = (o) => weight(it.ms - o.ms, weeks) * alike(it.a, o.a);
+  const usable = group.filter((o) => o !== it && o.raw != null);
+  const earlier = usable.filter((o) => o.ms < it.ms), n = earlier.length;
+  const near = earlier.filter((o) => alike(it.a, o.a) >= 0.5).length;
+  if (n >= MIN_N) {
+    const b = baseline(earlier.map((o) => [o.raw, wt(o)]), it.floor), z = (it.raw - b.med) / b.spread;
+    return { z, fs: toFs(z), live: near >= ALIKE_N, n, near, ...b };
   }
-  const others = group.filter((o) => o !== it);
-  if (others.length < 2) return { z: null, fs: null, live: false, n: earlier.length };
-  const b = baseline(others.map((o) => [o.raw, weight(it.ms - o.ms, weeks)]), it.floor);
-  const z = (it.raw - b.med) / b.spread;
-  return { z, fs: toFs(z), live: false, n: earlier.length, ...b };
+  if (usable.length < 2) return { z: null, fs: null, live: false, n, near };
+  const b = baseline(usable.map((o) => [o.raw, wt(o)]), it.floor), z = (it.raw - b.med) / b.spread;
+  return { z, fs: toFs(z), live: false, n, near, ...b };
 }
 
-// Strength: blend the best set with the volume. Both are compared with the same earlier sessions.
-const PEAK = 0.7, VOLUME = 0.3, VOLUME_MAX = 5 / 15; // z, so 5 points
-function scoreStrength(it, group, profile) {
-  const peak = scoreAgainst(it, group, profile);
-  if (peak.z == null) return peak;
-  const asWork = (o) => ({ ms: o.ms, raw: o.work, floor: 'work' });
-  const me = asWork(it), vol = scoreAgainst(me, group.map((o) => (o === it ? me : asWork(o))), profile);
-  const v = clamp(VOLUME * vol.z, -VOLUME_MAX, VOLUME_MAX), z = PEAK * peak.z + v;
-  return { ...peak, z, fs: toFs(z), volPts: Math.round(15 * v) };
+// Two halves, one score. `raw` is the first half and `second` the other; each is compared with the
+// same measure in earlier sessions. How they're blended depends on the test:
+//   best   anaerobic share × best effort + aerobic share × what you sustained
+//   held   average speed × reps ^ 0.06, so holding a pace for longer counts for more. Riegel's race
+//          formula says speed drops by that power of distance; using it across reps is a starting value.
+//          The average on its own is scored too, only to show what the amount added.
+// On a lift, volume moves the score by 5 points at most, up or down.
+const RIEGEL = 0.06;
+const VOLUME_MAX = 5 / 15;
+function scoreItem(it, group, profile) {
+  const one = scoreAgainst(it, group, profile);
+  if (one.z == null || it.second == null) return one;
+  const as = (o) => ({ ms: o.ms, a: o.a, raw: o.second, floor: it.floor2 });
+  const me = as(it), two = scoreAgainst(me, group.map((o) => (o === it ? me : as(o))), profile);
+  if (two.z == null) return one;
+  if (it.test === 'held') return { ...one, two: two.fs, amount: one.fs - two.fs };
+  const a = it.a ?? 0, part = a * two.z, v = it.volume ? clamp(part, -VOLUME_MAX, VOLUME_MAX) : part;
+  const w1 = 1 - a, z = w1 * one.z + v;
+  return { ...one, z, fs: toFs(z), one: one.fs, two: two.fs, w1, w2: a, z1: one.z, z2: two.z, limit: v !== part, volPts: it.volume ? Math.round(15 * v) : null };
 }
 
 // ---------------------------------------------------------------- load (effort × minutes)
@@ -218,7 +234,7 @@ export function scoreAll(workouts, profile = {}) {
 
   for (const w of [...workouts].sort((a, b) => a.startMs - b.startMs)) {
     const sp = sportById(w.sport);
-    const base = { load: loadOf(w, profile), effort: effortOf(w, profile) };
+    const base = { load: loadOf(w, profile), effort: effortOf(w, profile), a: shareOf(w) };
     if (w.recovery) { res.set(w.id, { ...base, status: 'recovery', fs: null, mode: null, why: 'Recovery: counts toward load, not scored.' }); continue; }
     const r = itemsOf(w, profile);
     if (!r.items) { res.set(w.id, { ...base, status: 'unscored', fs: null, mode: sp.kind === 'lift' ? 'lift' : cardioModeOf(w) === 'speed' ? 'speed' : sp.kind === 'sport' ? 'sport' : 'endurance', why: r.why }); continue; }
@@ -227,17 +243,17 @@ export function scoreAll(workouts, profile = {}) {
     perWorkout.push({ w, sp, items, base });
   }
 
-  for (const list of groups.values()) for (const it of list) Object.assign(it, { s: (it.mode === 'strength' ? scoreStrength : scoreAgainst)(it, list, profile) });
+  for (const list of groups.values()) for (const it of list) Object.assign(it, { s: scoreItem(it, list, profile) });
 
   const liftSessions = [];
   for (const { w, sp, items, base } of perWorkout) {
     if (sp.kind !== 'lift') {
       const it = items[0];
-      res.set(w.id, { ...base, status: it.s.fs == null ? 'calibrating' : it.s.live ? 'live' : 'calibrating', mode: it.mode, fs: it.s.fs, z: it.s.z, raw: it.raw, label: it.label, group: it.group, base: it.s, provisional: !it.s.live });
+      res.set(w.id, { ...base, status: it.s.fs == null ? 'calibrating' : it.s.live ? 'live' : 'calibrating', mode: it.mode, fs: it.s.fs, z: it.s.z, raw: it.raw, label: it.label, group: it.group, test: it.test, base: it.s, provisional: !it.s.live });
       continue;
     }
     const exercises = items.map((it) => ({
-      name: it.ex.name, acc: it.ex.acc, mode: it.mode, hard: it.ex.hard, sets: it.ex.sets, other: it.ex.other, raw: it.raw, kgRaw: it.kgRaw, volPts: it.s.volPts,
+      name: it.ex.name, acc: it.ex.acc, mode: it.mode, hard: it.ex.hard, sets: it.ex.sets, other: it.ex.other, raw: it.raw, kgRaw: it.kgRaw, volPts: it.s.volPts, s: it.s,
       fs: it.s.fs, z: it.s.z, live: it.s.live, n: it.s.n, group: it.group,
     }));
     const counted = exercises.filter((e) => !e.acc && e.z != null);
@@ -249,6 +265,9 @@ export function scoreAll(workouts, profile = {}) {
     // before they're compared with your past lift sessions.
     const w2 = counted.reduce((a, e) => a + e.hard * e.hard, 0);
     const statZ = meanZ == null ? null : meanZ * Math.sqrt((wsum * wsum) / w2);
+    // the two halves across the whole session, for showing the working
+    const halves = counted.filter((e) => e.s.z1 != null), hw = halves.reduce((a, e) => a + e.hard, 0), over = (f) => halves.reduce((a, e) => a + f(e.s) * e.hard, 0) / hw;
+    if (hw) base.halves = { one: toFs(over((x) => x.z1)), two: toFs(over((x) => x.z2)), w1: over((x) => x.w1), w2: over((x) => x.w2), limit: halves.some((e) => e.s.limit) };
     const entry = { ...base, mode: 'lift', exercises, top, meanZ, statZ, allLive: counted.length > 0 && counted.every((e) => e.live), ms: w.startMs };
     res.set(w.id, entry);
     if (meanZ != null) liftSessions.push(entry);
@@ -259,9 +278,9 @@ export function scoreAll(workouts, profile = {}) {
   // lands on the same scale as a run or a match.
   for (const e of liftSessions) {
     const weeks = periodWeeksAt(profile, e.ms);
-    const earlier = liftSessions.filter((o) => o !== e && o.ms < e.ms);
+    const earlier = liftSessions.filter((o) => o !== e && o.ms < e.ms), wt = (o) => weight(e.ms - o.ms, weeks) * alike(e.a, o.a);
     if (earlier.length >= MIN_N && e.allLive) {
-      const b = baseline(earlier.map((o) => [o.statZ, weight(e.ms - o.ms, weeks)]), 'liftsession');
+      const b = baseline(earlier.map((o) => [o.statZ, wt(o)]), 'liftsession');
       e.z = (e.statZ - b.med) / b.spread;
       Object.assign(e, { fs: toFs(e.z), status: 'live', provisional: false, base: { ...b, n: earlier.length, live: true } });
     } else {
@@ -271,6 +290,12 @@ export function scoreAll(workouts, profile = {}) {
   }
   for (const [, v] of res) if (v.mode === 'lift' && v.fs == null && !v.status) { v.status = 'unscored'; v.why ||= 'No counted exercise has a score yet.'; }
   return res;
+}
+
+// The score a session is on course for, judged against your others in the same sport.
+export function forecast(w, workouts, profile) {
+  const x = { ...w, id: '~now' };
+  return scoreAll([...workouts.filter((o) => o.sport === w.sport && o.id !== w.id), x], profile).get('~now') || {};
 }
 
 // A kind's history (for trend lines): [{ms, raw, fs}]

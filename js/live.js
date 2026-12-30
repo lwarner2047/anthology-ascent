@@ -7,6 +7,9 @@ import { scoreAll } from './fieldscore.js';
 import { intentionsFor, intentionOf, KINDS, kindById, kindOfWorkout } from './routine.js';
 import { typeBtn, typeMenu, typeField, typeOf, typeName, isMain, setLabels, fillSets, grip, sortable, moveItem } from './sets.js';
 import { hasReps, planOf, toRows, fromRows, repUnit, setRepUnit, convertRows, repFields, planFields, repSummary, bestRep, totalM, fmtRep, parseRep, repDist } from './reps.js';
+import { forecast } from './fieldscore.js';
+import { scaleHtml, setSec } from './scale.js';
+import { workings, splitHtml } from './workings.js';
 import { period } from './stats.js';
 import { normalMini } from './charts.js';
 import { ic } from './icons.js';
@@ -113,6 +116,18 @@ export function createLive(ctx) {
     update();
   }
   const liveStrip = () => strip(`<span class="dot"></span><b>${L.pauseAt != null ? 'Paused' : 'Live'}</b>`, `<b>${esc(L.title)}</b>`, `<b data-clock="total">0:00</b>`);
+  // Where this is heading: what's logged, with the rest as planned.
+  function forecastHtml() {
+    const it = intentionOf(L.sport, L.intention), sp = sportById(L.sport);
+    const w = { sport: L.sport, startMs: L.startMs, durationSec: 3600, intention: it?.id || null, recovery: !!(it?.recovery || sp.recovery) };
+    if (L.reps) {
+      const laps = fromRows(L.reps.map((x) => (x.done || parseRep(x.sec) ? x : { ...x, sec: x.aim })), L.repU).filter((x) => x.m && x.sec);
+      Object.assign(w, repFields(laps)); w.cardioMode = it?.cardioMode || 'speed';
+    } else w.exercises = L.ex.map((e) => ({ name: e.name, acc: !!e.acc, sets: e.sets.filter((s) => s.reps > 0).map((s) => ({ kg: s.kg ? toKg(Number(s.kg)) : 0, reps: Number(s.reps), rir: s.rir === '' || s.rir == null ? null : Number(s.rir), ...typeField(s) })) }));
+    const s = forecast(w, ctx.state.workouts, ctx.state.profile);
+    if (s.a == null) return '';
+    return `<div class="fcast"><div><span>On pace for<br>Field score</span><b>${s.fs == null ? '–' : `~${s.fs}`}</b></div>${scaleHtml(s.a)}</div>`;
+  }
   const pauseBtn = () => `<button type="button" class="btn" data-live="pause">${ic(L.pauseAt != null ? 'play' : 'pause', 18)}${L.pauseAt != null ? 'Resume' : 'Pause'}</button>`;
 
   function cardioView() {
@@ -130,7 +145,10 @@ export function createLive(ctx) {
   // Reps, set by set like a lift: start the clock and stop it, or type a time you already have.
   const openRep = () => (L.reps[L.sel] ? L.sel : L.reps.findIndex((x) => !x.done));
   const repName = (x, label) => (isMain(x) ? `rep ${label}` : typeName(x).toLowerCase());
-  const repRest = (x) => (!isMain(x) ? 60 : L.sport === 'swim' ? 90 : (fromRows([{ ...x, sec: '1' }], L.repU)[0]?.m || 0) > 400 ? 120 : 180);
+  const repRest = (x) => { const n = L.reps.find((y) => !y.done); return n?.rest > 0 ? n.rest : autoRest(x); }; // the planned rest, if there is one
+  const autoRest = (x) => (!isMain(x) ? 60 : L.sport === 'swim' ? 90 : (fromRows([{ ...x, sec: '1' }], L.repU)[0]?.m || 0) > 400 ? 120 : 180);
+  // Rest before a rep, from the clock. Too short to be real means it was typed in afterwards.
+  const rested = (x, ms) => { const s = Math.round(ms / 1000); if (x && s >= 5 && s <= 3600) x.rest = s; };
   function repsView() {
     const labels = setLabels(L.reps), at = openRep(), left = L.reps.some((x) => !x.done), U = L.repU === 'yd' ? 'YARDS' : 'METRES';
     const done = fromRows(L.reps.filter((x) => x.done), L.repU), best = bestRep(done);
@@ -150,6 +168,7 @@ export function createLive(ctx) {
     return `${liveStrip()}
       <h3 class="hd" style="margin-top:16px">${best ? `Best ${fmtRep(best.sec)}.` : 'Reps.'}</h3>
       <p class="sub">${best ? `${repDist(best.m)}, your fastest main rep.` : 'Warm-ups are kept but not scored. Tap a number to change what a rep is for.'}${plan ? ` Plan: ${esc(plan)}.` : ''}${L.target ? ` ${esc(L.target)}` : ''}</p>
+      ${forecastHtml()}
       <button type="button" class="restbar" data-live="skip-rest"><i data-clock="restfill"></i><span data-clock="restlab"></span><b data-clock="rest"></b></button>
       <div class="lsets"><div class="lrow rep lhead"><span>Rep</span><button type="button" class="unit" data-live="rep-unit" aria-label="Switch between metres and yards">${U} ⇄</button><span>TIME</span><span></span></div>
         ${L.reps.map((x, i) => (i === at ? opened(x, i) : closed(x, i))).join('')}</div>
@@ -168,7 +187,7 @@ export function createLive(ctx) {
   function openRow(e, i, label) {
     const s = e.sets[i], name = setName(s, label), kg = wUnit() === 'lb' ? 5 : 2.5;
     const step = (k, lab, d, less, more, aria, mode) => `<div class="stp"><span class="llab">${lab}</span><div class="sg big"><input inputmode="${mode}" data-live-in="${k}" value="${s[k] ?? ''}" aria-label="${aria}"><button type="button" data-live="adj" data-k="${k}" data-d="${-d}" aria-label="${less}">${ic('minus', 20)}</button><button type="button" data-live="adj" data-k="${k}" data-d="${d}" aria-label="${more}">${ic('plus', 20)}</button></div></div>`;
-    return `<div class="lopen" aria-current="step"><div class="ltop">${setKey(i, label, s)}<b>${s.done ? `Fixing ${name}` : name[0].toUpperCase() + name.slice(1)}</b></div>
+    return `<div class="lopen" aria-current="step"><div class="ltop">${setKey(i, label, s)}<b>${s.done ? `Fixing ${name}` : name[0].toUpperCase() + name.slice(1)}</b>${s.reps > 0 ? `<small class="mu">${setSec(s)} s of work</small>` : ''}</div>
       ${L.typeAt === i ? typeMenu('data-live', L.exIdx, i, s) : ''}
       <div class="three">${step('kg', wUnit().toUpperCase(), kg, 'Less weight', 'More weight', 'Weight', 'decimal')}${step('reps', 'REPS', 1, 'One rep fewer', 'One rep more', 'Reps', 'numeric')}${step('rir', 'RIR', 1, 'Less in reserve', 'More in reserve', 'Reps in reserve', 'numeric')}</div>
       ${s.done ? `<div class="btns two"><button type="button" class="btn" data-live="unlog-set">Not done yet</button><button type="button" class="btn p" data-live="fixed-set">Done</button></div>`
@@ -188,6 +207,7 @@ export function createLive(ctx) {
       <div class="lab" style="margin-top:8px"><span>Exercise ${L.exIdx + 1} of ${L.ex.length}${e.acc ? ' · accessory, not in the score' : ''}</span><span class="n">01</span></div>
       <h3 class="hd">${esc(e.name)}.</h3>
       <p class="sub">Target ${tgt.n} × ${tgt.reps} at ${tgt.kg ? `${tgt.kg} ${wUnit()}` : 'bodyweight'}${tgt.rir !== '' && tgt.rir != null ? `, RIR ${tgt.rir}` : ''}.${lastTxt ? ` Last time: ${lastTxt}.` : ''}</p>
+      ${forecastHtml()}
       <button type="button" class="restbar" data-live="skip-rest"><i data-clock="restfill"></i><span data-clock="restlab"></span><b data-clock="rest"></b></button>
       <div class="lsets"><div class="lrow lhead"><span>Set</span><span>${wUnit().toUpperCase()}</span><span>REPS</span><span>RIR</span><span></span></div>
         ${e.sets.map((s, i) => (i === si ? openRow(e, i, labels[i]) : closedRow(s, i, labels[i]))).join('')}</div>
@@ -300,6 +320,7 @@ export function createLive(ctx) {
     return `${strip(ic('check', 16), `<b>Saved</b>`, `<b>${fmtDayNum(w.startMs)}</b>`)}
       <h3 class="hd" style="margin-top:18px">Logged.</h3><p class="sub">${esc(w.title || sp.name)} · ${fmtDuration(w.durationSec)} · ${k.name}</p>
       <div class="tiles">${tile(1, 'Field score', big, cap)}${prevTile(w)}</div>
+      ${s.fs != null ? `<div class="card" style="margin-top:14px">${workings(s)}</div>` : ''}${splitHtml(w)}
       ${s.fs != null ? `<div class="sec"><div class="lab"><span>Against your normal</span><span class="n">03</span></div><div class="card">${normalMini(all, s.fs)}</div></div>` : ''}
       ${mixRows ? `<div class="sec"><div class="lab"><span>Training mix · 28 days</span><span class="n">04</span></div><div class="mixbar">${mixRows}</div></div>` : ''}
       ${templateChange() ? `<div class="btns"><button type="button" class="btn wide" data-live="tpl-update">Keep these ${L.reps ? 'reps' : 'sets'} in ${esc(L.title)}</button></div>` : ''}
@@ -360,13 +381,14 @@ export function createLive(ctx) {
       if (b.dataset.k === 'm') x.m = Math.max(0, r1((numOr(x.m) || 0) + d)) || '';
       else x.sec = fmtRep(Math.max(0, (parseRep(x.sec) ?? parseRep(x.aim) ?? 0) + d));
     }
-    else if (a === 'rep-start') { if (L.pauseAt != null) { L.paused += now() - L.pauseAt; L.pauseAt = null; wake(true); } L.sel = openRep(); L.repAt = elapsed(); L.restUntil = null; L.typeAt = null; navigator.vibrate?.(40); }
+    else if (a === 'rep-start') { if (L.pauseAt != null) { L.paused += now() - L.pauseAt; L.pauseAt = null; wake(true); } L.sel = openRep(); if (L.repEnd) rested(L.reps[L.sel], now() - L.repEnd); L.repAt = elapsed(); L.restUntil = null; L.typeAt = null; navigator.vibrate?.(40); }
     else if (a === 'rep-cancel') L.repAt = null;
     else if (a === 'rep-stop' || a === 'rep-log') {
       const x = L.reps[openRep()]; if (!x) return;
       if (a === 'rep-stop') x.sec = fmtRep(Math.round((elapsed() - L.repAt) / 100) / 10);
       if (!(numOr(x.m) > 0) && !parseRep(x.sec)) { ctx.toast('Add a distance or a time first'); return; }
-      x.done = true; L.repAt = null; L.sel = null; L.typeAt = null;
+      if (a === 'rep-log' && L.repEnd) rested(x, now() - L.repEnd - (parseRep(x.sec) || 0) * 1000);
+      L.repEnd = now(); x.done = true; L.repAt = null; L.sel = null; L.typeAt = null;
       L.restFor = repRest(x); L.restUntil = (L.pauseAt ?? now()) + L.restFor * 1000; restBuzzed = false;
       navigator.vibrate?.(60);
     }

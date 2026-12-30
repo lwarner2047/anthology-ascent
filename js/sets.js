@@ -1,6 +1,6 @@
 // SETS: what each set was for, and dragging exercises into order.
 //
-// A set is a main set unless marked otherwise (`t` on the set: warm, finish or cool). Only main sets
+// A set is a main set unless marked otherwise (`t` on the set: warm, drill, finish or cool). Only main sets
 // are scored and numbered, so a warm-up can't pull the Field score down or a burnout push it up.
 
 import { esc } from './fmt.js';
@@ -9,6 +9,7 @@ import { ic } from './icons.js';
 export const SET_TYPES = [
   { id: 'warm', name: 'Warm-up', tag: 'W' },
   { id: 'main', name: 'Main', tag: '' },
+  { id: 'drill', name: 'Drill', tag: 'D' },
   { id: 'finish', name: 'Finisher', tag: 'F' },
   { id: 'cool', name: 'Cool-down', tag: 'C' },
 ];
@@ -22,6 +23,19 @@ export const typeField = (s) => (isMain(s) ? {} : { t: s.t });
 export function setLabels(sets) {
   let n = 0;
   return sets.map((s) => (isMain(s) ? String(++n) : SET_TYPES.find((t) => t.id === s.t).tag));
+}
+
+// What moved the needle and what helped. Main sets of counted exercises (or main reps) are scored;
+// everything else is supporting work: kept and added up, never scored. `share` is its part of the session.
+export function workSplit(w) {
+  const main = [], sup = [];
+  let all = 0, part = 0;
+  const add = (label, n, size, scored) => { (scored ? main : sup).push([label, n]); all += size; if (!scored) part += size; };
+  for (const e of w.exercises || []) for (const s of e.sets || []) if (s.reps > 0) add(isMain(s) ? e.name : `${e.name}, ${typeName(s).toLowerCase()}`, 1, 1, isMain(s) && !e.acc);
+  const laps = Array.isArray(w.laps) ? w.laps : [], timed = laps.length > 0 && laps.every((r) => r.sec > 0);
+  for (const r of laps) add(r, 1, (timed ? r.sec : r.m) || 0, isMain(r));
+  if (w.recovery) return { main: [], sup: [...main, ...sup], share: 1 };
+  return { main, sup, share: all ? part / all : 0 };
 }
 
 // The number at the start of a set. Tap it to say what the set was for.
