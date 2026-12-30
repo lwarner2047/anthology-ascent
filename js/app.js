@@ -104,6 +104,7 @@ function render() {
   }
   $('#ctx').innerHTML = out.ctx || '';
   view.innerHTML = out.html;
+  if (r === 'history' && state.sweet) sweetTo(...state.sweet.top);
   const noRud = r === 'start';
   $('#rud').hidden = noRud; $('#rudfade').hidden = noRud; view.classList.toggle('noRud', noRud);
 }
@@ -321,17 +322,28 @@ function finishDone(id, msg) {
 }
 
 // ------------------------------------------------------------ history
+// What's near a spot on the sweet spot map: sessions of about that length, and how they scored.
+function sweetRead(m, v) {
+  const near = state.sweet.pts.filter((p) => Math.abs(p[0] - m) <= 8), here = near.filter((p) => Math.abs(p[1] - v) <= 6).length;
+  return `<b class="sr">About ${Math.round(m)} minutes, scoring near ${Math.round(v)}</b><div class="so"><div><b>${here}</b>session${here === 1 ? '' : 's'} here</div><div><b>${near.length ? Math.round(near.reduce((a, p) => a + p[1], 0) / near.length) : '–'}</b>average score at this length</div></div>`;
+}
+function sweetTo(m, v) {
+  const [x, y] = state.sweet.spot(m, v);
+  $('#sweet .cur').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+}
+function sweetTap(e) {
+  const g = e.target.closest?.('#sweet svg'); if (!g || !state.sweet || (e.type === 'pointermove' && !e.buttons)) return;
+  const r = g.getBoundingClientRect(), [m, v] = state.sweet.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  sweetTo(m, v); $('#sweetOut').innerHTML = sweetRead(m, v);
+}
+document.addEventListener('pointerdown', sweetTap); document.addEventListener('pointermove', sweetTap);
+
 function historyView() {
   const sc = scores(), today = stats.dayStart(Date.now());
   const scored = state.workouts.filter((w) => sc.get(w.id)?.fs != null);
-  const first = state.workouts.length ? Math.min(...state.workouts.map((w) => w.startMs)) : today;
-  const startMs = Math.max(stats.dayStart(first), today - 364 * DAY);
-  const days = Math.max(42, stats.dayIndex(today, startMs) + 1);
-  const start = today - (days - 1) * DAY;
-  const pts = scored.filter((w) => w.startMs >= start).map((w) => [stats.dayIndex(w.startMs, start), sc.get(w.id).fs]).sort((a, b) => a[0] - b[0]);
-  const trail = [];
-  for (let d = 27; d < days; d += 3) { const win = pts.filter((p) => p[0] > d - 28 && p[0] <= d).map((p) => p[1]); if (win.length >= 3) trail.push([d, win.reduce((a, b) => a + b, 0) / win.length]); }
-  const months = Math.max(1, Math.round(days / 30.4));
+  const pts = scored.filter((w) => w.startMs >= today - 364 * DAY && w.durationSec > 0).map((w) => [w.durationSec / 60, sc.get(w.id).fs]);
+  const map = pts.length >= 5 ? charts.sweetMap(pts, inkColor()) : null;
+  state.sweet = map && { ...map, pts };
 
   const sports = [...new Set(state.workouts.map((w) => w.sport))];
   const list = state.workouts.filter((w) => state.filter === 'all' || w.sport === state.filter).sort((a, b) => b.startMs - a.startMs);
@@ -341,11 +353,11 @@ function historyView() {
   const monthName = (k) => { const d = new Date(k); return d.toLocaleDateString(undefined, d.getFullYear() === thisYear ? { month: 'long' } : { month: 'long', year: 'numeric' }); };
 
   const html = `<h1 class="sr-only">History</h1>
-  <section class="sec" style="margin-top:12px">${lab(`Field terrain · ${months} month${months === 1 ? '' : 's'}`, 1)}<h2 class="hd">Terrain.</h2>
-    ${pts.length >= 5 ? `<p class="sub">Day across, Field score up. Contours gather where your sessions cluster; the dashed line is your 28-day index.</p>
-      <div class="card">${charts.terrainMap(pts, { startMs: start, days, ink: inkColor(), trail })}</div>
-      <div class="key"><span><i></i>Contour</span><span><i class="d"></i>28-day index</span><span>▲ Highest ground</span></div>`
-      : empty('The ground is still flat', 'The terrain appears after a few scored sessions.')}
+  <section class="sec" style="margin-top:12px">${lab('Length and score · last 12 months', 1)}<h2 class="hd">Sweet spot.</h2>
+    ${map ? `<p class="sub">Session length across, Field score up. Contours gather where your sessions land. Tap the map to read a spot.</p>
+      <div class="card sweet" id="sweet">${map.html}<div id="sweetOut" aria-live="polite">${sweetRead(...map.top)}</div></div>
+      ${map.long ? `<div class="hint">${map.long} session${map.long === 1 ? '' : 's'} longer than ${map.max} minutes ${map.long === 1 ? 'is' : 'are'} left off.</div>` : ''}`
+      : empty('The ground is still flat', 'The map appears after five scored sessions.')}
   </section>
   <section class="sec">${lab('Every session, newest first', 2)}<h2 class="hd">Recent.</h2>
     ${sports.length > 1 ? `<div class="chips">${[['all', 'All'], ...sports.map((s) => [s, sportById(s).name])].map(([k, n]) => `<button type="button" class="chip" data-act="filter" data-k="${k}" aria-pressed="${state.filter === k}">${esc(n)}</button>`).join('')}</div>` : ''}

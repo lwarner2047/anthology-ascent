@@ -2,8 +2,6 @@
 // Ink is currentColor, labels use --mu, the one thing that needs you uses --ac, and --pa is the
 // surface the chart sits on (for halos behind labels). Thin lines, small squares, no hatching.
 
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DAY = 86400000;
 const f1 = (n) => (Math.round(n * 10) / 10).toString();
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -98,67 +96,62 @@ function contourPath(Z, NX, NY, t, sx, sy, ox, oy) {
   return d;
 }
 
-// ---------------------------------------------------------------- History: the terrain
-// Day across, Field score up, height = how many sessions landed near that score at that time.
-// opts: { startMs, days, ink (CSS colour for the engraved shading), trail: [[day, value]] }
-export function terrainMap(points, opts) {
-  const { startMs, days } = opts;
-  const W = 300, H = 214, ml = 18, mr = 4, mt = 16, mb = 20, NX = 120, NY = 48;
-  const vals = points.map((p) => p[1]).sort((a, b) => a - b);
-  const q = (f) => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))];
-  let V0 = Math.min(86, q(0.04) - 4), V1 = Math.max(116, q(0.96) + 4);
-  V0 = Math.max(55, Math.floor(V0 / 2) * 2); V1 = Math.min(145, Math.ceil(V1 / 2) * 2);
-  const bt = Math.max(4, days / 32), bv = Math.max(2.2, (V1 - V0) / 13);
-  const X = (d) => ml + (d / Math.max(1, days - 1)) * (W - ml - mr), Y = (v) => mt + ((V1 - v) / (V1 - V0)) * (H - mt - mb);
-  const sx = (W - ml - mr) / (NX - 1), sy = (H - mt - mb) / (NY - 1);
-  const dens = (t, v) => { let z = 0; for (const [d, s] of points) { const a = (t - d) / bt, b = (v - s) / bv; if (a * a < 16 && b * b < 16) z += Math.exp(-0.5 * (a * a + b * b)); } return z; };
-  const Z = new Float64Array(NX * NY);
+// ---------------------------------------------------------------- History: the sweet spot
+// Session length across, Field score up, height = how many sessions landed near there.
+// points: [[minutes, score]]. ink: the CSS colour for the engraved shading.
+// Returns { html, long: sessions too long to fit, top: [min, score] of the highest ground,
+// at(px, py): the minutes and score at a spot (0 to 1 across and down), spot(min, score): the reverse }.
+export function sweetMap(points, ink = '#22243A') {
+  const W = 300, H = 232, ml = 20, mr = 3, mt = 6, mb = 20, NX = 120, NY = 64;
+  const q = (a, f) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(f * s.length))]; };
+  const L1 = clamp(Math.ceil((q(points.map((p) => p[0]), 0.93) + 8) / 15) * 15, 60, 150), pts = points.filter((p) => p[0] <= L1);
+  const L0 = Math.max(0, Math.floor((Math.min(...pts.map((p) => p[0])) - 6) / 15) * 15), vals = pts.map((p) => p[1]);
+  const V0 = clamp(Math.floor((q(vals, 0.03) - 5) / 5) * 5, 50, 85), V1 = clamp(Math.ceil((q(vals, 0.97) + 5) / 5) * 5, 115, 150);
+  const iw = W - ml - mr, ih = H - mt - mb, sx = iw / (NX - 1), sy = ih / (NY - 1);
+  const X = (m) => ml + ((m - L0) / (L1 - L0)) * iw, Y = (v) => mt + ((V1 - v) / (V1 - V0)) * ih;
+  const bm = Math.max(4, (L1 - L0) * 0.05), bv = (V1 - V0) * 0.055, Z = new Float64Array(NX * NY);
   let mx = 0;
-  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const z = dens((i / (NX - 1)) * (days - 1), V1 - (j / (NY - 1)) * (V1 - V0)); Z[j * NX + i] = z; if (z > mx) mx = z; }
-  let s = `<clipPath id="tclip"><rect x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}"/></clipPath><g clip-path="url(#tclip)">`;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const m = L0 + (i / (NX - 1)) * (L1 - L0), v = V1 - (j / (NY - 1)) * (V1 - V0);
+    let z = 0;
+    for (const [a, b] of pts) { const c = (a - m) / bm, d = (b - v) / bv; if (c * c < 16 && d * d < 16) z += Math.exp(-0.5 * (c * c + d * d)); }
+    Z[j * NX + i] = z; if (z > mx) mx = z;
+  }
+  const at = (i, j) => Z[clamp(j, 0, NY - 1) * NX + clamp(i, 0, NX - 1)];
+  let s = '';
   // engraved hill shading: short horizontal strokes, darker on slopes facing away from the light
-  if (mx > 0 && typeof document !== 'undefined') {
-    const at = (i, j) => Z[clamp(j, 0, NY - 1) * NX + clamp(i, 0, NX - 1)];
+  if (typeof document !== 'undefined') {
     const cv = document.createElement('canvas'), K = 2; cv.width = W * K; cv.height = H * K;
-    const g = cv.getContext('2d'); g.fillStyle = opts.ink || '#22243A';
+    const g = cv.getContext('2d'); g.fillStyle = ink;
     for (let y = mt; y < H - mb; y += 2.4) for (let x = ml; x < W - mr; x += 1.5) {
-      const i = Math.round((x - ml) / sx), j = Math.round((y - mt) / sy), dx = (at(i + 1, j) - at(i - 1, j)) / mx, dy = (at(i, j + 1) - at(i, j - 1)) / mx;
-      const dark = clamp((dx + dy) * 2.2 + 0.05, 0, 1);
+      const i = Math.round((x - ml) / sx), j = Math.round((y - mt) / sy), dark = clamp(((at(i + 1, j) - at(i - 1, j) + at(i, j + 1) - at(i, j - 1)) / mx) * 2.2 + 0.05, 0, 1);
       if (dark < 0.07) continue;
       const th = 0.25 + dark * 1.05; g.globalAlpha = 0.2 + dark * 0.5; g.fillRect(x * K, (y - th / 2) * K, 1.6 * K, th * K);
     }
     s += `<image href="${cv.toDataURL()}" x="0" y="0" width="${W}" height="${H}"/>`;
   }
-  if (mx > 0) for (let k = 1; k <= 10; k++) {
-    const d = contourPath(Z, NX, NY, (k / 11) * mx, sx, sy, ml, mt), major = k % 3 === 0;
+  for (let k = 1; k <= 10; k++) {
+    const d = contourPath(Z, NX, NY, (k / 11) ** 1.35 * mx, sx, sy, ml, mt), major = k % 3 === 0;
     if (d) s += `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${major ? 1 : .5}" opacity="${major ? .95 : .7}" stroke-linecap="round"/>`;
   }
-  s += '</g>';
-  for (let v = Math.ceil(V0 / 10) * 10; v <= V1; v += 10) s += T(0, Y(v) + 2.5, v) + L(ml - 3, Y(v), ml, Y(v), 'stroke="currentColor" stroke-width=".6"');
-  // months along the bottom
-  const d0 = new Date(startMs);
-  for (let m = new Date(d0.getFullYear(), d0.getMonth() + 1, 1); m.getTime() < startMs + days * DAY; m.setMonth(m.getMonth() + 1)) {
-    const d = Math.round((m.getTime() - startMs) / DAY); if (d < 2 || d > days - 3) continue;
-    s += L(X(d), H - mb, X(d), H - mb + 3, 'stroke="currentColor" stroke-width=".6"') + T(X(d) + 1.5, H - 7, days > 200 ? MON[m.getMonth()][0] : MON[m.getMonth()].toUpperCase());
-  }
-  s += `<rect x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}" fill="none" stroke="currentColor" stroke-width=".8"/>`;
-  if (opts.trail?.length > 1) s += `<polyline points="${opts.trail.map(([d, v]) => `${f1(X(d))},${f1(Y(clamp(v, V0, V1)))}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.1" stroke-dasharray="3 2" ${halo.replace('3"', '2.2"')}/>`;
-  // the last 28 days
-  if (days > 40) { const x = X(days - 28); s += L(x, mt, x, H - mb, 'stroke="var(--ac)" stroke-width=".9" stroke-dasharray="2 2"') + L(x, mt - 1.5, W - mr, mt - 1.5, 'stroke="var(--ac)" stroke-width="1.4"') + T(W - mr - 2, mt - 5, 'LAST 28 D', { a: 'end', fill: 'var(--act)' }); }
+  s += `<rect x="${ml}" y="${mt}" width="${iw}" height="${ih}" fill="none" stroke="currentColor" stroke-width=".8"/>`;
+  for (let v = Math.ceil(V0 / 10) * 10; v <= V1; v += 10) s += T(ml - 4, Y(v) + 2.5, v, { a: 'end' }) + L(ml - 3, Y(v), ml, Y(v), 'stroke="currentColor" stroke-width=".6"');
+  for (let m = L0 + 15; m < L1; m += L1 - L0 > 105 ? 30 : 15) s += L(X(m), H - mb, X(m), H - mb + 3, 'stroke="currentColor" stroke-width=".6"') + T(X(m), H - 7, `${m}`, { a: 'middle' });
+  s += T(W - mr, H - 7, 'MIN', { a: 'end' });
   // trig points: the highest ground, well apart
-  if (mx > 0) {
-    const cand = [];
-    for (let i = 2; i < NX - 2; i++) for (let j = 2; j < NY - 2; j++) { const z = Z[j * NX + i]; if (z > mx * 0.5 && z >= Z[j * NX + i - 1] && z >= Z[j * NX + i + 1] && z >= Z[(j - 1) * NX + i] && z >= Z[(j + 1) * NX + i]) cand.push([i, j, z]); }
-    cand.sort((a, b) => b[2] - a[2]);
-    const out = [];
-    for (const p of cand) { if (out.every((o) => Math.abs(o[0] - p[0]) > NX / 6)) out.push(p); if (out.length === 3) break; }
-    out.forEach(([i, j]) => {
-      const x = ml + i * sx, y = mt + j * sy, v = Math.round(V1 - (j / (NY - 1)) * (V1 - V0)), md = new Date(startMs + Math.round((i / (NX - 1)) * (days - 1)) * DAY);
-      s += `<path d="M${f1(x)} ${f1(y - 3.4)}l3.4 5.8h-6.8z" fill="currentColor" stroke="var(--pa)" stroke-width=".7"/>` + T(x + (x > W - 60 ? -5 : 5), y - 2, `${v} <tspan class="tm">${MON[md.getMonth()].toUpperCase()}</tspan>`, { c: 'tb', halo: 1, a: x > W - 60 ? 'end' : null });
-    });
-  }
-  s += T(ml + 2, mt - 5, 'FIELD SCORE ↑ · DAY →');
-  return svg(W, H, s, `Terrain of ${points.length} scored sessions: day across, Field score up, contour lines where sessions cluster`);
+  const cand = [], top = [];
+  for (let i = 2; i < NX - 2; i++) for (let j = 2; j < NY - 2; j++) { const z = at(i, j); if (z > mx * 0.45 && z >= at(i - 1, j) && z >= at(i + 1, j) && z >= at(i, j - 1) && z >= at(i, j + 1)) cand.push([i, j, z]); }
+  cand.sort((a, b) => b[2] - a[2]);
+  for (const p of cand) { if (top.every((o) => Math.abs(o[0] - p[0]) / NX > 0.42 || Math.abs(o[1] - p[1]) / NY > 0.12)) top.push(p); if (top.length === 3) break; }
+  const spots = top.map(([i, j]) => [L0 + (i / (NX - 1)) * (L1 - L0), V1 - (j / (NY - 1)) * (V1 - V0)]);
+  spots.forEach(([m, v]) => { const x = X(m), y = Y(v), r = x > W - 84; s += `<path d="M${f1(x)} ${f1(y - 3.4)}l3.4 5.8h-6.8z" fill="currentColor" stroke="var(--pa)" stroke-width=".7"/>` + T(x + (r ? -10 : 10), y + 2.5, `${Math.round(m)} min, ${Math.round(v)}`, { c: 'tb', halo: 1, a: r ? 'end' : null }); });
+  s += '<g class="cur"><circle r="8" fill="none" stroke="var(--ac)" stroke-width="1.3"/><circle r="2.2" fill="var(--ac)"/></g>';
+  return {
+    html: svg(W, H, s, `Contour map of ${pts.length} scored sessions, length across and Field score up. Most sessions land near ${spots.map(([m, v]) => `${Math.round(m)} minutes scoring ${Math.round(v)}`).join(', and ')}`),
+    long: points.length - pts.length, max: L1, top: spots[0] || [L0, V0],
+    at: (px, py) => [L0 + clamp((px * W - ml) / iw, 0, 1) * (L1 - L0), V1 - clamp((py * H - mt) / ih, 0, 1) * (V1 - V0)],
+    spot: (m, v) => [X(m), Y(v)],
+  };
 }
 
 // ---------------------------------------------------------------- Goals: the mountain
