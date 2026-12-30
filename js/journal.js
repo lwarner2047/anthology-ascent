@@ -32,9 +32,11 @@ export function matchJournal(entries, workouts) {
     const from = within ? day - DAY : day, to = day + (within ? within + 1 : 1) * DAY;
     const same = workouts.filter((o) => {
       if (used.has(o.id) || o.source === 'sample' || String(o.garminKey || '').startsWith('journal|') || kin(o.sport) !== kin(w.sport) || o.startMs < from || o.startMs >= to) return false;
-      const dist = near(o.distanceM, w.distanceM, 0.02), time = !guess && near(o.durationSec, w.durationSec, 0.03);
-      if (within) return dist && (guess || time || near(o.movingSec, w.durationSec, 0.03));
-      return dist || time || (!(w.distanceM > 0 && o.distanceM > 0) && guess);
+      if (!within) return true; // the same sport on the same day is the same session
+      // only the week is known: the distance and time have to agree
+      const dist = near(o.distanceM, w.distanceM, 0.02), time = near(o.durationSec, w.durationSec, 0.03) || near(o.movingSec, w.durationSec, 0.03);
+      if (!(o.distanceM > 0)) return !guess && time; // an indoor ride may have no distance on the watch
+      return (dist && (guess || time)) || (near(o.distanceM, w.distanceM, 0.006) && near(o.durationSec, w.durationSec, 0.25));
     }).sort((a, b) => Math.abs(a.durationSec - w.durationSec) - Math.abs(b.durationSec - w.durationSec))[0];
     if (!same) { fresh.push(w); continue; }
     used.add(same.id);

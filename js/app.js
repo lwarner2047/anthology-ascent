@@ -27,7 +27,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v3.0';
+const VERSION = 'v3.1';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
