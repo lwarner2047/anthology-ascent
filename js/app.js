@@ -19,7 +19,7 @@ import * as X from './measure.js';
 import { testOf } from './scale.js';
 import { workings, splitHtml } from './workings.js';
 import * as M from './muscles.js';
-import { readJournal, matchJournal } from './journal.js';
+import { readJournal, matchJournal, unpackJournal } from './journal.js';
 import { toFinish, guessIntention, withIntention, detailNeed, NEED_LABEL } from './inbox.js';
 import {
   setUnits, esc, distUnit, wUnit, kgTo, toKg, fmtW, upUnit, upTo, fromUp, perUnit, signed, fmtDuration, fmtClock, fmtDist, fmtPace,
@@ -1081,14 +1081,34 @@ async function onFormSubmit(e) {
 }
 
 // ------------------------------------------------------------ import
-function importSheet() {
-  state.imp = null;
+// A journal link waits here, through sign-in if need be, until its sheet is closed or imported.
+const JKEY = 'ascent.journal';
+let pendingJournal = null;
+function catchJournal() {
+  if (!location.hash.startsWith('#/journal/')) return false;
+  pendingJournal = location.hash; try { localStorage.setItem(JKEY, pendingJournal); } catch (e) { /* private mode */ }
+  history.replaceState(null, '', '#/home'); return true;
+}
+function dropJournal() { pendingJournal = null; try { localStorage.removeItem(JKEY); } catch (e) { /* private mode */ } }
+function openJournal() {
+  try { pendingJournal ||= localStorage.getItem(JKEY); } catch (e) { /* private mode */ }
+  if (!pendingJournal) return;
+  const link = pendingJournal; dropJournal(); importSheet(link);
+}
+const countOf = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+function matchNow(json) {
+  const { fresh, fill, had } = matchJournal(readJournal(json), state.workouts);
+  state.imp = fresh; state.impFill = fill; return had;
+}
+function importSheet(link = '') {
+  state.imp = null; state.impFill = []; state.impJson = null;
   const hasSamples = state.workouts.some((w) => w.source === 'sample');
   openSheet(`<div class="sheet-top"><span class="lb ink">Import</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
-  <ol class="stub"><li>On connect.garmin.com open Activities → All Activities.</li><li>Click <b>Export CSV</b> (top right).</li><li>Choose that file here.</li></ol>
+  ${link ? '<h2>Add your journal.</h2>' : `<ol class="stub"><li>On connect.garmin.com open Activities → All Activities.</li><li>Click <b>Export CSV</b> (top right).</li><li>Choose that file here.</li></ol>`}
   <form class="form" id="impForm">
-    <div class="field"><label class="lb" for="impFile">Garmin CSV, or a journal file</label><input id="impFile" type="file" accept=".csv,text/csv,.json,application/json"></div>
-    <div class="field"><label class="lb" for="impUnit">Distances in the file are in</label><select id="impUnit"><option value="km" ${distUnit() === 'km' ? 'selected' : ''}>Kilometres</option><option value="mi" ${distUnit() === 'mi' ? 'selected' : ''}>Miles</option></select><span class="hint">Match your Garmin Connect unit setting.</span></div>
+    ${link ? '' : `<div class="field"><label class="lb" for="impFile">Garmin CSV, or a journal file</label><input id="impFile" type="file"></div>
+    <div class="field"><label class="lb" for="impPaste">Or paste a journal link</label><input id="impPaste" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label class="lb" for="impUnit">Distances in the file are in</label><select id="impUnit"><option value="km" ${distUnit() === 'km' ? 'selected' : ''}>Kilometres</option><option value="mi" ${distUnit() === 'mi' ? 'selected' : ''}>Miles</option></select><span class="hint">Match your Garmin Connect unit setting.</span></div>`}
     ${store.isDemo && hasSamples ? '<label class="toggle"><input type="checkbox" id="impClear" checked><span>Remove the sample sessions and goals<br><span class="hint">So your scores compare you with you, not with demo data.</span></span></label>' : ''}
     <div id="impPreview" class="why"></div>
     <p class="err" id="impErr" role="alert"></p>
@@ -1096,14 +1116,15 @@ function importSheet() {
   </form>`, 'Import from Garmin');
   const f = $('#impForm');
   const parse = async () => {
-    $('#impErr').textContent = ''; $('#impPreview').textContent = ''; $('#impGo').disabled = true; state.imp = null; state.impFill = [];
-    const file = $('#impFile').files[0];
-    if (!file) return;
+    $('#impErr').textContent = ''; $('#impPreview').textContent = ''; $('#impGo').disabled = true; state.imp = null; state.impFill = []; state.impJson = null;
+    const file = $('#impFile')?.files[0], pasted = link || (file ? '' : $('#impPaste').value.trim());
+    if (!file && !pasted) return;
     try {
-      const text = await file.text();
+      const text = pasted ? await unpackJournal(pasted) : await file.text();
+      if (!f.isConnected) return;
       if (/^\s*\{/.test(text)) {
-        const { fresh, fill, had } = matchJournal(readJournal(text), state.workouts), n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-        state.imp = fresh; state.impFill = fill;
+        const had = matchNow(text), { imp: fresh, impFill: fill } = state, n = countOf;
+        state.impJson = text;
         $('#impPreview').innerHTML = `Journal: ${n(fresh.length, 'session', 'sessions')} to add.${fill.length ? ` ${n(fill.length, 'session you already have gets its', 'sessions you already have get their')} missing sets, reps or notes filled in.` : ''}${had ? ` ${n(had, 'is', 'are')} already here.` : ''}`;
         $('#impGo').disabled = !fresh.length && !fill.length;
         return;
@@ -1118,14 +1139,19 @@ function importSheet() {
       $('#impGo').disabled = !fresh.length;
     } catch (ex) { console.error(ex); $('#impErr').textContent = ex.message || "Couldn't read that file."; }
   };
-  $('#impFile').addEventListener('change', parse);
-  $('#impUnit').addEventListener('change', parse);
+  if (link) parse();
+  else {
+    $('#impFile').addEventListener('change', () => { $('#impPaste').value = ''; parse(); });
+    $('#impPaste').addEventListener('input', () => { $('#impFile').value = ''; parse(); });
+    $('#impUnit').addEventListener('change', parse);
+  }
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.imp?.length && !state.impFill.length) return;
     $('#impGo').disabled = true;
     try {
       if ($('#impClear')?.checked) await store.deleteSamples();
+      if (state.impJson) matchNow(state.impJson); // sessions may have arrived since the count was shown
       if (state.imp.length) await store.saveMany(state.imp);
       for (const w of state.impFill) await store.saveWorkout(w);
       const n = state.imp.length + state.impFill.length;
@@ -1475,7 +1501,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('#drawer').hidden) { setMenu(false); $('#menuBtn').focus(); }
   else if (!$('#sheet').hidden) closeSheet();
 });
-window.addEventListener('hashchange', () => { setMenu(false); if (!$('#sheet').hidden) closeSheet(); render(); $('#view').focus({ preventScroll: true }); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { const j = catchJournal(); setMenu(false); if (!$('#sheet').hidden) closeSheet(); render(); $('#view').focus({ preventScroll: true }); window.scrollTo(0, 0); if (j && ready) openJournal(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (e) => {
   let saved = null; try { saved = localStorage.getItem('ascent.theme'); } catch (err) { /* private mode */ }
   if (!saved) { document.documentElement.dataset.theme = e.matches ? 'night' : 'day'; applyTheme(); }
@@ -1504,12 +1530,13 @@ $('#signInBtn').addEventListener('click', async () => {
 });
 
 const fontsReady = Promise.race([document.fonts?.ready || Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]);
-let resumed = false;
+let resumed = false, ready = false; // ready: signed in, with your sessions loaded
+catchJournal();
 
 store.init(async (user) => {
   state.unsub?.(); state.goalUnsub?.(); state.tplUnsub?.(); state.garminUnsub?.();
   state.unsub = state.goalUnsub = state.tplUnsub = state.garminUnsub = null; state.garmin = null;
-  state.user = user;
+  state.user = user; ready = false;
   invalidate();
   if (!user) { state.workouts = []; state.goals = []; state.templates = []; state.profile = {}; await fontsReady; return showWelcome(); }
   try { state.profile = await store.getProfile(); } catch (e) { console.error(e); state.profile = {}; }
@@ -1520,7 +1547,7 @@ store.init(async (user) => {
   render();
   let first = true;
   state.unsub = store.watchWorkouts(
-    (list) => { state.workouts = list; invalidate(); refresh(); if (first) { first = false; if (!resumed) { resumed = true; live.resume(); } } },
+    (list) => { state.workouts = list; invalidate(); refresh(); if (first) { first = false; if (!resumed) { resumed = true; live.resume(); } ready = true; openJournal(); } },
     (err) => { console.error(err); toast("Couldn't load sessions. Retrying…"); },
   );
   state.goalUnsub = store.watchGoals(

@@ -173,7 +173,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 | `js/fieldscore.js` | Field score model, load, weekly summaries |
 | `js/scale.js` | The anaerobic to aerobic effort scale |
 | `js/measure.js` | What a set is counted in: reps, time (holds, carries) or distance (jumps, throws) |
-| `js/journal.js` | Loads a typed-up journal (JSON) and fills in sessions Garmin already brought in |
+| `js/journal.js` | Loads a typed-up journal (a JSON file, or a link that carries it) and fills in sessions Garmin already brought in |
 | `js/muscles.js` | Muscle credits across sports |
 | `js/workings.js` | How a score was worked out, and what moved it |
 | `js/climb.js` | VDOT, training paces, race-time predictions |

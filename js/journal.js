@@ -13,6 +13,18 @@ const kin = (s) => KIN[s] || s;
 const FILL = ['exercises', 'laps', 'repM', 'repSec', 'intention', 'cardioMode', 'avgHr', 'swolf', 'games', 'golf', 'distanceM', 'movingSec', 'kcal'];
 const blank = (k, v) => v == null || (k === 'laps' ? !Array.isArray(v) || !v.length : k === 'exercises' && !v.length);
 
+// A journal can also travel as a link, #/journal/<code>: the same JSON, deflated and base64url. What follows
+// the # is never sent to a server. Takes a link, a bare code or the JSON itself, and gives back the JSON.
+export async function unpackJournal(text) {
+  const s = String(text).trim(); if (s.startsWith('{')) return s;
+  const code = s.replace(/^[^]*#\/journal\//, '').replace(/\s+/g, '');
+  try {
+    if (!/^[\w-]{20,}$/.test(code)) throw new Error('not a code');
+    const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+  } catch (e) { throw new Error("Part of that journal link is missing. Copy the whole thing and try again."); }
+}
+
 export function readJournal(text) {
   let j; try { j = JSON.parse(text); } catch (e) { throw new Error("That file isn't a journal or a Garmin export."); }
   if (!j?.journal || !Array.isArray(j.sessions)) throw new Error("That file isn't a journal or a Garmin export.");
