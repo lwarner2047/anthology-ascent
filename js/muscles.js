@@ -11,8 +11,6 @@ import { isMain, typeOf } from './sets.js';
 import { aerobicShare, testOf } from './scale.js';
 
 export const MUSCLES = { sh: 'Shoulders', ch: 'Chest', bi: 'Biceps', tr: 'Triceps', fo: 'Forearms', ub: 'Upper back', la: 'Lats', co: 'Core', lb: 'Lower back', gl: 'Glutes', hf: 'Hip flexors', qu: 'Quads', ha: 'Hamstrings', ca: 'Calves' };
-export const FAMILIES = ['Lifting', 'Running', 'Swimming', 'Cycling', 'Sport'];
-const FAM = { run: 1, sprint: 1, hike: 1, walk: 1, elliptical: 1, swim: 2, bike: 3, lift: 0, calisthenics: 0 };
 const norm = (s) => String(s || '').trim().toLowerCase();
 
 // Exercises by name. The first match wins, so the particular ones come before the general.
@@ -92,63 +90,6 @@ export function workOf(w, own = {}) {
   return { parts, unknown };
 }
 
-const DAY = 86400000;
-// The two sides of the body, and each muscle's opposite. Presses, dips and squats are front; pulls,
+// The two sides of the body. Presses, dips and squats are front; pulls,
 // hinges, curls and calves are back (the owner's own split of their lifting days).
 export const FRONT = ['sh', 'ch', 'tr', 'co', 'hf', 'qu'], BACK = ['ub', 'la', 'bi', 'fo', 'lb', 'gl', 'ha', 'ca'];
-export const PAIRS = [['ch', 'ub'], ['sh', 'la'], ['tr', 'bi'], ['co', 'lb'], ['hf', 'gl'], ['qu', 'ha'], [null, 'ca'], [null, 'fo']];
-export const sideOf = (map) => { let f = 0, b = 0; for (const m in map || {}) FRONT.includes(m) ? (f += map[m]) : (b += map[m]); return !map ? null : f >= b ? 'front' : 'back'; };
-
-// Every muscle's sets over the last `days`: { rows: [{ id, name, total, sup, fam: by sport family, from: sources }], unknown }
-export function muscleSpan(workouts, own = {}, days = 365, now = Date.now()) {
-  const from = now - days * DAY, keys = Object.keys(MUSCLES), at = Object.fromEntries(keys.map((k) => [k, { total: 0, sup: 0, fam: FAMILIES.map(() => 0), from: new Map() }])), unknown = new Set();
-  for (const w of workouts) {
-    if (w.startMs < from || w.startMs > now) continue;
-    const { parts, unknown: u } = workOf(w, own), f = FAM[w.sport] ?? 4;
-    u.forEach((n) => unknown.add(n));
-    for (const p of parts) for (const m in p.muscles) {
-      const x = at[m], v = p.muscles[m], key = p.label + (p.sup ? '|s' : '');
-      x.total += v; x.fam[f] += v; if (p.sup) x.sup += v;
-      const y = x.from.get(key) || { label: p.label, sup: p.sup, fam: f, v: 0 };
-      y.v += v; x.from.set(key, y);
-    }
-  }
-  const rows = keys.map((id) => ({ id, name: MUSCLES[id], total: at[id].total, sup: at[id].sup, fam: at[id].fam, from: [...at[id].from.values()].sort((a, b) => b.v - a.v) })).sort((a, b) => b.total - a.total);
-  return { rows, unknown: [...unknown] };
-}
-
-// Sets in each of the last 12 calendar months: { months: [ms of the 1st], at: { muscle: [12 numbers] } }
-export function muscleYear(workouts, own = {}, now = Date.now()) {
-  const d = new Date(now), months = Array.from({ length: 12 }, (_, i) => new Date(d.getFullYear(), d.getMonth() - 11 + i, 1).getTime());
-  const at = Object.fromEntries(Object.keys(MUSCLES).map((k) => [k, new Array(12).fill(0)]));
-  for (const w of workouts) {
-    if (w.startMs < months[0] || w.startMs > now) continue;
-    const i = months.findLastIndex((m) => m <= w.startMs);
-    for (const p of workOf(w, own).parts) for (const m in p.muscles) at[m][i] += p.muscles[m];
-  }
-  return { months, at };
-}
-
-const mid = (l) => { const s = [...l].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-export function change(pts) { const v = pts.map((p) => p[1]), k = v.length < 6 ? 2 : 3, was = mid(v.slice(0, k)), is = mid(v.slice(-k)); return { was, is, pct: (is / was - 1) * 100 }; }
-// How you've grown: everything done on at least 4 days in the last 12 months. The middle of your first
-// sessions against the middle of your last ones (three each, two with fewer than six), so one good or bad
-// day doesn't decide it. `muscles` are the ones it mainly works, so each muscle's growth can be read from it.
-export function growthOf(workouts, scores, own = {}, now = Date.now()) {
-  const by = new Map();
-  const add = (k, w, v, info) => { if (!(v > 0)) return; if (!by.has(k)) by.set(k, { pts: [], ...info }); by.get(k).pts.push([w.startMs, v]); };
-  const main = (map) => Object.keys(map || {}).filter((m) => map[m] >= 0.8);
-  for (const w of [...workouts].sort((a, b) => a.startMs - b.startMs)) {
-    if (w.startMs < now - 365 * DAY || w.startMs > now) continue;
-    const s = scores.get(w.id), sp = sportById(w.sport);
-    for (const e of s?.exercises || []) add(e.group, w, e.raw, { name: e.name.trim(), kind: e.by || (e.kgRaw ? 'lift' : 'reps'), muscles: main(musclesOf(e.name, own)) });
-    if (sp.kind !== 'cardio' || w.recovery) continue;
-    const t = /^speed:\w+:t(\d+)/.exec(s?.group || '');
-    if (t) add(s.group, w, s.raw, { name: `${sp.name} ${Math.floor(t[1] / 60)}:${String(t[1] % 60).padStart(2, '0')} reps`, kind: 'steady', muscles: [] });
-    else if (w.repM > 0 && w.repSec > 0) add(`rep:${w.sport}:${Math.round(w.repM)}`, w, w.repM / w.repSec, { name: sp.name, kind: 'rep', m: w.repM, muscles: w.repSec <= 90 ? main(WORK[w.sport]?.rep) : [] });
-    else if (s?.mode === 'endurance' && s.raw > 0) add(s.group, w, s.raw, { name: `${sp.name}, steady`, kind: 'steady', muscles: [] });
-  }
-  return [...by.values()].filter((x) => x.pts.length >= 4).map((x) => {
-    return { ...x, ...change(x.pts) };
-  }).sort((a, b) => b.pct - a.pct);
-}

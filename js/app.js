@@ -4,8 +4,8 @@ import { SPORTS, CORE, sportById, MODES } from './sports.js';
 import { scoreAll, MIN_N, ALIKE_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
 import { fmtRace, parseRace } from './climb.js';
 import * as G from './goals.js';
-import { estimate, estimatedProgress, singleRange, liftKey } from './estimate.js';
-import { LEVELS, strengthOf, levelText, recordsOf, liftsBody } from './strength.js';
+import { estimate, estimatedProgress } from './estimate.js';
+import * as S from './strength.js';
 import { garminToWorkouts } from './garmin.js';
 import { KINDS, kindById, intentionsFor, intentionOf, kindOfWorkout, kindOfTemplate } from './routine.js';
 import * as stats from './stats.js';
@@ -139,94 +139,65 @@ function homeView() {
 }
 
 // ------------------------------------------------------------ body
-// Six charts of the same training: where it went, how strong it made you, and how that changed.
-const pctTxt = (v) => (Math.abs(v) < 0.75 ? 'Level' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`);
-const growVal = (x, v) => (x.kind === 'lift' ? fmtW(v) : x.kind === 'reps' ? `${Math.round(v)} reps` : x.kind === 'rep' ? R.fmtRep(x.m / v) : x.group?.endsWith(':kg') ? 'load × ' + (x.kind === 'time' ? 'time' : 'distance') : X.byOf({ by: x.kind }) ? X.fmtVal(v, x.kind) : '');
-const growName = (x) => (x.kind === 'rep' ? `${x.name} ${R.repDist(x.m)}` : x.name);
+// One number for how strong each muscle is, from lifts, sprints, jumps and holds, and the heart from cardio.
+// js/strength.js has the scale and how results are weighed.
 const low1 = (s) => s.toLowerCase();
-
-const nSets = (v) => { const n = Math.round(v); return v > 0 && n < 1 ? 'under 1 set' : `${n} set${n === 1 ? '' : 's'}`; };
-const RANGES = [[84, '12 weeks'], [365, '12 months']];
-const YEAR_BINS = [[30, 100, '30+'], [15, 68, '15 to 30'], [5, 40, '5 to 15'], [0.001, 17, 'under 5']];
-const tapLine = (t) => `<div class="ro" aria-live="polite">${t}</div>`;
 const bodyWho = () => (['men', 'women'].includes(state.profile.standards) ? state.profile.standards : null);
 const whoOptions = (v) => `<option value="" ${v ? '' : 'selected'}>Choose</option><option value="men" ${v === 'men' ? 'selected' : ''}>Men’s</option><option value="women" ${v === 'women' ? 'selected' : ''}>Women’s</option>`;
 const kgField = (kg) => (kg > 0 ? +kgTo(kg).toFixed(1) : '');
+const tapLine = (t) => `<div class="ro" aria-live="polite">${t}</div>`;
+const resName = (r) => (r.rep && !r.map[S.HEART] ? `${r.name} ${R.repDist(r.rep.m)}` : r.name);
+const resText = (r) => (r.set ? X.shownSet(r.set, r.by) : r.rep ? `${R.repDist(r.rep.m)} in ${R.fmtRep(+r.rep.sec)}` : `${r.name === 'Swim' ? `${Math.round(r.cardio.m)} m` : `${(r.cardio.m / perUnit()).toFixed(1)} ${distUnit()}`} in ${fmtClock(r.cardio.sec)}${r.cardio.hr ? ` at ${r.cardio.hr} bpm` : ''}`);
+const ago = (ms) => { const d = Math.floor((Date.now() - ms) / DAY); return d < 1 ? 'today' : d < 14 ? `${d} day${d === 1 ? '' : 's'} ago` : d < 60 ? `${Math.round(d / 7)} weeks ago` : `${Math.round(d / 30.4)} months ago`; };
 
-function strengthHtml(days) {
-  const kg = state.profile.bodyKg, who = bodyWho(), list = strengthOf(state.workouts, kg, who, days);
-  const recs = recordsOf(state.workouts, kg, state.profile.muscles, days);
-  const rows = (l) => l.map((x) => `<tr data-act="open" data-id="${esc(x.w.id)}"><td>${esc(x.name)}<span>${fmtShort(x.w.startMs)}</span></td><td class="n"><b>${esc(X.shownSet(x.s, x.by))}</b></td></tr>`).join('');
-  const all = [['Front', rows(recs.front)], ['Back', rows(recs.back)], ['Speed', recs.speed.map((x) => `<tr data-act="open" data-id="${esc(x.w.id)}"><td>${esc(sportById(x.sport).name)} ${R.repDist(x.m)}<span>${fmtShort(x.w.startMs)}</span></td><td class="n"><b>${R.fmtRep(x.sec)}</b></td></tr>`).join('')]].filter(([, h]) => h);
-  const records = all.length ? `<details class="more-d"><summary>All your records</summary>${all.map(([t, h]) => `<div class="lb">${t}</div><table class="tb"><tbody>${h}</tbody></table>`).join('')}</details>` : '';
-  if (!(kg > 0) || !who) return `<div class="card"><form class="form" id="bwForm"><p style="margin:0">Add your bodyweight to see how your best lifts compare.</p>
-    <div class="grid2"><div class="field"><label class="lb" for="bwKg">Bodyweight (${wUnit()})</label><input id="bwKg" name="body" inputmode="decimal" value="${kgField(kg)}"></div><div class="field"><label class="lb" for="bwWho">Compare with</label><select id="bwWho" name="who">${whoOptions(who)}</select></div></div>
-    <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save</button></div></form>${records}</div>`;
-  if (!list.length) return `<div class="card"><p class="why" style="margin:0">Log a bench press, overhead press, back squat, deadlift or chin-up and it appears here.</p>${records}</div>`;
-  const line = (x) => { const p = 2 + (x.at / 4) * 96; return `<div class="lift"><div class="lt"><b>${x.name}</b><b>${x.added ? `${x.single < 0 ? '−' : '+'}${fmtW(Math.abs(x.single))}` : `${x.ratio.toFixed(2)}×`}</b></div><div class="lev"><em style="width:${p.toFixed(1)}%"></em>${LEVELS.map((_, i) => `<u style="left:${2 + i * 24}%"></u>`).join('')}<b style="left:${p.toFixed(1)}%"></b></div><div class="ls">${levelText(x)}<br>${esc(X.shownSet(x.s))} on ${fmtShort(x.w.startMs)}</div></div>`; };
-  const side = (id, t) => { const l = list.filter((x) => x.side === id); return l.length ? `<div class="lb ink" style="margin-top:14px">${t}</div>${l.map(line).join('')}` : ''; };
-  return `<div class="card"><div class="levs">${LEVELS.map((n, i) => `<span style="left:${2 + i * 24}%">${n}</span>`).join('')}</div>${side('front', 'Front')}${side('back', 'Back')}${records}</div>
-    <p class="why">At ${fmtW(kg)}, ${who}’s levels. × is an estimated single divided by your bodyweight.${list.some((x) => x.added) ? ' Chin-ups show the weight you could add for one rep; their levels aren’t adjusted for bodyweight.' : ''} Published tables differ, so take the levels as a rough guide.</p>`;
-}
-
-function yearHtml(Y) {
-  const mon = Y.months.map((m) => new Date(m).toLocaleDateString(undefined, { month: 'short' })), bin = (v) => YEAR_BINS.find((b) => v >= b[0]);
-  const ink = (b) => `background:color-mix(in srgb, var(--fg) ${b[1]}%, transparent)`, sums = mon.map((_, i) => Object.values(Y.at).reduce((a, l) => a + l[i], 0)), top = sums.indexOf(Math.max(...sums));
-  const row = (k) => `<span>${M.MUSCLES[k]}</span>${Y.at[k].map((v, i) => { const b = bin(v); return `<i data-r="${M.MUSCLES[k]}, ${mon[i]}: ${v ? nSets(v) : 'none'}"${b ? ` style="${ink(b)}"` : ' class="z"'}></i>`; }).join('')}`;
-  const tr = (k) => `<tr><td>${M.MUSCLES[k]}</td>${Y.at[k].map((v) => `<td>${v ? (v < 1 ? '<1' : Math.round(v)) : '–'}</td>`).join('')}</tr>`;
-  return `<div class="card"><div class="heat" aria-hidden="true"><span></span>${mon.map((m) => `<span class="m">${m[0]}</span>`).join('')}<span class="g">Front</span>${M.FRONT.map(row).join('')}<span class="g">Back</span>${M.BACK.map(row).join('')}</div>
-    <div class="mkey" style="margin:12px 0 0"><span><i class="z"></i>none</span>${[...YEAR_BINS].reverse().map((b) => `<span><i style="${ink(b)}"></i>${b[2]}</span>`).join('')}</div>
-    ${tapLine(`${new Date(Y.months[top]).toLocaleDateString(undefined, { month: 'long' })} was your biggest month.`)}
-    <details class="more-d"><summary>See the numbers</summary><div class="wide"><table><thead><tr><th></th>${mon.map((m) => `<th>${m}</th>`).join('')}</tr></thead><tbody>${[...M.FRONT, ...M.BACK].map(tr).join('')}</tbody></table></div></details></div>`;
-}
-
-// Lifts where you're lifting yourself count your bodyweight, so adding a little weight isn't a big jump.
-function growList() {
-  const kg = state.profile.bodyKg;
-  return M.growthOf(state.workouts, scores(), state.profile.muscles).map((x) => {
-    if (x.kind !== 'lift' || !liftsBody(x.name) || !(kg > 0)) return x;
-    const by = new Map();
-    for (const w of state.workouts) for (const e of w.exercises || []) if (liftKey(e.name) === liftKey(x.name)) for (const s of e.sets || []) { const r = isMain(s) && s.kg > 0 && singleRange({ ...s, kg: kg + s.kg }); if (r) by.set(w.startMs, Math.max(by.get(w.startMs) || 0, (r[0] + r[1]) / 2)); }
-    const pts = x.pts.filter((p) => by.has(p[0])).map((p) => [p[0], by.get(p[0])]);
-    return pts.length < 4 ? null : { ...x, pts, body: kg, ...M.change(pts) };
-  }).filter((x) => x && x.kind !== 'steady').sort((a, b) => (b.kind === 'lift') - (a.kind === 'lift') || b.pts.length - a.pts.length || b.pct - a.pct);
-}
-const growShown = (x, v) => (x.body ? `+${fmtW(v - x.body)}` : growVal(x, v));
-function growHtml() {
-  const all = growList(); if (!all.length) return empty('Not enough yet', 'Do the same lift, or the same rep distance, on four days and its line appears here.');
-  const q = all.flatMap((x) => x.pts.map((p) => p[1] / x.was)), lo = Math.max(0.6, Math.min(0.95, ...q)), hi = Math.min(1.5, Math.max(1.1, ...q)), weighted = all.filter((x) => x.kind === 'lift'), first = (weighted.length >= 2 ? weighted : all).slice(0, 6), more = all.filter((x) => !first.includes(x));
-  const group = (l) => { const t = l.flatMap((x) => x.pts.map((p) => p[0])), x0 = Math.min(...t), x1 = Math.max(...t); return [`<div class="grows">${l.map((x) => `<div><b>${esc(growName(x))}</b><span>${growShown(x, x.was)} → ${growShown(x, x.is)}</span><em>${pctTxt(x.pct)}</em>${charts.growLine(x.pts, x.was, x0, x1, lo, hi, ([ms, v]) => esc(`${growName(x)}, ${fmtShort(ms)}: ${growShown(x, v)}`))}</div>`).join('')}</div>`, `${fmtShort(x0)} to ${fmtShort(x1)}`]; };
-  const [html, when] = group(first), rest = more.length ? group(more) : null;
-  return `<div class="card">${html}${tapLine(`${when}. The red dot is your best day.`)}${rest ? `<details class="more-d"><summary>${more.length} more</summary>${rest[0]}<p class="hint">${rest[1]}</p></details>` : ''}</div>`;
+function bodyData() {
+  const sc = scores(), key = JSON.stringify([state.profile.bodyKg, state.profile.standards, state.profile.muscles, state.profile.maxHr, state.profile.restHr]);
+  if (state.bodyFor === sc && state.bodyKey === key) return state.bodyRes;
+  const results = S.resultsOf(state.workouts, state.profile), now = Date.now(), d = new Date(now);
+  const months = Array.from({ length: 12 }, (_, i) => (i === 11 ? now : new Date(d.getFullYear(), d.getMonth() - 10 + i, 1).getTime() - 1)), past = months.map((t) => S.indexAt(results, t));
+  const unknown = new Set(); state.workouts.forEach((w) => M.workOf(w, state.profile.muscles).unknown.forEach((n) => unknown.add(n)));
+  state.bodyFor = sc; state.bodyKey = key;
+  return (state.bodyRes = { results, months, past, I: past[11], U: S.upkeepOf(state.workouts, state.profile.muscles, now), unknown: [...unknown] });
 }
 
 function bodyView() {
-  const days = state.bodyDays || 365, span = RANGES.find((r) => r[0] === days)[1], W = M.muscleSpan(state.workouts, state.profile.muscles, days), Y = M.muscleYear(state.workouts, state.profile.muscles);
-  const by = Object.fromEntries(W.rows.map((r) => [r.id, r.total])), sum = (l) => l.reduce((a, k) => a + by[k], 0), F = sum(M.FRONT), B = sum(M.BACK), max = W.rows[0].total;
-  const seg = `<div class="seg rng" role="group" aria-label="How far back">${RANGES.map(([d, n]) => `<button type="button" data-act="body-days" data-d="${d}" aria-pressed="${d === days}">${n}</button>`).join('')}</div>`;
-  const ctx = `Last <b>${span}</b>`, head = `<h1 class="sr-only">Body</h1><section class="sec" style="margin-top:12px">${lab(`Front and back · ${span}`, 1)}<h2 class="hd">Where the work went.</h2>${seg}`;
-  if (!(F + B > 0.05)) return { ctx, html: `${head}${empty(`Nothing in ${span}`, days === 84 ? 'Try 12 months, or log a session.' : 'Log a session and its muscles show up here.')}</section>` };
-  const fp = Math.round((F / (F + B)) * 100), low = W.rows.slice(-2).reverse(), used = M.FAMILIES.map((f, i) => [f, i]).filter(([, i]) => W.rows.some((r) => r.fam[i] > 0));
-  const gap = M.PAIRS.filter(([a]) => a).map(([a, b]) => ({ a, b, d: Math.abs(by[a] - by[b]) })).sort((x, y) => y.d - x.d)[0], pairSay = (a, b) => `${a ? `${M.MUSCLES[a]} ${nSets(by[a])}, ${low1(M.MUSCLES[b])} ${nSets(by[b])}` : `${M.MUSCLES[b]} ${nSets(by[b])}`}`;
-  const html = `${head}
-    <div class="card"><div class="maps"><div>${charts.bodyMap(M.FRONT, M.MUSCLES, by, max, 'Front')}<span>Front <b>${fp}%</b></span></div><div>${charts.bodyMap(M.BACK, M.MUSCLES, by, max, 'Back')}<span>Back <b>${100 - fp}%</b></span></div></div></div>
-    <p class="why">Seen from above: higher ground is more sets. ${W.rows[0].name} and ${low1(W.rows[1].name)} got the most, ${low1(low[0].name)} and ${low1(low[1].name)} the least.</p></section>
-  ${sec(2, `Best sets · ${span}`, 'How strong that made you.', '', strengthHtml(days))}
-  ${sec(3, `Balance · ${span}`, 'Front against back.', 'Each muscle beside its opposite. Tap a row for its sets.', `<div class="card">${M.PAIRS.map(([a, b]) => `<div class="pair" data-r="${pairSay(a, b)}"><span>${a ? M.MUSCLES[a] : ''}</span><i>${a ? `<u style="width:${(by[a] / max) * 100}%"></u>` : ''}</i><i><u style="width:${(by[b] / max) * 100}%"></u></i><span>${M.MUSCLES[b]}</span></div>`).join('')}${tapLine(`Biggest gap: ${low1(pairSay(gap.a, gap.b))}.`)}</div>`)}
-  ${sec(4, `Sources · ${span}`, 'What built each muscle.', 'Lifting and every sport added up, in sets. Tap a muscle for its sources.', `<div class="card"><div class="mkey">${used.map(([f, i]) => `<span><i style="background:var(--f${i})"></i>${f}</span>`).join('')}</div>
-      ${W.rows.map((r) => `<button type="button" class="mrow" data-act="muscle" data-id="${r.id}"><span>${r.name}</span><span class="mbar">${r.fam.map((v, i) => (v ? `<i style="width:${(v / max) * 100}%;background:var(--f${i})"></i>` : '')).join('')}</span><span class="mw">${Math.round(r.total)}</span></button>`).join('')}
-      ${W.unknown.length ? `<div class="btns" style="margin-top:10px">${W.unknown.slice(0, 4).map((n) => `<button type="button" class="btn" data-act="mus-set" data-name="${esc(n)}">What does ${esc(n)} work?</button>`).join('')}</div>` : ''}</div>
-      <p class="why">A hard set gives its main muscles 1 and helpers ½. Sets from running, swimming, cycling and sport are estimates.</p>`)}
-  ${sec(5, 'Month by month · 12 months', 'Through the year.', 'Darker is more sets that month. Tap a square to read it.', yearHtml(Y))}
-  ${sec(6, 'Same lift over time · 12 months', 'Getting stronger.', 'Your first sessions of each against your latest. Every line shares one scale.', growHtml())}`;
+  const top = `<h1 class="sr-only">Body</h1><section class="sec" style="margin-top:12px">`, ctx = 'Strength <b>0–100</b>';
+  if (!(state.profile.bodyKg > 0) || !bodyWho()) return { ctx, html: `${top}${lab('Muscle index', 1)}<h2 class="hd">How strong you are.</h2><p class="sub">One number for every muscle, from your lifts, sprints, jumps and holds, and one for your heart.</p>
+    <form class="form card" id="bwForm"><p style="margin:0">Lifts are judged for your size, so this needs your bodyweight first.</p>
+    <div class="grid2"><div class="field"><label class="lb" for="bwKg">Bodyweight (${wUnit()})</label><input id="bwKg" name="body" inputmode="decimal" value="${kgField(state.profile.bodyKg)}"></div><div class="field"><label class="lb" for="bwWho">Compare with</label><select id="bwWho" name="who">${whoOptions(bodyWho())}</select></div></div>
+    <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save</button></div></form></section>` };
+  const { I, U, past, months, unknown } = bodyData(), has = Object.keys(M.MUSCLES).filter((k) => I[k].index != null), all = S.averageOf(I, Object.keys(S.NAMES));
+  if (all == null) return { ctx, html: `${top}${lab('Muscle index', 1)}<h2 class="hd">How strong you are.</h2>${empty('Nothing to judge yet', 'Log a lift, a hold, a jump, a timed sprint or a run and your muscles get a number.')}</section>` };
+  const v = (k) => I[k].index ?? 0, n = (x) => (x == null ? '–' : Math.round(x)), F = S.averageOf(I, M.FRONT), B = S.averageOf(I, M.BACK), was = S.averageOf(past[8], Object.keys(S.NAMES));
+  // the hills show differences between muscles, so the ground starts a little under the weakest
+  const vals = has.map(v), lo = Math.min(...vals) - 12, hi = Math.max(...vals, lo + 30), high = Object.fromEntries(Object.keys(M.MUSCLES).map((k) => [k, I[k].index == null ? 0 : (v(k) - lo) / (hi - lo)])), named = Object.fromEntries(Object.entries(M.MUSCLES).map(([k, name]) => [k, `${name} ${n(I[k].index)}`]));
+  const rank = [...has].sort((a, b) => v(b) - v(a)), weak = rank.slice(-2).reverse(), idle = has.filter((k) => U[k].up < 20).length;
+  const row = (k) => `<button type="button" class="mus" data-act="muscle" data-id="${k}" aria-label="${S.NAMES[k]}, index ${n(I[k].index)}, upkeep ${n(U[k].up)}"><span>${S.NAMES[k]}</span><span class="mb"><i style="width:${v(k)}%"></i><em style="width:${U[k].up}%"></em>${[20, 40, 60, 80].map((x) => `<u style="left:${x}%"></u>`).join('')}</span><b>${n(I[k].index)}</b></button>`;
+  const group = (t, ids) => `<div class="lb ink" style="margin-top:14px">${t}</div>${[...ids].sort((a, b) => v(b) - v(a)).map(row).join('')}`;
+  const line = (name, ids, color) => ({ name, color, v: past.map((P) => S.averageOf(P, ids)) }), lines = [line('Front', M.FRONT, 'var(--fg)'), line('Back', M.BACK, 'var(--f2)'), line('Heart', [S.HEART], 'var(--f1)')];
+  const mon = months.map((t) => new Date(t)), ex = new Map();
+  for (const m of Object.values(I)) for (const x of m.from) ex.set(x.r.key, x);
+  const list = [...ex.values()].sort((a, b) => b.r.s * b.r.trust - a.r.s * a.r.trust), tr = (x) => `<tr data-act="open" data-id="${esc(x.r.id)}"><td>${esc(resName(x.r))}<span>${esc(resText(x.r))}, ${fmtShort(x.r.ms)}</span></td><td class="n"><b>${Math.round(x.r.s)}</b><span>${S.markOf(x.r.s)}</span></td></tr>`;
+  state.bodyLines = { lines, mon };
+  const html = `${top}${lab('Muscle index', 1)}<h2 class="hd">How strong you are.</h2>
+    <div class="bix"><div><b>${n(all)}</b><span>${S.markOf(all)}${was == null ? '' : `, ${n(all) === n(was) ? 'level with' : `${signed(n(all) - n(was))} on`} 3 months ago`}</span></div><dl><div><dt>Front</dt><dd>${n(F)}</dd></div><div><dt>Back</dt><dd>${n(B)}</dd></div><div><dt>Heart</dt><dd>${n(I[S.HEART].index)}</dd></div></dl></div>
+    ${has.length ? `<div class="card"><div class="maps">${charts.bodyMap(M.FRONT, named, high, 'Front')}${charts.bodyMap(M.BACK, named, high, 'Back')}</div></div>
+    <p class="why">Front and back from above. Higher ground is stronger. ${S.NAMES[rank[0]]} lead${rank[0] === 'ch' || rank[0] === 'co' || rank[0] === 'ub' || rank[0] === 'lb' ? 's' : ''}; ${low1(S.NAMES[weak[0]])}${weak[1] && weak[1] !== rank[0] ? ` and ${low1(S.NAMES[weak[1]])}` : ''} have the most room.</p>` : ''}</section>
+  ${sec(2, 'Tap one to see why', 'Every muscle.', '', `<div class="card"><div class="mkey"><span><i style="height:8px"></i>Index, how strong</span><span><i class="thin"></i>Upkeep, recent work</span></div>
+    ${I[S.HEART].index == null ? '' : group('Heart', [S.HEART])}${group('Front', M.FRONT.filter((k) => I[k].index != null))}${group('Back', M.BACK.filter((k) => I[k].index != null))}
+    <div class="levs">${[20, 40, 60, 80, 100].map((x) => `<span style="left:${x}%">${x}</span>`).join('')}</div>
+    ${unknown.length ? `<div class="btns" style="margin-top:10px">${unknown.slice(0, 4).map((x) => `<button type="button" class="btn" data-act="mus-set" data-name="${esc(x)}">What does ${esc(x)} work?</button>`).join('')}</div>` : ''}</div>
+    ${idle ? `<p class="why">${idle === has.length ? 'Every muscle has' : `${idle} muscle${idle === 1 ? ' has' : 's have'}`} low upkeep, so ${idle === 1 ? 'its' : 'their'} index is drifting down. A few hard sets bring it back.</p>` : ''}`)}
+  ${sec(3, 'Last 12 months', 'How it has moved.', '', `<div class="card ixl">${charts.indexLines(lines, mon.map((m) => m.toLocaleDateString(undefined, { month: 'short' })[0]))}${tapLine('Tap a month to read it.')}</div>`)}
+  ${sec(4, 'One scale for everything', 'Your results.', 'Your best of each, on the same 0 to 100: 20 beginner, 40 novice, 60 intermediate, 80 advanced, 100 elite.', `<table class="tb res"><tbody>${list.slice(0, 6).map(tr).join('')}</tbody></table>${list.length > 6 ? `<details class="more-d"><summary>${list.length - 6} more</summary><table class="tb res"><tbody>${list.slice(6).map(tr).join('')}</tbody></table></details>` : ''}
+    <p class="why">These are the scores on the day. A muscle’s index then allows for how long ago each was, how often you’ve done it and how directly it works that muscle. The marks are this app’s own judgment, a yardstick rather than a medical standard.</p>`)}`;
   return { html, ctx };
 }
-// Tap or hover any mark with a reading, and the line under its chart says it.
-function readMark(e) {
-  const t = e.target.closest?.('[data-r]'), out = t?.closest('.card')?.querySelector('.ro'); if (!out) return;
-  t.closest('.card').querySelectorAll('.on').forEach((x) => x.classList.remove('on')); t.classList.add('on'); out.textContent = t.dataset.r;
-}
-document.addEventListener('click', readMark); document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') readMark(e); });
+document.addEventListener('click', (e) => {
+  const t = e.target.closest?.('.ixl [data-i]'); if (!t || !state.bodyLines) return;
+  const i = +t.dataset.i, { lines, mon } = state.bodyLines;
+  t.closest('.card').querySelector('.ro').textContent = `${mon[i].toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}: ${lines.map((l) => `${low1(l.name)} ${l.v[i] == null ? '–' : Math.round(l.v[i])}`).join(', ')}`;
+});
 async function saveBody(form) {
   const v = numOr(form.body.value), who = form.who.value;
   if (!(v > 0) || !who) { toast(v > 0 ? 'Choose which levels to compare with' : 'Enter your bodyweight'); return; }
@@ -235,13 +206,14 @@ async function saveBody(form) {
   catch (e) { console.error(e); toast("Couldn't save. Try again."); }
 }
 function muscleSheet(id) {
-  const days = state.bodyDays || 365, r = M.muscleSpan(state.workouts, state.profile.muscles, days).rows.find((x) => x.id === id); if (!r) return;
-  const st = growList().filter((x) => x.muscles.includes(id)), top = r.from[0]?.v || 1, span = RANGES.find((x) => x[0] === days)[1];
-  openSheet(`<div class="sheet-top"><span class="lb ink">Muscles · ${span}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
-  <h2>${r.name}</h2><p class="why"><b>${nSets(r.total)}</b> over the last ${span}, about ${(r.total / (days / 7)).toFixed(1)} a week${r.sup > 0.5 ? `. ${nSets(r.sup)} of it is supporting work` : ''}.</p>
-  ${r.from.map((x) => `<div class="msrc"><span>${esc(x.label)}${x.sup ? ' <span class="mu">supporting</span>' : ''}</span><b>${x.v.toFixed(1)}</b><i style="width:${Math.max(2, (x.v / top) * 100)}%;background:var(--f${x.fam})"></i></div>`).join('')}
-  <section class="sec" style="margin-top:20px">${lab('Strength · first sessions to latest')}${st.length ? `<div class="kv">${st.slice(0, 6).map((x) => `<div><span class="lb">${esc(growName(x))}</span>${pctTxt(x.pct)}</div>`).join('')}</div>` : '<p class="why">Not enough to say yet. It needs a lift or timed rep that mainly works this muscle, done on four days.</p>'}</section>
-  <p class="why">A hard set gives its main muscles 1 and helpers ½. Sets outside lifting are estimates.</p>`, r.name);
+  const { I, U } = bodyData(), m = I[id]; if (!m || m.index == null) return;
+  const heart = id === S.HEART, u = U[id], line = (x) => `<button type="button" class="msrc" data-act="open" data-id="${esc(x.r.id)}"><span>${esc(resName(x.r))}<small>${esc(resText(x.r))}, ${ago(x.r.ms)}${x.n > 1 ? `. Done ${x.n} times` : ''}</small></span><b>${Math.round(x.v)}</b><i style="width:${Math.max(2, x.v)}%"></i></button>`;
+  openSheet(`<div class="sheet-top"><span class="lb ink">Muscle index</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+  <h2>${S.NAMES[id]} ${Math.round(m.index)}</h2>
+  <p class="why">${S.markOf(m.index)}. ${esc(resName(m.from[0].r))} sets it${m.from.length > 1 ? `, and ${m.from.length - 1} other${m.from.length === 2 ? ' adds' : 's add'} ${Math.round(m.index) - Math.round(m.from[0].v)}` : ''}.</p>
+  <p class="why"><b>Upkeep ${Math.round(u.up)}.</b> ${heart ? `About ${Math.round(u.week)} minutes a week lately, hard minutes counted double. 150 is full.` : `${u.week < 0.1 ? 'Almost no' : `About ${u.week.toFixed(1)}`} hard sets a week lately. 10 is full.`}${u.last ? ` Last worked ${ago(u.last)}.` : ''}</p>
+  <section class="sec" style="margin-top:16px">${lab('What it’s made of')}${m.from.map(line).join('')}</section>
+  <p class="why">Each number is what that result is worth to this muscle today: its score, less for age, for being a one-off, and for working it only as a helper.</p>`, S.NAMES[id]);
 }
 // Which muscles an exercise works, for a name the app doesn't know: tap once for main, twice for helper.
 function muscleSetSheet(name) {
@@ -1473,7 +1445,6 @@ document.addEventListener('click', async (e) => {
   else if (act === 'more') { state.showMonths += 3; render(); }
   else if (act === 'goal-new') goalSheet();
   else if (act === 'goal-edit') goalSheet(state.goals.find((g) => g.id === id));
-  else if (act === 'body-days') { const y = window.scrollY; state.bodyDays = +el.dataset.d; render(); window.scrollTo(0, y); }
   else if (act === 'muscle') muscleSheet(id);
   else if (act === 'mus-set') { state.musSet = null; muscleSetSheet(el.dataset.name); }
   else if (act === 'mus-tog') { const m = state.musSet.map, k = el.dataset.k; if (m[k] === 1) m[k] = 0.5; else if (m[k]) m[k] = 0; else m[k] = 1; muscleSetSheet(state.musSet.name); }

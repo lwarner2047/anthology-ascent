@@ -30,7 +30,7 @@ export const ZONES = [
   { id: 'R', name: 'Repetition', pct: 1.05, hi: Infinity, how: '200–400 m fast reps with full rest.' },
 ];
 
-const vo2 = (v) => -4.6 + 0.182258 * v + 0.000104 * v * v;
+export const vo2 = (v) => -4.6 + 0.182258 * v + 0.000104 * v * v;
 const pctMax = (t) => 0.8 + 0.1894393 * Math.exp(-0.012778 * t) + 0.2989558 * Math.exp(-0.1932605 * t);
 export const vdot = (m, sec) => { const t = sec / 60; return vo2(m / t) / pctMax(t); };
 const speedFor = (o2) => (-0.182258 + Math.sqrt(0.182258 ** 2 + 4 * 0.000104 * (o2 + 4.6))) / (2 * 0.000104);
