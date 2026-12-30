@@ -2,7 +2,7 @@
 // Bump VERSION whenever you deploy changes so phones pick up the new files.
 const VERSION = 'ascent-v3.0';
 const SHELL = [
-  './', 'index.html', 'css/style.css', 'icon.svg', 'manifest.webmanifest', 'matterhorn.webp', 'frontier-header.webp', 'frontier-butte.webp',
+  './', 'index.html', 'css/style.css', 'icon.svg', 'manifest.webmanifest', 'matterhorn.webp',
   'js/app.js', 'js/store.js', 'js/fieldscore.js', 'js/garmin.js', 'js/sports.js', 'js/climb.js', 'js/routine.js', 'js/firebase-config.js',
   'js/stats.js', 'js/charts.js', 'js/icons.js', 'js/fmt.js', 'js/live.js', 'js/goals.js', 'js/inbox.js', 'js/exercises.js', 'js/sets.js', 'js/reps.js', 'js/scale.js', 'js/workings.js', 'js/muscles.js', 'js/estimate.js',
 ];

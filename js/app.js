@@ -70,42 +70,32 @@ function sessionLi(w, { date = true } = {}) {
 }
 
 // ------------------------------------------------------------ theme
-// Two looks (the Alps, the Frontier), each in day and night. index.html applies the saved pair before anything draws.
+// Day and night. index.html applies the saved one before anything draws.
 const getTheme = () => document.documentElement.dataset.theme || 'day';
-const getLook = () => document.documentElement.dataset.look || 'alps';
-const LOOKS = [['alps', 'Alps'], ['frontier', 'Frontier']];
-const THEME_NAMES = { alps: { day: 'Soft paper', night: 'Night' }, frontier: { day: 'Frontier', night: 'Frontier dusk' } };
-const THEME_COLORS = { alps: { day: '#EAE1C8', night: '#1C1D27' }, frontier: { day: '#ECD6B2', night: '#25284A' } };
-const themeName = () => THEME_NAMES[getLook()][getTheme()];
-function applyLook() {
-  $('meta[name="theme-color"]').content = THEME_COLORS[getLook()][getTheme()];
-  const img = $('#welcome .art-wrap img'); if (img) img.src = getLook() === 'frontier' ? 'frontier-butte.webp' : 'matterhorn.webp';
+const THEME_NAMES = { day: 'Soft paper', night: 'Night' };
+const THEME_COLORS = { day: '#EAE1C8', night: '#1C1D27' };
+const themeName = () => THEME_NAMES[getTheme()];
+function applyTheme() {
+  $('meta[name="theme-color"]').content = THEME_COLORS[getTheme()];
   if (!$('#app').hidden) refresh();
   if (!$('#drawer').hidden) drawMenu();
 }
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('ascent.theme', t); } catch (e) { /* private mode */ }
-  applyLook();
+  applyTheme();
 }
-function setLook(l) {
-  if (!THEME_NAMES[l]) return;
-  document.documentElement.dataset.look = l;
-  try { localStorage.setItem('ascent.look', l); } catch (e) { /* private mode */ }
-  applyLook();
-}
-const lookChips = () => `<div class="chips look" role="group" aria-label="Look">${LOOKS.map(([k, n]) => `<button type="button" class="chip" data-act="look" data-k="${k}" aria-pressed="${getLook() === k}">${n}</button>`).join('')}</div>`;
 
 // ------------------------------------------------------------ routing
-const ROUTES = ['home', 'history', 'start', 'goals', 'insights', 'routine', 'me'];
-const ALIAS = { sessions: 'history', friends: 'home' };
+const ROUTES = ['home', 'history', 'start', 'goals', 'routine', 'me'];
+const ALIAS = { sessions: 'history', friends: 'home', insights: 'home' };
 const route = () => { let r = (location.hash.replace(/^#\//, '') || 'home').split('/')[0]; r = ALIAS[r] || r; return ROUTES.includes(r) ? r : 'home'; };
 
 function render() {
   const r = route();
   $$('#rud a[data-route]').forEach((a) => (a.dataset.route === r ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   const view = $('#view');
-  const views = { home: homeView, history: historyView, start: startView, goals: goalsView, insights: insightsView, routine: routineView, me: meView };
+  const views = { home: homeView, history: historyView, start: startView, goals: goalsView, routine: routineView, me: meView };
   let out;
   try { out = views[r](); }
   catch (e) {
@@ -122,18 +112,6 @@ function render() {
 function homeView() {
   const sc = scores(), P = stats.period(state.workouts, sc, state.templates);
   const dates = `${fmtShort(P.start)} – ${fmtShort(P.today)}`;
-  // the one to lift: the kind furthest below the rest, in red
-  const kinds = Object.entries(P.kindAvg);
-  let t4;
-  if (kinds.length) {
-    const [k, v] = kinds.sort((a, b) => a[1] - b[1])[0];
-    t4 = tile(4, 'The one to lift', kindById(k).name, `Averaging ${v}, ${signed(v - 100)} on your normal`, 'inv');
-  } else {
-    const g = state.goals[0];
-    const gi = g && goalInfo(g), nc = gi && nextCamp(gi.progress);
-    t4 = g && nc ? tile(4, 'Next camp', esc(gi.at(nc[0])), `${nc[1]} · ${esc(g.name)}`, 'inv') : `<a class="tile inv" href="#/start">${lab('Next', 4)}<div class="big">Start</div><div class="cap">Tap + to begin a session</div></a>`;
-  }
-  const fix = todo();
   const z = P.fsList.length ? ((P.fsList.reduce((a, b) => a + b, 0) / P.fsList.length - 100) / 15).toFixed(1) : null;
   const all = allFs();
   const last = [...P.list].reverse().slice(0, 8);
@@ -141,21 +119,16 @@ function homeView() {
   ${hero(dates)}
   <div class="tiles">
     ${tile(1, 'Field index', P.index ?? '–', P.index == null ? 'nothing scored yet' : P.prev != null ? `${signed(P.index - P.prev)} on the 28 days before` : `${P.scored} scored · 100 = normal`)}
-    ${tile(2, 'Sessions', P.sessions, `${P.restDays} rest day${P.restDays === 1 ? '' : 's'} · ${P.scored} scored`)}
-    ${tile(3, 'Hours', (P.minutes / 60).toFixed(1), `about ${(P.minutes / 240).toFixed(1)} a week`)}
-    ${t4}
+    ${tile(2, 'Sessions', P.sessions, `${(P.minutes / 60).toFixed(1)} hours · ${P.restDays} rest day${P.restDays === 1 ? '' : 's'}`)}
   </div>
-  ${fix.length ? `<button type="button" class="alert todo" data-act="fin-list">${ic('info', 20)}<span><b>${fix.length} session${fix.length === 1 ? '' : 's'} to finish</b><span>Each opens only what’s missing.</span></span><u>Finish</u></button>` : ''}
-  ${sec(5, 'All-time distribution', 'Your normal.', all.length >= 3 ? `Every session you’ve scored, with the last 28 days underneath.${z != null ? ` They sit at ${signed(+z)}σ.` : ''}` : '',
+  ${sec(3, 'All-time distribution', 'Your normal.', all.length >= 3 ? `Every session you’ve scored, with the last 28 days underneath.${z != null ? ` They sit at ${signed(+z)}σ.` : ''}` : '',
     all.length >= 3 ? `<div class="card">${charts.normalChart(all, P.fsList)}</div><div class="key"><span><i class="faint"></i>All time</span><span><i class="thick"></i>Last 28 days</span><span><i class="tri"></i>Their average</span></div>`
       : empty('Not enough yet', 'Your normal takes shape after a few scored sessions.'))}
-  ${sec(6, `Field index · ${dates}`, 'Field index.', 'The 7-day index, day by day around the circle from the top. Thin spokes are single sessions; the red dot is today.',
-    `<div class="card">${charts.loopChart(P.loop, P.index, (d) => fmtShort(P.start + d * DAY))}</div><div class="key"><span><i class="thick"></i>7-day index</span><span><i></i>A session</span><span><i class="o"></i>Rest day</span></div>`)}
-  ${sec(7, 'Three kinds · 28 days', 'Training mix.', P.minutes ? 'Where the time went. Rings at 10, 25 and 50%.' : '',
+  ${sec(4, 'Three kinds · 28 days', 'Training mix.', P.minutes ? 'Where the time went. Rings at 10, 25 and 50%.' : '',
     P.minutes ? `<div class="card">${charts.mixChart(P.pct, null, P.ticks, P.minutes, KINDS)}</div><p class="why">Lifts and reps are split by the effort scale: the anaerobic share is Strength, the aerobic share Endurance.</p>`
       : empty('No sessions yet', 'Tap + to start one, or import from Garmin in the menu.'))}
   ${muscleSec()}
-  ${sec(9, 'Last sessions', 'Sessions.', '', last.length ? `<table class="tb"><thead><tr><th>Date</th><th>Session</th><th class="n">Min</th><th class="n">Score</th></tr></thead><tbody>${last.map((w) => {
+  ${sec(6, 'Last sessions', 'Sessions.', '', last.length ? `<table class="tb"><thead><tr><th>Date</th><th>Session</th><th class="n">Min</th><th class="n">Score</th></tr></thead><tbody>${last.map((w) => {
     const s = sc.get(w.id) || {};
     return `<tr data-act="open" data-id="${esc(w.id)}"><td>${fmtDayNum(w.startMs)}</td><td>${esc(titleOf(w))}<span>${esc(intentName(w) || kindById(kindOfWorkout(w)).name)}</span></td><td class="n">${Math.round((w.durationSec || 0) / 60)}</td><td class="n"><b>${needsOf(w.id) && s.fs == null ? needTag(needsOf(w.id)) : scoreHtml(s)}</b></td></tr>`;
   }).join('')}</tbody></table><div class="more"><span>Showing ${last.length} of ${P.sessions}</span><a href="#/history">All in History →</a></div>` : empty('Nothing in 28 days', 'Rest. Part of the work.'))}`;
@@ -169,7 +142,7 @@ function muscleSec() {
   const from = stats.dayStart(Date.now()) - 6 * DAY;
   const sup = Math.round(state.workouts.filter((w) => w.startMs >= from).reduce((a, w) => a + ((w.durationSec || 0) / 60) * workSplit(w).share, 0));
   const used = M.FAMILIES.map((f, i) => [f, i]).filter(([, i]) => W.rows.some((r) => r.fam[i] > 0));
-  return sec(8, 'Muscles · last 7 days', 'What it worked.', any ? `Every sport added up, in hard-set credits.${W.weeks >= 3 ? ' The upright line is your usual week.' : ' Your usual week appears after three weeks.'} Tap one to see where it came from.` : '',
+  return sec(5, 'Muscles · last 7 days', 'What it worked.', any ? `Every sport added up, in hard-set credits.${W.weeks >= 3 ? ' The upright line is your usual week.' : ' Your usual week appears after three weeks.'} Tap one to see where it came from.` : '',
     any ? `<div class="card"><div class="mkey">${used.map(([f, i]) => `<span><i style="background:var(--f${i})"></i>${f}</span>`).join('')}</div>
       ${W.rows.map((r) => `<button type="button" class="mrow" data-act="muscle" data-id="${r.id}"><span>${r.name}</span><span class="mbar">${r.fam.map((v, i) => (v ? `<i style="width:${(v / W.max) * 100}%;background:var(--f${i})"></i>` : '')).join('')}${r.usual ? `<u style="left:${(r.usual / W.max) * 100}%"></u>` : ''}</span><span class="mw${r.up ? ' up' : ''}">${r.word || r.total.toFixed(1)}</span></button>`).join('')}
       ${W.unknown.length ? `<div class="btns" style="margin-top:10px">${W.unknown.slice(0, 4).map((n) => `<button type="button" class="btn" data-act="mus-set" data-name="${esc(n)}">What does ${esc(n)} work?</button>`).join('')}</div>` : ''}</div>
@@ -203,7 +176,7 @@ async function saveMuscles() {
 function hero(dates) {
   const h = new Date().getHours(), part = h < 5 ? 'evening' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
   const first = String(state.profile.name || state.user?.name || '').trim().split(/\s+/)[0];
-  return `<header class="hero"><div class="hero-art" aria-hidden="true"><img class="art" src="${getLook() === 'frontier' ? 'frontier-header.webp' : 'matterhorn.webp'}" alt=""></div>
+  return `<header class="hero"><div class="hero-art" aria-hidden="true"><img class="art" src="matterhorn.webp" alt=""></div>
     <div class="hero-t">${lab(`Current period · ${dates}`)}<h1 class="hd">Good ${part}${first ? `,<br>${esc(first)}` : ''}.</h1></div></header>`;
 }
 
@@ -430,7 +403,7 @@ function goalsView() {
   if (!gs.length) {
     return { ctx: '<b>No climbs</b>', html: `<h1 class="sr-only">Goals</h1><section class="sec" style="margin-top:12px">${lab('Goals', 1)}<h2 class="hd">Set a summit.</h2>
       <p class="sub">A time over a distance, a heavier lift or more reps. Every session is then placed on the way up, camp by camp.</p>
-      <div class="card" style="padding:0;overflow:hidden">${charts.mountain(0.12, ['', '', '', '', ''], '', ['', '', '', '', ''], getLook())}</div>
+      <div class="card" style="padding:0;overflow:hidden">${charts.mountain(0.12, ['', '', '', '', ''], '', ['', '', '', '', ''])}</div>
       <div class="btns"><button class="btn p" type="button" data-act="goal-new">${ic('plus', 16)}New goal</button></div></section>` };
   }
   const i = Math.min(state.goalIdx, gs.length - 1), g = gs[i], kind = G.goalKind(g);
@@ -462,7 +435,7 @@ function goalsView() {
   <div class="tabs" role="group" aria-label="Goals">${gs.map((x, k) => `<button type="button" data-act="goal-pick" data-idx="${k}" aria-pressed="${k === i}">${esc(x.name)}</button>`).join('')}<button type="button" data-act="goal-new">+ New</button></div>
   <div style="margin-top:16px">${lab(`${kindLine} · ${esc(when)}`, 1)}</div>
   <h2 class="hd">${esc(g.name)}.</h2>
-  ${charts.mountain(p, camps.map(esc), esc(gi.now), CAMP_SHORT, getLook())}
+  ${charts.mountain(p, camps.map(esc), esc(gi.now), CAMP_SHORT)}
   <div class="tiles">
     ${tile(2, 'Now', esc(gi.now), esc(gi.nowLabel))}
     ${tile(3, 'Progress', `${Math.round(p * 100)}%`, `${campName(p)} reached`)}
@@ -592,61 +565,6 @@ function goalSheet(existing) {
   });
 }
 
-// ------------------------------------------------------------ insights
-function insightsView() {
-  const sc = scores(), now = Date.now(), today = dayStart(now);
-  const ws = [...state.workouts].sort((a, b) => a.startMs - b.startMs);
-  if (ws.length < 5) return { ctx: 'Insights', html: `<h1 class="sr-only">Insights</h1><section class="sec" style="margin-top:12px">${lab('Insights', 1)}<h2 class="hd">Questions, answered.</h2>${empty('Not enough yet', 'Insights appear after a couple of weeks of sessions.')}</section>` };
-  const first = Math.max(dayStart(ws[0].startMs), today - 364 * DAY), days = stats.dayIndex(today, first) + 1;
-  const Q = (n, q, a, body) => `<section class="sec">${lab('Question', n)}<div class="qq">${q}</div><div class="ans">${a}</div>${body}</section>`;
-  const mini = (label, chart, note) => `<div class="card">${lab(label)}<div style="margin-top:8px">${chart}</div>${note ? `<p class="why" style="margin-top:8px">${note}</p>` : ''}</div>`;
-  const out = [];
-
-  // 1. tired?
-  const load = stats.dailyLoad(ws, sc, first, today), T3 = stats.tide(load), last = T3[T3.length - 1];
-  const rel = last[2] / Math.max(1, last[0]);
-  const a1 = rel < -0.25 ? '<b>Yes.</b> Fatigue is well above fitness.' : rel < -0.08 ? '<b>Yes</b>, a little.' : rel > 0.08 ? '<b>No.</b> You’re fresh.' : 'About even.';
-  const ratio = stats.acwr(load);
-  const hist = []; for (let w = 8; w >= 1; w--) hist.push(stats.acwr(load, load.length - 1 - w * 7));
-  const ratioNote = ratio == null ? '' : ratio < 0.8 ? 'Below the safe band: room to build.' : ratio <= 1.3 ? 'Inside the safe band.' : ratio <= 1.5 ? 'Above the safe band. Hold.' : 'Well above it. Rest is due.';
-  const tn = Math.min(120, T3.length);
-  out.push(Q(1, 'Am I tired?', a1, mini(`The tide · ${Math.round(tn / 30)} months`, charts.tideChart(T3.slice(-tn), today - (tn - 1) * DAY), `Form ${Math.round(last[2])}: fitness ${Math.round(last[0])}, fatigue ${Math.round(last[1])}. Load is effort × minutes.`)
-    + (ratio != null ? `<div style="height:12px"></div>${mini('Load check · this week against four', charts.guardChart(ratio, hist), `${ratio.toFixed(2)}. ${ratioNote}`)}` : '')));
-
-  // 2. better?
-  const pts = ws.filter((w) => sc.get(w.id)?.fs != null && w.startMs >= first).map((w) => [stats.dayIndex(w.startMs, first), sc.get(w.id).fs]);
-  const recentPts = pts.filter((p) => p[0] >= days - 84);
-  const o = stats.odds(recentPts);
-  if (o) {
-    const a2 = o.p >= 75 ? `Yes, probably. <b>${o.p}%</b>` : o.p <= 25 ? `Not lately. <b>${o.p}%</b>` : `Holding steady. <b>${o.p}%</b>`;
-    const kal = stats.trueForm(pts, days), k = kal[kal.length - 1];
-    out.push(Q(2, 'Am I getting better?', a2, mini('Odds of improving · 12 weeks', charts.oddsChart(o), `About ${signed(+o.b.toFixed(1))} Field points every four weeks, from ${o.n} scores.`)
-      + `<div style="height:12px"></div>${mini(`True form · ${Math.max(1, Math.round(days / 30.4))} months`, charts.trueFormChart(kal, pts, first), `${Math.round(k[0])}, give or take ${Math.round(2 * k[1])}. Each score nudges it; gaps make it less sure.`)}`));
-  }
-
-  // 3. spread?
-  const sp = stats.effectiveSports(ws.filter((w) => w.startMs >= today - 27 * DAY));
-  if (sp) out.push(Q(3, 'Am I spread well?', `Like <b>${sp.q1.toFixed(1)}</b> sport${sp.q1 >= 1.05 ? 's' : ''}.`, mini('Effective sports · 28 days', charts.effectiveChart(sp), `You did ${sp.q0}; ${esc(sp.ps[0][0].toLowerCase())} is ${Math.round(sp.ps[0][1] * 100)}% of the time.`)));
-
-  // 4. when?
-  const rh = stats.rhythm(ws.filter((w) => w.startMs >= today - 83 * DAY));
-  if (rh.length) {
-    const word = (h) => (h < 11 ? 'mornings' : h < 14 ? 'midday' : h < 17.5 ? 'afternoons' : 'evenings');
-    const byWord = rh.map((r) => `${r.kind.name} in the ${word(r.h)}`.replace('in the midday', 'at midday'));
-    const a4 = byWord.length === 1 ? `${byWord[0]}.` : `${byWord.slice(0, 2).join(', ')}.`;
-    out.push(Q(4, 'When do I train?', a4.replace(/(mornings|midday|afternoons|evenings)/, '<b>$1</b>'), mini('Rhythm clock · 12 weeks', `<div style="padding:0 6%">${charts.rhythmChart(rh)}</div>`, 'Each line points to the usual start time; longer means more regular.')));
-  }
-
-  // 5. chapter?
-  if (pts.length >= 16) {
-    const ch = stats.chapters(pts);
-    const roll = []; for (let d = 27; d < days; d += 3) { const win = pts.filter((p) => p[0] > d - 28 && p[0] <= d).map((p) => p[1]); if (win.length >= 3) roll.push([d, win.reduce((a, b) => a + b, 0) / win.length]); }
-    const c = ch[ch.length - 1];
-    out.push(Q(5, 'What chapter am I in?', `Chapter <b>${ch.length}</b>, at ${c.fs}.`, mini(`Chapters · ${Math.max(1, Math.round(days / 30.4))} months`, charts.chaptersChart(ch, roll, days, first), ch.length > 1 ? `Since ${esc(fmtShort(first + c.from * DAY))}. Before that, ${ch[ch.length - 2].fs}.` : 'One steady stretch so far: no clear shift in your scores.')));
-  }
-  return { html: `<h1 class="sr-only">Insights</h1>${out.join('')}`, ctx: `From <b>${ws.length}</b> sessions` };
-}
-
 // ------------------------------------------------------------ routine
 function routineView() {
   const n = state.templates.length;
@@ -674,9 +592,8 @@ function meView() {
     <div class="field"><label class="lb" for="pGoal">Sessions/wk</label><input id="pGoal" name="goalSessions" inputmode="numeric" value="${p.goalSessions ?? 6}"></div></div>
     <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save</button></div>
   </form></section>
-  <section class="sec">${lab('Look', 2)}<h2 class="hd sm">Theme.</h2>
-    <div class="card"><span class="lb">Look</span>${lookChips()}<span class="hint" style="display:block;margin:10px 0 0">${getLook() === 'frontier' ? 'Sand, copper and Martinique blue, with painted buttes and mesas.' : 'Cream paper, ink and one red, with the Matterhorn engraving.'}</span></div>
-    <div class="card" style="display:flex;align-items:center;gap:12px;margin-top:12px">${ic(getTheme() === 'night' ? 'moon' : 'sun', 20)}<span style="flex:1">${themeName()}<span class="hint" style="display:block;margin:0">${getLook() === 'frontier' ? 'Day is sand and copper; dusk is deep blue.' : 'Day is soft paper; night is dark slate.'}</span></span><button type="button" class="tg" role="switch" aria-checked="${getTheme() === 'night'}" aria-label="Night theme" data-act="theme"><i></i></button></div></section>
+  <section class="sec">${lab('Day and night', 2)}<h2 class="hd sm">Theme.</h2>
+    <div class="card" style="display:flex;align-items:center;gap:12px">${ic(getTheme() === 'night' ? 'moon' : 'sun', 20)}<span style="flex:1">${themeName()}<span class="hint" style="display:block;margin:0">Day is soft paper; night is dark slate.</span></span><button type="button" class="tg" role="switch" aria-checked="${getTheme() === 'night'}" aria-label="Night theme" data-act="theme"><i></i></button></div></section>
   ${garminCard()}
   <section class="sec">${lab('Data', 4)}<h2 class="hd sm">Your sessions.</h2>
   <div class="btns" style="margin-top:6px"><button class="btn" type="button" data-act="import">${ic('import', 16)}Import from Garmin</button>
@@ -1317,7 +1234,6 @@ function drawMenu() {
     <button type="button" class="item" data-act="import">${ic('import', 20)}Import from Garmin</button>
     <button type="button" class="item" data-act="score-info">${ic('info', 20)}How the score works</button>
     <hr>
-    <div class="item look-row" style="cursor:default">${ic('mtn', 20)}<span>Look</span>${lookChips()}</div>
     <div class="item" style="cursor:default">${ic(night ? 'moon' : 'sun', 20)}<span>${themeName()}</span><button type="button" class="tg" role="switch" aria-checked="${night}" aria-label="Night theme" data-act="theme"><i></i></button></div>
     <hr>
     <button type="button" class="item" data-act="sign-out">${ic('out', 20)}Sign out</button>
@@ -1354,7 +1270,7 @@ $('#sheet').addEventListener('change', async (e) => {
 });
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
-  if (el?.closest('#drawer') && el.dataset.act !== 'theme' && el.dataset.act !== 'look') setMenu(false);
+  if (el?.closest('#drawer') && el.dataset.act !== 'theme') setMenu(false);
   if (e.target.closest('#drawer a')) setMenu(false);
   if (!el || el.closest('#wForm') || el.closest('#tForm') || el.closest('#fForm') || el.closest('#live')) return;
   const { act, id } = el.dataset;
@@ -1379,8 +1295,6 @@ document.addEventListener('click', async (e) => {
     try { await store.unlinkGarmin(); toast('Unlinked. Sessions already imported stay.'); } catch (err) { console.error(err); toast("Couldn't unlink. Try again."); }
   }
   else if (act === 'theme') setTheme(getTheme() === 'night' ? 'day' : 'night');
-  else if (act === 'look') setLook(el.dataset.k);
-  else if (act === 'fin-list') finishSheet();
   else if (act === 'fin-open') { closeSheet(); finishOne(id); }
   else if (act === 'fin-accept') acceptGuesses();
   else if (act === 'score-info') scoreInfoSheet();
@@ -1442,14 +1356,14 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('hashchange', () => { setMenu(false); if (!$('#sheet').hidden) closeSheet(); render(); $('#view').focus({ preventScroll: true }); window.scrollTo(0, 0); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (e) => {
   let saved = null; try { saved = localStorage.getItem('ascent.theme'); } catch (err) { /* private mode */ }
-  if (!saved) { document.documentElement.dataset.theme = e.matches ? 'night' : 'day'; applyLook(); }
+  if (!saved) { document.documentElement.dataset.theme = e.matches ? 'night' : 'day'; applyTheme(); }
 });
 
 // ------------------------------------------------------------ boot
 function showWelcome() {
   $('#app').hidden = true;
   $('#welcome').hidden = false;
-  applyLook();
+  applyTheme();
   $('#welcomeMode').textContent = store.isDemo ? 'Demo mode' : VERSION;
   $('#signInLabel').textContent = store.isDemo ? 'Try the demo' : 'Sign in with Google';
 }

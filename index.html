@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="day" data-look="alps">
+<html lang="en" data-theme="day">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,12 +13,10 @@
 <script>
   // Set the theme before anything draws, so there's no flash of the wrong one.
   (function () {
-    var t = null, l = null; try { t = localStorage.getItem('ascent.theme'); l = localStorage.getItem('ascent.look'); } catch (e) {}
+    var t = null; try { t = localStorage.getItem('ascent.theme'); } catch (e) {}
     if (t !== 'day' && t !== 'night') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
-    if (l !== 'alps' && l !== 'frontier') l = 'alps';
     document.documentElement.dataset.theme = t;
-    document.documentElement.dataset.look = l;
-    document.querySelector('meta[name="theme-color"]').content = { alps: { day: '#EAE1C8', night: '#1C1D27' }, frontier: { day: '#ECD6B2', night: '#25284A' } }[l][t];
+    document.querySelector('meta[name="theme-color"]').content = { day: '#EAE1C8', night: '#1C1D27' }[t];
   })();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -62,7 +60,6 @@
     <a href="#/history" data-route="history" aria-label="History"><svg class="i" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M3 17c3-4 5-1 8-4s5-6 10-5"/><path d="M3 12c3-3 5-1 8-3s5-4 10-3"/><path d="M3 21h18"/></svg></a>
     <a href="#/start" data-route="start" class="go" aria-label="Start a session"><svg class="i" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
     <a href="#/goals" data-route="goals" aria-label="Goals"><svg class="i" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M6 21V3.5"/><path d="M6 4.5h11l-2.6 3.6L17 11.7H6"/></svg></a>
-    <a href="#/insights" data-route="insights" aria-label="Insights"><svg class="i" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.6 15.6 21 21"/><path d="M7 12.2l2.2-2.6 2 1.6 2.6-3.2"/></svg></a>
   </nav>
 </div>
 

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three simpler layouts</title>
+<meta name="claude:search" content="Three phone mock-ups of a simpler training log, side by side on cream paper with an engraved mountain. Tap the bar at the bottom of each phone to move between its pages, and tap a folded row to open it. Compares one short home page, a three-tab split, and a goal-first home.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#EAE1C8;--fg:#22243A;--mu:#57524A;--ac:#C8102E;--act:#B00E28;--surf:#F1E9D2;--line:rgba(34,36,58,.14);--hi:rgba(255,251,238,.95);--lo:rgba(140,118,80,.38);--blue:#23809E;--green:#5C7F49;--art:none;--mix:multiply}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line:rgba(233,226,204,.12);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--blue:#4FAFCD;--green:#86AD70;--art:invert(1);--mix:screen}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line:rgba(233,226,204,.12);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--blue:#4FAFCD;--green:#86AD70;--art:invert(1);--mix:screen}
+*{box-sizing:border-box;min-width:0}
+body{--raise:4px 4px 10px var(--lo),-4px -4px 10px var(--hi);--inset:inset 3px 3px 7px var(--lo),inset -3px -3px 7px var(--hi);margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:left}:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+header,main{max-width:1240px;margin:auto;padding:0 18px}header{padding-top:28px}
+h1{font:500 38px/1.05 Archivo;letter-spacing:-.04em;margin:0 0 8px}h2{font:600 23px/1.15 Archivo;letter-spacing:-.02em;margin:0 0 4px}
+p{margin:0;color:var(--mu);max-width:44em}
+main{padding-top:30px;padding-bottom:50px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:44px 34px}
+main>section{width:100%;max-width:400px;margin:auto;margin-top:0}
+.say{font-size:15px;margin-bottom:16px}@media(min-width:1070px){.say{min-height:88px}}
+.ph{position:relative;height:720px;border-radius:34px;box-shadow:var(--raise),0 0 0 1px var(--line);overflow:hidden;background:var(--bg)}
+.pg{height:100%;overflow-y:auto;padding:18px 16px 104px;scrollbar-width:none}.pg[hidden]{display:none}
+.pg h3{font:500 32px/1.05 Archivo;letter-spacing:-.045em;margin:0 0 12px}.pg h4{font:600 15px/1.3 Archivo;margin:22px 0 8px}
+.top{position:relative;height:172px;margin:0 -16px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent 100%);mask-image:linear-gradient(#000 65%,transparent 100%)}.top img{position:absolute;width:118%;left:0;top:-64px;filter:var(--art);opacity:.85;mix-blend-mode:var(--mix)}
+.top:first-child{margin-top:-18px}.top.big{height:310px}.top.big img{width:104%;left:-2%;top:-66px;opacity:1}.top i{position:absolute;width:13px;height:13px;margin:-6px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 4px var(--bg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.t{padding:13px 15px;border-radius:16px;background:var(--surf);box-shadow:var(--raise);font-size:13px;line-height:1.35;color:var(--mu)}.t b{display:block;font:600 34px/1.1 Archivo;letter-spacing:-.04em;color:var(--fg)}
+.r{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.25}.r span{flex:1}.r small{display:block;font-size:13px;color:var(--mu)}.r b{font-size:17px}
+details{margin-top:12px;border-radius:16px;background:var(--surf);box-shadow:var(--raise);padding:0 15px}summary{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 0;list-style:none;cursor:pointer;line-height:1.25;font-weight:600}summary::-webkit-details-marker{display:none}summary span{flex:1}summary small{display:block;font-size:13px;font-weight:400;color:var(--mu)}summary::after{content:"";width:9px;height:9px;margin:-5px 4px 0 0;border:solid var(--mu);border-width:0 2px 2px 0;transform:rotate(45deg)}[open] summary::after{transform:rotate(225deg);margin-top:5px}details>div{padding:2px 0 14px}
+.b{display:grid;grid-template-columns:84px 1fr 42px;gap:10px;align-items:center;min-height:30px;font-size:14px}.b div{display:flex;height:12px;border-radius:5px;box-shadow:var(--inset)}.b i{background:var(--fg)}.b i:first-child{border-radius:5px 0 0 5px}.b .r1{background:var(--ac)}.b .r2{background:var(--blue)}.b em{font-style:normal;color:var(--mu);text-align:right;font-size:13px}
+.go{display:flex;align-items:center;justify-content:center;min-height:50px;width:100%;margin-top:12px;border-radius:14px;background:var(--ac);color:#fff;font-weight:600}
+nav{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-around;align-items:center;padding:6px;border-radius:99px;background:var(--surf);box-shadow:var(--raise)}
+nav button{flex:1;min-height:46px;border-radius:99px;text-align:center;font-size:14px;color:var(--mu)}nav [aria-pressed=true]{color:var(--fg);font-weight:600;background:var(--bg);box-shadow:var(--inset)}nav .plus{flex:none;width:52px;height:52px;margin:0 5px;background:var(--ac);color:#fff;font-size:27px;line-height:1}
+.note{margin-top:16px;font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>Three simpler layouts</h1><p>Your cuts are already out of all three. Tap the bar at the bottom of a phone to switch pages, and tap a folded row to open it. Sample numbers.</p></header>
+<main id="m"></main>
+<script>
+{
+const art=(big,dot)=>`<div class="top${big?' big':''}"><img src="../matterhorn.webp" alt="Engraving of a mountain">${dot||''}</div>`;
+const tiles=`<div class="two"><div class="t"><b>103</b>Field index, 100 is your normal</div><div class="t"><b>23</b>sessions in 28 days, 25 hours</div></div>`;
+const S=[['Pool swim','Tue · Aerobic',117],['Upper','Mon · Max strength',92],['Long run','Sat · Long',96],['Lower','Thu · Max strength',103],['6 × 200 m','Wed · Sprint',107],['Easy run','Mon · Aerobic',101],['Upper','Sun · Hypertrophy',104]];
+const list=n=>S.slice(0,n).map(([a,b,c])=>`<div class="r"><span>${a}<small>${b}</small></span><b>${c}</b></div>`).join('');
+const bar=(n,parts,e)=>`<div class="b"><span>${n}</span><div>${parts.map(([w,c])=>`<i class="${c||''}" style="width:${w}%"></i>`).join('')}</div><em>${e}</em></div>`;
+const mix=bar('Endurance',[[46]],'46%')+bar('Technique',[[28]],'28%')+bar('Strength',[[26]],'26%');
+const mus=bar('Glutes',[[74],[17,'r1']],'8.7')+bar('Shoulders',[[52],[14,'r2']],'6.4')+bar('Quads',[[42],[12,'r1']],'5.3')+bar('Chest',[[42],[7,'r2']],'4.8')+bar('Lats',[[31],[16,'r2']],'4.6');
+const fold=(t,s,b,o)=>`<details${o?' open':''}><summary><span>${t}<small>${s}</small></span></summary><div>${b}</div></details>`;
+const history=`<h3>History.</h3>${list(7)}`;
+const start=`<h3>Start.</h3>${[['Upper','Lift · 60 min'],['Lower','Lift · 60 min'],['6 × 200 m','Sprint · 30 min'],['Long run','Run · 50 min'],['Pool swim','Swim · 40 min']].map(([a,b])=>`<div class="r"><span>${a}<small>${b}</small></span><b>→</b></div>`).join('')}<h4>Or start fresh</h4><p>Any sport, live or logged after.</p>`;
+const goal=(h)=>`${h}<div class="two"><div class="t"><b>365 lb</b>Deadlift, best now</div><div class="t"><b>385 lb</b>next camp, summit is 405</div></div>`;
+const goals=`<h3>Deadlift 405.</h3>${goal(art(1,'<i style="left:31%;top:49%"></i>'))}${fold('What training suggests','About 385 to 395 lb today','<p>From your heaviest sets in the last 8 weeks.</p>')}${fold('What moved you','Lower, Thursday: 355 × 6',list(2))}`;
+const O=[
+ ['One short page','Everything lives on Home, but the detail is folded. Each closed row still tells you the answer in one line. Least change from what you know.',
+  {Home:art()+tiles+`<h4>Last sessions</h4>${list(3)}`+fold('Training mix','Mostly endurance, 46%',mix)+fold('Muscles','Glutes led, lower back above usual',mus)+fold('Your normal','You score 88 to 118 most days','<p>The bell curve opens here.</p>'),History:history,'+':start,Goals:goals}],
+ ['Train, Progress, History','Each tab answers one question: what do I do, how is it going, what did I do. It opens on your workouts, so starting one takes a tap.',
+  {Train:`<h3>Train.</h3><div class="t"><b style="font-size:26px">Lower</b>Last done Thursday, scored 103<button class="go">Start Lower</button></div><h4>Your workouts</h4>${['Upper','6 × 200 m','Long run','Pool swim'].map(x=>`<div class="r"><span>${x}</span><b>→</b></div>`).join('')}<h4>Or start fresh</h4><p>Any sport, live or logged after.</p>`,
+   Progress:`<h3>Progress.</h3>${tiles}<h4>Goal: deadlift 405</h4>${goal(art(0,'<i style="left:36%;top:62%"></i>'))}<h4>Training mix</h4>${mix}<h4>Muscles, last 7 days</h4>${mus}`,History:history}],
+ ['Goal first','Home is the mountain and the climb you’re on. Scores sit underneath it, and the training mix and muscles move to their own Body tab.',
+  {Climb:`<h3>Deadlift 405.</h3>${goal(art(1,'<i style="left:31%;top:49%"></i>'))}<h4>This month</h4>${tiles}<h4>Last sessions</h4>${list(3)}`,'+':start,Body:`<h3>Body.</h3><h4>Muscles, last 7 days</h4>${mus}<h4>Training mix, 28 days</h4>${mix}`,History:history}]];
+const m=document.getElementById('m');
+m.innerHTML=O.map(([t,s,p],i)=>`<section><h2>${'ABC'[i]}. ${t}</h2><p class="say">${s}</p><div class="ph">${Object.entries(p).map(([k,h],j)=>`<div class="pg" data-p="${k}"${j?' hidden':''}>${h}</div>`).join('')}<nav aria-label="Option ${'ABC'[i]} pages">${Object.keys(p).map((k,j)=>`<button data-to="${k}" aria-pressed="${!j}"${k==='+'?' class="plus" aria-label="Start a session"':''}>${k}</button>`).join('')}</nav></div></section>`).join('');
+m.addEventListener('click',e=>{const b=e.target.closest('[data-to]');if(!b)return;const ph=b.closest('.ph');ph.querySelectorAll('.pg').forEach(x=>x.hidden=x.dataset.p!==b.dataset.to);ph.querySelectorAll('[data-to]').forEach(x=>{if(!x.classList.contains('plus'))x.setAttribute('aria-pressed',x===b)})});
+}
+</script>
+</body>
+</html>
