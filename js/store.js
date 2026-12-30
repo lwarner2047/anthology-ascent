@@ -29,7 +29,11 @@ export const saveWorkout = (w) => backend.saveWorkout(w);
 export const saveMany = (list) => backend.saveMany(list);
 export const deleteWorkout = (id) => backend.deleteWorkout(id);
 export const deleteSamples = () => backend.deleteSamples?.();
-export const getProfile = () => backend.getProfile();
+// Calls back with the profile, and again when it changes. The first call can take a while on a new phone.
+export const watchProfile = (cb, onErr) => (backend.watchProfile ? backend.watchProfile(cb, onErr) : (backend.getProfile().then(cb, onErr), () => {}));
+// onSync(true) while something saved here hasn't reached the server; onFail(e) if the server refuses it later.
+let syncCb = () => {}, failCb = () => {};
+export function watchSync(onSync, onFail) { syncCb = onSync; failCb = onFail; }
 export const saveProfile = (p) => backend.saveProfile(p);
 export const watchGoals = (cb, onErr) => backend.watchGoals(cb, onErr);
 export const saveGoal = (g) => backend.saveGoal(g);
@@ -75,30 +79,66 @@ function cleanWorkout(w) {
 }
 
 // ---------------------------------------------------------------- Firebase
+// Nothing here may wait on the signal. A weak one doesn't fail, it just never answers, so what's already on
+// the phone is shown first and saves count once they're stored here; Firestore sends them when it can.
+const KNOWN = 'ascent.signedIn'; // someone was signed in here last time
+const flag = (on) => { try { if (on) localStorage.setItem(KNOWN, '1'); else localStorage.removeItem(KNOWN); } catch (e) { /* private mode */ } };
+const flagged = () => { try { return !!localStorage.getItem(KNOWN); } catch (e) { return false; } };
+const START_WAIT = 2500, SAVE_WAIT = 900;
+
+// While starting, sign-in checks the account with Google and waits up to a minute for the answer. Given up on
+// sooner, it reads that as "no network" and keeps you signed in; the check happens again on the next request.
+function impatientSignIn() {
+  const real = window.fetch;
+  window.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : input?.url || '';
+    if (!/identitytoolkit|securetoken/.test(url)) return real.call(window, input, init);
+    return Promise.race([real.call(window, input, init), new Promise((_, no) => setTimeout(() => no(new TypeError('No answer yet')), START_WAIT))]);
+  };
+  return () => { window.fetch = real; };
+}
+
 async function firebaseBackend() {
   const [{ initializeApp }, authMod, fsMod] = await Promise.all([
     import(SDK + 'firebase-app.js'),
     import(SDK + 'firebase-auth.js'),
     import(SDK + 'firebase-firestore.js'),
   ]);
-  const { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut: fbSignOut } = authMod;
+  const { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut: fbSignOut } = authMod;
   const {
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager, writeBatch,
-    doc, getDoc, setDoc, collection, addDoc, deleteDoc, query, orderBy, onSnapshot,
+    doc, setDoc, collection, deleteDoc, query, orderBy, onSnapshot, waitForPendingWrites,
   } = fsMod;
 
   const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
+  // The sign-in window's helper page is only loaded when there's someone to sign in: loading it is slow.
+  const known = flagged();
+  const auth = known ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] }) : getAuth(app);
   // Offline cache: workouts load instantly and you can log with no signal.
   const db = initializeFirestore(app, {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   });
-  let uid = null;
+  let uid = null, waiting = 0;
+  const tell = () => syncCb(waiting > 0);
+  // Resolves when the server has it, or soon after it's safely stored here. A refusal that comes later is reported.
+  const sent = (p) => {
+    let late = false; waiting++;
+    const done = p.then(() => { waiting--; if (late) tell(); }, (e) => { waiting--; tell(); if (!late) throw e; console.error(e); failCb(e); });
+    return Promise.race([done, new Promise((ok) => setTimeout(() => { late = true; if (waiting > 0) tell(); ok(); }, SAVE_WAIT))]);
+  };
+  const put = async (col, id, data) => {
+    const ref = id ? doc(db, 'users', uid, col, id) : doc(collection(db, 'users', uid, col));
+    await sent(setDoc(ref, data, id ? { merge: true } : {})); return ref.id;
+  };
 
   return {
     watchUser(cb) {
+      const patient = known ? impatientSignIn() : () => {};
       onAuthStateChanged(auth, (u) => {
-        uid = u ? u.uid : null;
+        patient();
+        uid = u ? u.uid : null; flag(!!u);
+        if (!u && known) { location.reload(); return; } // signed out: start again with the sign-in helper
+        if (u) sent(waitForPendingWrites(db)).catch(() => {}); // anything still to send from last time
         cb(u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null);
       });
     },
@@ -122,12 +162,10 @@ async function firebaseBackend() {
     async saveWorkout(w) {
       const data = { ...cleanWorkout(w), updatedMs: Date.now() };
       if (w.id) {
-        await setDoc(doc(db, 'users', uid, 'workouts', w.id), data, { merge: true });
-        return w.id;
+        return put('workouts', w.id, data);
       }
       data.createdMs = Date.now();
-      const ref = await addDoc(collection(db, 'users', uid, 'workouts'), data);
-      return ref.id;
+      return put('workouts', null, data);
     },
     async saveMany(list) {
       const now = Date.now();
@@ -136,42 +174,41 @@ async function firebaseBackend() {
         for (const w of list.slice(i, i + 400)) {
           batch.set(doc(collection(db, 'users', uid, 'workouts')), { ...cleanWorkout(w), createdMs: now, updatedMs: now });
         }
-        await batch.commit();
+        await sent(batch.commit());
       }
     },
-    deleteWorkout: (id) => deleteDoc(doc(db, 'users', uid, 'workouts', id)),
+    deleteWorkout: (id) => sent(deleteDoc(doc(db, 'users', uid, 'workouts', id))),
     watchGoals(cb, onErr) {
       const q = query(collection(db, 'users', uid, 'goals'), orderBy('createdMs', 'asc'));
       return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr);
     },
     async saveGoal(g) {
       const data = { ...cleanGoal(g), updatedMs: Date.now() };
-      if (g.id) { await setDoc(doc(db, 'users', uid, 'goals', g.id), data, { merge: true }); return g.id; }
+      if (g.id) return put('goals', g.id, data);
       data.createdMs = Date.now();
-      return (await addDoc(collection(db, 'users', uid, 'goals'), data)).id;
+      return put('goals', null, data);
     },
-    deleteGoal: (id) => deleteDoc(doc(db, 'users', uid, 'goals', id)),
+    deleteGoal: (id) => sent(deleteDoc(doc(db, 'users', uid, 'goals', id))),
     watchTemplates(cb, onErr) {
       const q = query(collection(db, 'users', uid, 'templates'), orderBy('createdMs', 'asc'));
       return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr);
     },
     async saveTemplate(t) {
       const data = { ...cleanTemplate(t), updatedMs: Date.now() };
-      if (t.id) { await setDoc(doc(db, 'users', uid, 'templates', t.id), data, { merge: true }); return t.id; }
+      if (t.id) return put('templates', t.id, data);
       data.createdMs = Date.now();
-      return (await addDoc(collection(db, 'users', uid, 'templates'), data)).id;
+      return put('templates', null, data);
     },
-    deleteTemplate: (id) => deleteDoc(doc(db, 'users', uid, 'templates', id)),
-    async getProfile() {
-      const snap = await getDoc(doc(db, 'users', uid));
-      return snap.exists() ? snap.data() : {};
+    deleteTemplate: (id) => sent(deleteDoc(doc(db, 'users', uid, 'templates', id))),
+    watchProfile(cb, onErr) {
+      return onSnapshot(doc(db, 'users', uid), (snap) => cb(snap.exists() ? snap.data() : {}), onErr);
     },
-    saveProfile: (p) => setDoc(doc(db, 'users', uid), p, { merge: true }),
+    saveProfile: (p) => sent(setDoc(doc(db, 'users', uid), p, { merge: true })),
     watchGarmin(cb, onErr) {
       return onSnapshot(doc(db, 'users', uid, 'private', 'garmin'), (snap) => cb(snap.exists() ? snap.data() : null), onErr);
     },
-    saveGarmin: (p) => setDoc(doc(db, 'users', uid, 'private', 'garmin'), { ...p, updatedMs: Date.now() }, { merge: true }),
-    unlinkGarmin: () => deleteDoc(doc(db, 'users', uid, 'private', 'garmin')),
+    saveGarmin: (p) => sent(setDoc(doc(db, 'users', uid, 'private', 'garmin'), { ...p, updatedMs: Date.now() }, { merge: true })),
+    unlinkGarmin: () => sent(deleteDoc(doc(db, 'users', uid, 'private', 'garmin'))),
   };
 }
 

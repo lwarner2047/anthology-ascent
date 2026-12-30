@@ -28,7 +28,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v3.2';
+const VERSION = 'v3.3';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -105,7 +105,8 @@ function render() {
     console.error(e);
     out = { html: `<section class="sec" style="margin-top:12px">${empty('This page hit a snag', 'Something in your data tripped it up. Your sessions are safe; try again after the next update.')}</section>` };
   }
-  $('#ctx').innerHTML = out.ctx || '';
+  $('#ctx').innerHTML = state.unsynced ? 'Saved here, <b>not synced</b>' : out.ctx || '';
+  state.ctx = out.ctx || '';
   view.innerHTML = out.html;
   if (r === 'history' && state.sweet) sweetTo(...state.sweet.top);
   const noRud = r === 'start';
@@ -1153,7 +1154,7 @@ function importSheet(link = '') {
       if ($('#impClear')?.checked) await store.deleteSamples();
       if (state.impJson) matchNow(state.impJson); // sessions may have arrived since the count was shown
       if (state.imp.length) await store.saveMany(state.imp);
-      for (const w of state.impFill) await store.saveWorkout(w);
+      await Promise.all(state.impFill.map((w) => store.saveWorkout(w)));
       const n = state.imp.length + state.impFill.length;
       closeSheet(); location.hash = '#/home';
       // straight to what the import left to finish
@@ -1533,15 +1534,36 @@ const fontsReady = Promise.race([document.fonts?.ready || Promise.resolve(), new
 let resumed = false, ready = false; // ready: signed in, with your sessions loaded
 catchJournal();
 
+store.watchSync((on) => {
+  if (state.unsynced === on) return; state.unsynced = on;
+  $('#ctx').innerHTML = on ? 'Saved here, <b>not synced</b>' : state.ctx || '';
+}, () => toast("A save was refused. Check it in History."));
+
+// Only the very first open needs the network. If that's slow, say so instead of showing a blank page.
+let started = false;
+const slow = (msg) => { if (started) return; let el = $('#slow'); if (!el) { document.body.insertAdjacentHTML('beforeend', '<div id="slow" class="slow" role="status"><p></p><button type="button" class="btn p">Try again</button></div>'); el = $('#slow'); $('button', el).onclick = () => location.reload(); } $('p', el).textContent = msg; };
+setTimeout(() => slow('Still connecting. The signal looks weak.'), 6000);
+
 store.init(async (user) => {
-  state.unsub?.(); state.goalUnsub?.(); state.tplUnsub?.(); state.garminUnsub?.();
-  state.unsub = state.goalUnsub = state.tplUnsub = state.garminUnsub = null; state.garmin = null;
+  started = true; $('#slow')?.remove();
+  state.unsub?.(); state.goalUnsub?.(); state.tplUnsub?.(); state.garminUnsub?.(); state.profileUnsub?.();
+  state.unsub = state.goalUnsub = state.tplUnsub = state.garminUnsub = state.profileUnsub = null; state.garmin = null;
   state.user = user; ready = false;
   invalidate();
   if (!user) { state.workouts = []; state.goals = []; state.templates = []; state.profile = {}; await fontsReady; return showWelcome(); }
-  try { state.profile = await store.getProfile(); } catch (e) { console.error(e); state.profile = {}; }
+  // The copy on this phone comes at once. On a new phone, wait a moment for the server, then start without it.
+  await new Promise((go) => {
+    const t = setTimeout(go, 2500); let last = null;
+    state.profileUnsub = store.watchProfile((p) => {
+      const now = JSON.stringify(p); if (now === last) return; last = now;
+      const changed = JSON.stringify({ ...state.profile, ...p }) !== JSON.stringify(state.profile);
+      state.profile = { ...p }; if (!state.profile.name && user.name) state.profile.name = user.name;
+      setUnits(state.profile); clearTimeout(t); go();
+      if (changed && ready) { invalidate(); refresh(); }
+    }, (e) => { console.error(e); clearTimeout(t); go(); });
+  });
+  if (state.user !== user) return;
   if (!state.profile.name && user.name) state.profile.name = user.name;
-  setUnits(state.profile);
   $('#welcome').hidden = true; $('#app').hidden = false;
   if (!location.hash) history.replaceState(null, '', '#/home');
   render();
@@ -1564,7 +1586,8 @@ store.init(async (user) => {
   );
 }).catch((e) => {
   console.error(e);
-  document.body.insertAdjacentHTML('beforeend', '<p style="padding:24px">Anthology Ascent couldn\'t start. Check your connection and reload.</p>');
+  if (started) toast('Something went wrong. Reload to try again.');
+  else { slow("Couldn't connect. It will try again when the signal is back."); window.addEventListener('online', () => location.reload(), { once: true }); }
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
