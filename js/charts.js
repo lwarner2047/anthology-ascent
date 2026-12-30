@@ -196,9 +196,36 @@ export function normalMini(all, v) {
   return svg(W, H, s, v == null ? 'Your normal' : `This session, ${v}, against your normal`);
 }
 
-// A small line of one lift's or distance's sessions: [[ms, value]]. The dot is the latest.
-export function spark(pts) {
-  const W = 84, H = 28, x0 = pts[0][0], xs = pts[pts.length - 1][0] - x0 || 1, v = pts.map((p) => p[1]), lo = Math.min(...v), hi = Math.max(...v);
-  const at = pts.map(([x, y]) => [3 + ((x - x0) / xs) * (W - 8), H - 4 - ((y - lo) / (hi - lo || 1)) * (H - 8)]), [ex, ey] = at[at.length - 1];
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline points="${at.map((p) => p.map(f1).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="${f1(ex)}" cy="${f1(ey)}" r="2.4" fill="var(--ac)"/></svg>`;
+// ---------------------------------------------------------------- Body: the two maps
+// Front and back seen from above, height = sets. Where each muscle's hills sit: [x, y, size].
+const HILLS = {
+  ch: [[62, 62, 19], [106, 62, 19]], sh: [[34, 40, 14], [134, 40, 14]], tr: [[20, 92, 13], [148, 92, 13]], co: [[84, 108, 20]], hf: [[64, 146, 13], [104, 146, 13]], qu: [[60, 196, 21], [108, 196, 21]],
+  ub: [[64, 40, 18], [104, 40, 18]], la: [[56, 78, 16], [112, 78, 16]], bi: [[20, 66, 11], [148, 66, 11]], fo: [[18, 112, 12], [150, 112, 12]], lb: [[84, 108, 13]], gl: [[66, 142, 19], [102, 142, 19]], ha: [[60, 184, 17], [108, 184, 17]], ca: [[60, 226, 14], [108, 226, 14]],
+};
+const LABEL_X = { tr: 30, bi: 24, fo: 30 };
+// ids: the muscles on this side. val: { id: sets }. max: the most any muscle got, on either side, so both maps share a scale.
+export function bodyMap(ids, names, val, max, side) {
+  const W = 168, H = 250, st = 2, NX = W / st + 1, NY = H / st + 1, Z = new Float64Array(NX * NY), top = ids.reduce((a, k) => (val[k] > val[a] ? k : a), ids[0]);
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    let z = 0.018 * Math.sin(i * 0.35 + j * 0.17) + 0.014 * Math.cos(j * 0.28 - i * 0.2); // a little unevenness, so flat ground isn't blank
+    for (const k of ids) for (const [x, y, r] of HILLS[k]) z += (val[k] / max) * Math.exp(-(((i * st - x) / r) ** 2) - ((j * st - y) / (r * 1.15)) ** 2);
+    Z[j * NX + i] = z;
+  }
+  let s = '';
+  for (let q = 1; q <= 15; q++) { const d = contourPath(Z, NX, NY, q * 0.075, st, st, 0, 0); if (d) s += `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${q % 5 ? 0.6 : 1.3}" opacity="${q < 2 ? 0.45 : 0.9}"/>`; }
+  s += `<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" fill="none" stroke="currentColor" stroke-width=".8"/>`;
+  s += ids.map((k) => T(LABEL_X[k] || 84, HILLS[k][0][1] + (k === top && val[k] > 0 ? 15 : 3), names[k], { a: 'middle', c: 'tb', halo: 1 })).join('');
+  if (val[top] > 0) { const [x, y] = HILLS[top][0]; s += `<path d="M${x - 4} ${y + 3}l4 -7l4 7z" fill="currentColor" stroke="var(--pa)" stroke-width=".7"/>`; }
+  return svg(W, H, s, `${side} of the body from above. ${val[top] > 0 ? `Most sets went to ${names[top].toLowerCase()}` : 'No sets yet'}`);
+}
+
+// One lift over time against where it started: [[ms, value]], was = the starting level.
+// x0..x1 and lo..hi (as value ÷ was) are shared by every lift on the page. The red dot is the best.
+export function growLine(pts, was, x0, x1, lo, hi, say) {
+  const W = 150, H = 74, X = (t) => 8 + ((t - x0) / (x1 - x0 || 1)) * (W - 16), Y = (v) => H - 8 - ((clamp(v / was, lo, hi) - lo) / (hi - lo)) * (H - 16), b = Math.max(...pts.map((p) => p[1]));
+  let s = L(4, Y(was), W - 4, Y(was), 'stroke="var(--line)" stroke-width="1"');
+  s += `<path d="M${pts.map(([t, v]) => `${f1(X(t))} ${f1(Y(v))}`).join('L')}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>`;
+  s += pts.map(([t, v]) => `<circle cx="${f1(X(t))}" cy="${f1(Y(v))}" r="${v === b ? 3.6 : 2}" fill="${v === b ? 'var(--ac)' : 'currentColor'}"/>`).join('');
+  s += pts.map((p) => `<circle data-r="${say(p)}" cx="${f1(X(p[0]))}" cy="${f1(Y(p[1]))}" r="11" fill="transparent"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart">${s}</svg>`;
 }

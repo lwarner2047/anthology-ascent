@@ -16,7 +16,7 @@ import { goalKind, goalSport, related, fits, effortDist, fmtT } from './goals.js
 
 const DAY = 86400000, WEEKS = 8, PAIR_DAYS = 21, MIN_PAIRS = 3;
 const ALIAS = { squat: 'back squat', 'barbell back squat': 'back squat', 'barbell squat': 'back squat', rdl: 'romanian deadlift', ohp: 'overhead press', 'military press': 'overhead press', bench: 'bench press', 'barbell bench press': 'bench press', 'conventional deadlift': 'deadlift', 'incline bench': 'incline bench press', pullup: 'pull-up', 'pull up': 'pull-up', chinup: 'chin-up', 'chin up': 'chin-up', 'push up': 'push-up', pushup: 'push-up' };
-const key = (s) => { const n = String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/(pull|chin|push)([- ]?)ups$/, '$1$2up'); return ALIAS[n] || n; };
+export const liftKey = (s) => { const n = String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/(pull|chin|push)([- ]?)ups$/, '$1$2up'); return ALIAS[n] || n; };
 
 // Lifts that train the same thing. The number is a typical max next to the others in its row;
 // null means it varies too much between people and machines, so only your own ratio is used.
@@ -47,7 +47,7 @@ function bests(workouts, name, range) {
   const out = [];
   for (const w of workouts) {
     let best = null;
-    for (const e of w.exercises || []) if (key(e.name) === name) for (const s of e.sets || []) {
+    for (const e of w.exercises || []) if (liftKey(e.name) === name) for (const s of e.sets || []) {
       const r = isMain(s) ? range(s) : null;
       if (r && (!best || mid(r) > mid(best.r))) best = { w, r, s, name: e.name.trim() };
     }
@@ -68,7 +68,7 @@ function ownRatio(goal, other) {
 }
 
 function fromSets(g, workouts, from, now) {
-  const lift = goalKind(g) === 'lift', range = lift ? singleRange : repsRange, k = key(g.exercise);
+  const lift = goalKind(g) === 'lift', range = lift ? singleRange : repsRange, k = liftKey(g.exercise);
   const half = workouts.filter((w) => w.startMs > now - 182 * DAY && w.startMs <= now);
   const recent = (l) => l.filter((x) => x.w.startMs >= from);
   const mine = bests(half, k, range), rows = [];

@@ -4,7 +4,8 @@ import { SPORTS, CORE, sportById, MODES } from './sports.js';
 import { scoreAll, MIN_N, ALIKE_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
 import { fmtRace, parseRace } from './climb.js';
 import * as G from './goals.js';
-import { estimate, estimatedProgress } from './estimate.js';
+import { estimate, estimatedProgress, singleRange, liftKey } from './estimate.js';
+import { LEVELS, strengthOf, levelText, recordsOf, liftsBody } from './strength.js';
 import { garminToWorkouts } from './garmin.js';
 import { KINDS, kindById, intentionsFor, intentionOf, kindOfWorkout, kindOfTemplate } from './routine.js';
 import * as stats from './stats.js';
@@ -12,7 +13,7 @@ import * as charts from './charts.js';
 import { ic, sportIcon } from './icons.js';
 import { createLive } from './live.js';
 import { pickerHtml, allNames, defaultGroup } from './exercises.js';
-import { typeBtn, typeMenu, typeField, setLabels, fillSets, isMain, typeName, grip, sortable, moveItem, workSplit } from './sets.js';
+import { typeBtn, typeMenu, typeField, setLabels, fillSets, isMain, typeName, grip, sortable, moveItem } from './sets.js';
 import * as R from './reps.js';
 import * as X from './measure.js';
 import { testOf } from './scale.js';
@@ -27,7 +28,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v3.1';
+const VERSION = 'v3.2';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -138,63 +139,109 @@ function homeView() {
 }
 
 // ------------------------------------------------------------ body
-// What each muscle gets in an average week, and whether you're getting stronger.
-const bodyData = () => ({ W: M.muscleMonth(state.workouts, state.profile.muscles), grow: M.growthOf(state.workouts, scores(), state.profile.muscles) });
+// Six charts of the same training: where it went, how strong it made you, and how that changed.
 const pctTxt = (v) => (Math.abs(v) < 0.75 ? 'Level' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`);
 const growVal = (x, v) => (x.kind === 'lift' ? fmtW(v) : x.kind === 'reps' ? `${Math.round(v)} reps` : x.kind === 'rep' ? R.fmtRep(x.m / v) : x.group?.endsWith(':kg') ? 'load × ' + (x.kind === 'time' ? 'time' : 'distance') : X.byOf({ by: x.kind }) ? X.fmtVal(v, x.kind) : '');
 const growName = (x) => (x.kind === 'rep' ? `${x.name} ${R.repDist(x.m)}` : x.name);
-const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
-const low1 = (s) => s.toLowerCase(), cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const low1 = (s) => s.toLowerCase();
 
-// The reading: a few plain sentences, each from the numbers below it.
-function bodyReading({ W, grow }) {
-  const by = Object.fromEntries(W.rows.map((r) => [r.id, r])), avg = (ids) => ids.reduce((a, k) => a + by[k].total, 0) / ids.length, out = [];
-  const names = (l) => cap1(andList(l.map((r) => low1(r.name))));
-  const well = W.rows.filter((r) => r.total >= M.WELL), low = W.rows.filter((r) => r.total < M.SOME).reverse();
-  out.push(['Best trained', well.length ? `${names(well.slice(0, 3))}${well.length > 3 ? `, and ${well.length - 3} more` : ''}.` : `${W.rows[0].name}, though nothing reaches ${M.WELL} credits a week yet.`]);
-  out.push(['Needs more', low.length ? `${names(low.slice(0, 3))}, under ${M.SOME} credits a week.` : `Nothing is low. ${W.rows[W.rows.length - 1].name} gets the least.`]);
-  const pair = (a, b, x, y) => { if (Math.max(x, y) < 1) return null; const q = x / Math.max(0.1, y); return q > 1.5 ? `${a} gets ${q > 9 ? 'far more' : `${q.toFixed(1)}×`} the work of ${low1(b)}` : q < 0.67 ? `${b} gets ${q < 0.11 ? 'far more' : `${(1 / q).toFixed(1)}×`} the work of ${low1(a)}` : `${a} and ${low1(b)} are even`; };
-  const bal = [pair('Pushing', 'Pulling', avg(['ch', 'sh', 'tr']), avg(['la', 'ub', 'bi'])), pair('Quads', 'Hamstrings', by.qu.total, by.ha.total)].filter(Boolean).map((t) => t.replace('far more the work of', 'far more work than'));
-  if (bal.length) out.push(['Balance', `${bal.join('. ')}.`]);
-  if (grow.length) {
-    const up = grow.filter((x) => x.pct >= 0.75), down = grow.filter((x) => x.pct <= -0.75).reverse();
-    out.push(['Growing', up.length ? `${up.slice(0, 2).map((x) => `${esc(growName(x))} ${pctTxt(x.pct)}`).join(', ')}.` : 'Nothing has clearly moved yet.']);
-    if (down.length) out.push(['Slipping', `${down.slice(0, 2).map((x) => `${esc(growName(x))} ${pctTxt(x.pct)}`).join(', ')}.`]);
-    const stuck = well.filter((r) => { const g = M.muscleGrowth(r.id, grow); return g != null && g < 0.75; });
-    if (stuck.length) out.push(['Worked, not growing', `${names(stuck.slice(0, 3))}. Plenty of sets, so look at weight, effort or rest instead.`]);
-  }
-  return out;
+const nSets = (v) => { const n = Math.round(v); return v > 0 && n < 1 ? 'under 1 set' : `${n} set${n === 1 ? '' : 's'}`; };
+const RANGES = [[84, '12 weeks'], [365, '12 months']];
+const YEAR_BINS = [[30, 100, '30+'], [15, 68, '15 to 30'], [5, 40, '5 to 15'], [0.001, 17, 'under 5']];
+const tapLine = (t) => `<div class="ro" aria-live="polite">${t}</div>`;
+const bodyWho = () => (['men', 'women'].includes(state.profile.standards) ? state.profile.standards : null);
+const whoOptions = (v) => `<option value="" ${v ? '' : 'selected'}>Choose</option><option value="men" ${v === 'men' ? 'selected' : ''}>Men’s</option><option value="women" ${v === 'women' ? 'selected' : ''}>Women’s</option>`;
+const kgField = (kg) => (kg > 0 ? +kgTo(kg).toFixed(1) : '');
+
+function strengthHtml(days) {
+  const kg = state.profile.bodyKg, who = bodyWho(), list = strengthOf(state.workouts, kg, who, days);
+  const recs = recordsOf(state.workouts, kg, state.profile.muscles, days);
+  const rows = (l) => l.map((x) => `<tr data-act="open" data-id="${esc(x.w.id)}"><td>${esc(x.name)}<span>${fmtShort(x.w.startMs)}</span></td><td class="n"><b>${esc(X.shownSet(x.s, x.by))}</b></td></tr>`).join('');
+  const all = [['Front', rows(recs.front)], ['Back', rows(recs.back)], ['Speed', recs.speed.map((x) => `<tr data-act="open" data-id="${esc(x.w.id)}"><td>${esc(sportById(x.sport).name)} ${R.repDist(x.m)}<span>${fmtShort(x.w.startMs)}</span></td><td class="n"><b>${R.fmtRep(x.sec)}</b></td></tr>`).join('')]].filter(([, h]) => h);
+  const records = all.length ? `<details class="more-d"><summary>All your records</summary>${all.map(([t, h]) => `<div class="lb">${t}</div><table class="tb"><tbody>${h}</tbody></table>`).join('')}</details>` : '';
+  if (!(kg > 0) || !who) return `<div class="card"><form class="form" id="bwForm"><p style="margin:0">Add your bodyweight to see how your best lifts compare.</p>
+    <div class="grid2"><div class="field"><label class="lb" for="bwKg">Bodyweight (${wUnit()})</label><input id="bwKg" name="body" inputmode="decimal" value="${kgField(kg)}"></div><div class="field"><label class="lb" for="bwWho">Compare with</label><select id="bwWho" name="who">${whoOptions(who)}</select></div></div>
+    <div class="btns" style="margin-top:0"><button class="btn p" type="submit">Save</button></div></form>${records}</div>`;
+  if (!list.length) return `<div class="card"><p class="why" style="margin:0">Log a bench press, overhead press, back squat, deadlift or chin-up and it appears here.</p>${records}</div>`;
+  const line = (x) => { const p = 2 + (x.at / 4) * 96; return `<div class="lift"><div class="lt"><b>${x.name}</b><b>${x.added ? `${x.single < 0 ? '−' : '+'}${fmtW(Math.abs(x.single))}` : `${x.ratio.toFixed(2)}×`}</b></div><div class="lev"><em style="width:${p.toFixed(1)}%"></em>${LEVELS.map((_, i) => `<u style="left:${2 + i * 24}%"></u>`).join('')}<b style="left:${p.toFixed(1)}%"></b></div><div class="ls">${levelText(x)}<br>${esc(X.shownSet(x.s))} on ${fmtShort(x.w.startMs)}</div></div>`; };
+  const side = (id, t) => { const l = list.filter((x) => x.side === id); return l.length ? `<div class="lb ink" style="margin-top:14px">${t}</div>${l.map(line).join('')}` : ''; };
+  return `<div class="card"><div class="levs">${LEVELS.map((n, i) => `<span style="left:${2 + i * 24}%">${n}</span>`).join('')}</div>${side('front', 'Front')}${side('back', 'Back')}${records}</div>
+    <p class="why">At ${fmtW(kg)}, ${who}’s levels. × is an estimated single divided by your bodyweight.${list.some((x) => x.added) ? ' Chin-ups show the weight you could add for one rep; their levels aren’t adjusted for bodyweight.' : ''} Published tables differ, so take the levels as a rough guide.</p>`;
+}
+
+function yearHtml(Y) {
+  const mon = Y.months.map((m) => new Date(m).toLocaleDateString(undefined, { month: 'short' })), bin = (v) => YEAR_BINS.find((b) => v >= b[0]);
+  const ink = (b) => `background:color-mix(in srgb, var(--fg) ${b[1]}%, transparent)`, sums = mon.map((_, i) => Object.values(Y.at).reduce((a, l) => a + l[i], 0)), top = sums.indexOf(Math.max(...sums));
+  const row = (k) => `<span>${M.MUSCLES[k]}</span>${Y.at[k].map((v, i) => { const b = bin(v); return `<i data-r="${M.MUSCLES[k]}, ${mon[i]}: ${v ? nSets(v) : 'none'}"${b ? ` style="${ink(b)}"` : ' class="z"'}></i>`; }).join('')}`;
+  const tr = (k) => `<tr><td>${M.MUSCLES[k]}</td>${Y.at[k].map((v) => `<td>${v ? (v < 1 ? '<1' : Math.round(v)) : '–'}</td>`).join('')}</tr>`;
+  return `<div class="card"><div class="heat" aria-hidden="true"><span></span>${mon.map((m) => `<span class="m">${m[0]}</span>`).join('')}<span class="g">Front</span>${M.FRONT.map(row).join('')}<span class="g">Back</span>${M.BACK.map(row).join('')}</div>
+    <div class="mkey" style="margin:12px 0 0"><span><i class="z"></i>none</span>${[...YEAR_BINS].reverse().map((b) => `<span><i style="${ink(b)}"></i>${b[2]}</span>`).join('')}</div>
+    ${tapLine(`${new Date(Y.months[top]).toLocaleDateString(undefined, { month: 'long' })} was your biggest month.`)}
+    <details class="more-d"><summary>See the numbers</summary><div class="wide"><table><thead><tr><th></th>${mon.map((m) => `<th>${m}</th>`).join('')}</tr></thead><tbody>${[...M.FRONT, ...M.BACK].map(tr).join('')}</tbody></table></div></details></div>`;
+}
+
+// Lifts where you're lifting yourself count your bodyweight, so adding a little weight isn't a big jump.
+function growList() {
+  const kg = state.profile.bodyKg;
+  return M.growthOf(state.workouts, scores(), state.profile.muscles).map((x) => {
+    if (x.kind !== 'lift' || !liftsBody(x.name) || !(kg > 0)) return x;
+    const by = new Map();
+    for (const w of state.workouts) for (const e of w.exercises || []) if (liftKey(e.name) === liftKey(x.name)) for (const s of e.sets || []) { const r = isMain(s) && s.kg > 0 && singleRange({ ...s, kg: kg + s.kg }); if (r) by.set(w.startMs, Math.max(by.get(w.startMs) || 0, (r[0] + r[1]) / 2)); }
+    const pts = x.pts.filter((p) => by.has(p[0])).map((p) => [p[0], by.get(p[0])]);
+    return pts.length < 4 ? null : { ...x, pts, body: kg, ...M.change(pts) };
+  }).filter((x) => x && x.kind !== 'steady').sort((a, b) => (b.kind === 'lift') - (a.kind === 'lift') || b.pts.length - a.pts.length || b.pct - a.pct);
+}
+const growShown = (x, v) => (x.body ? `+${fmtW(v - x.body)}` : growVal(x, v));
+function growHtml() {
+  const all = growList(); if (!all.length) return empty('Not enough yet', 'Do the same lift, or the same rep distance, on four days and its line appears here.');
+  const q = all.flatMap((x) => x.pts.map((p) => p[1] / x.was)), lo = Math.max(0.6, Math.min(0.95, ...q)), hi = Math.min(1.5, Math.max(1.1, ...q)), weighted = all.filter((x) => x.kind === 'lift'), first = (weighted.length >= 2 ? weighted : all).slice(0, 6), more = all.filter((x) => !first.includes(x));
+  const group = (l) => { const t = l.flatMap((x) => x.pts.map((p) => p[0])), x0 = Math.min(...t), x1 = Math.max(...t); return [`<div class="grows">${l.map((x) => `<div><b>${esc(growName(x))}</b><span>${growShown(x, x.was)} → ${growShown(x, x.is)}</span><em>${pctTxt(x.pct)}</em>${charts.growLine(x.pts, x.was, x0, x1, lo, hi, ([ms, v]) => esc(`${growName(x)}, ${fmtShort(ms)}: ${growShown(x, v)}`))}</div>`).join('')}</div>`, `${fmtShort(x0)} to ${fmtShort(x1)}`]; };
+  const [html, when] = group(first), rest = more.length ? group(more) : null;
+  return `<div class="card">${html}${tapLine(`${when}. The red dot is your best day.`)}${rest ? `<details class="more-d"><summary>${more.length} more</summary>${rest[0]}<p class="hint">${rest[1]}</p></details>` : ''}</div>`;
 }
 
 function bodyView() {
-  const B = bodyData(), { W, grow } = B, any = W.rows.some((r) => r.total > 0.05);
-  if (!any) return { ctx: 'Body', html: `<h1 class="sr-only">Body</h1><section class="sec" style="margin-top:12px">${lab('Body', 1)}<h2 class="hd">Where you stand.</h2>${empty('Nothing in 28 days', 'Log a session and its muscles show up here.')}</section>` };
-  const lifts = grow.filter((x) => ['lift', 'reps', 'time', 'dist'].includes(x.kind)).map((x) => x.pct).sort((a, b) => a - b);
-  const strength = lifts.length ? (lifts[(lifts.length - 1) >> 1] + lifts[lifts.length >> 1]) / 2 : null;
-  const used = M.FAMILIES.map((f, i) => [f, i]).filter(([, i]) => W.rows.some((r) => r.fam[i] > 0));
-  const from = stats.dayStart(Date.now()) - 27 * DAY;
-  const sup = Math.round(state.workouts.filter((w) => w.startMs >= from).reduce((a, w) => a + ((w.durationSec || 0) / 60) * workSplit(w).share, 0) / 4);
-  const html = `<h1 class="sr-only">Body</h1>
-  <section class="sec" style="margin-top:12px">${lab('The reading · last 28 days', 1)}<h2 class="hd">Where you stand.</h2>
-    <div class="tiles">${tile(2, 'Well trained', `${W.rows.filter((r) => r.total >= M.WELL).length}<small> of ${W.rows.length}</small>`, `muscles at ${M.WELL}+ credits a week`)}${tile(3, 'Strength', strength == null ? '–' : pctTxt(strength), strength == null ? 'needs a lift logged 6 times' : `middle change across ${lifts.length} exercise${lifts.length === 1 ? '' : 's'}`)}</div>
-    <dl class="read">${bodyReading(B).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
-  ${sec(4, 'Every muscle · average week', 'What gets trained.', `Every sport added up, in hard-set credits. The thin lines mark ${M.SOME} and ${M.WELL} a week: some work, and well trained. Tap a muscle for its sources.`,
-    `<div class="card"><div class="mkey">${used.map(([f, i]) => `<span><i style="background:var(--f${i})"></i>${f}</span>`).join('')}</div>
-      ${W.rows.map((r) => { const g = M.muscleGrowth(r.id, grow); return `<button type="button" class="mrow" data-act="muscle" data-id="${r.id}"><span>${r.name}</span><span class="mbar">${r.fam.map((v, i) => (v ? `<i style="width:${(v / W.max) * 100}%;background:var(--f${i})"></i>` : '')).join('')}${[M.SOME, M.WELL].map((v) => `<u style="left:${(v / W.max) * 100}%"></u>`).join('')}</span><span class="mw${r === W.rows[W.rows.length - 1] && r.total < M.SOME ? ' up' : ''}">${r.word}${g == null ? '' : `<small>${g >= 0.75 ? `Stronger ${pctTxt(g)}` : g <= -0.75 ? `Weaker ${pctTxt(g)}` : 'Level'}</small>`}</span></button>`; }).join('')}
+  const days = state.bodyDays || 365, span = RANGES.find((r) => r[0] === days)[1], W = M.muscleSpan(state.workouts, state.profile.muscles, days), Y = M.muscleYear(state.workouts, state.profile.muscles);
+  const by = Object.fromEntries(W.rows.map((r) => [r.id, r.total])), sum = (l) => l.reduce((a, k) => a + by[k], 0), F = sum(M.FRONT), B = sum(M.BACK), max = W.rows[0].total;
+  const seg = `<div class="seg rng" role="group" aria-label="How far back">${RANGES.map(([d, n]) => `<button type="button" data-act="body-days" data-d="${d}" aria-pressed="${d === days}">${n}</button>`).join('')}</div>`;
+  const ctx = `Last <b>${span}</b>`, head = `<h1 class="sr-only">Body</h1><section class="sec" style="margin-top:12px">${lab(`Front and back · ${span}`, 1)}<h2 class="hd">Where the work went.</h2>${seg}`;
+  if (!(F + B > 0.05)) return { ctx, html: `${head}${empty(`Nothing in ${span}`, days === 84 ? 'Try 12 months, or log a session.' : 'Log a session and its muscles show up here.')}</section>` };
+  const fp = Math.round((F / (F + B)) * 100), low = W.rows.slice(-2).reverse(), used = M.FAMILIES.map((f, i) => [f, i]).filter(([, i]) => W.rows.some((r) => r.fam[i] > 0));
+  const gap = M.PAIRS.filter(([a]) => a).map(([a, b]) => ({ a, b, d: Math.abs(by[a] - by[b]) })).sort((x, y) => y.d - x.d)[0], pairSay = (a, b) => `${a ? `${M.MUSCLES[a]} ${nSets(by[a])}, ${low1(M.MUSCLES[b])} ${nSets(by[b])}` : `${M.MUSCLES[b]} ${nSets(by[b])}`}`;
+  const html = `${head}
+    <div class="card"><div class="maps"><div>${charts.bodyMap(M.FRONT, M.MUSCLES, by, max, 'Front')}<span>Front <b>${fp}%</b></span></div><div>${charts.bodyMap(M.BACK, M.MUSCLES, by, max, 'Back')}<span>Back <b>${100 - fp}%</b></span></div></div></div>
+    <p class="why">Seen from above: higher ground is more sets. ${W.rows[0].name} and ${low1(W.rows[1].name)} got the most, ${low1(low[0].name)} and ${low1(low[1].name)} the least.</p></section>
+  ${sec(2, `Best sets · ${span}`, 'How strong that made you.', '', strengthHtml(days))}
+  ${sec(3, `Balance · ${span}`, 'Front against back.', 'Each muscle beside its opposite. Tap a row for its sets.', `<div class="card">${M.PAIRS.map(([a, b]) => `<div class="pair" data-r="${pairSay(a, b)}"><span>${a ? M.MUSCLES[a] : ''}</span><i>${a ? `<u style="width:${(by[a] / max) * 100}%"></u>` : ''}</i><i><u style="width:${(by[b] / max) * 100}%"></u></i><span>${M.MUSCLES[b]}</span></div>`).join('')}${tapLine(`Biggest gap: ${low1(pairSay(gap.a, gap.b))}.`)}</div>`)}
+  ${sec(4, `Sources · ${span}`, 'What built each muscle.', 'Lifting and every sport added up, in sets. Tap a muscle for its sources.', `<div class="card"><div class="mkey">${used.map(([f, i]) => `<span><i style="background:var(--f${i})"></i>${f}</span>`).join('')}</div>
+      ${W.rows.map((r) => `<button type="button" class="mrow" data-act="muscle" data-id="${r.id}"><span>${r.name}</span><span class="mbar">${r.fam.map((v, i) => (v ? `<i style="width:${(v / max) * 100}%;background:var(--f${i})"></i>` : '')).join('')}</span><span class="mw">${Math.round(r.total)}</span></button>`).join('')}
       ${W.unknown.length ? `<div class="btns" style="margin-top:10px">${W.unknown.slice(0, 4).map((n) => `<button type="button" class="btn" data-act="mus-set" data-name="${esc(n)}">What does ${esc(n)} work?</button>`).join('')}</div>` : ''}</div>
-      <p class="why">The marks come from lifting research on muscle growth. Credits from running, swimming and sport are estimates.${sup ? ` You also did about ${sup} min a week of supporting work, which never changes a score.` : ''}</p>`)}
-  ${sec(5, 'Up to six months', 'How you’ve grown.', grow.length ? 'Your first three sessions of each against your latest three.' : '', grow.length ? `<table class="tb grow"><tbody>${grow.map((x) => `<tr><td>${esc(growName(x))}<span>${x.kind === 'steady' ? 'pace for your effort' : `${growVal(x, x.was)} → ${growVal(x, x.is)}`}</span></td><td>${charts.spark(x.pts)}</td><td class="n"><b>${pctTxt(x.pct)}</b></td></tr>`).join('')}</tbody></table><div class="hint">Lifts use the single your best set points to; reps use your fastest.</div>`
-    : empty('Not enough yet', 'Do the same lift, or the same rep distance, six times and its line appears here.'))}`;
-  return { html, ctx: 'Last <b>28 days</b>' };
+      <p class="why">A hard set gives its main muscles 1 and helpers ½. Sets from running, swimming, cycling and sport are estimates.</p>`)}
+  ${sec(5, 'Month by month · 12 months', 'Through the year.', 'Darker is more sets that month. Tap a square to read it.', yearHtml(Y))}
+  ${sec(6, 'Same lift over time · 12 months', 'Getting stronger.', 'Your first sessions of each against your latest. Every line shares one scale.', growHtml())}`;
+  return { html, ctx };
+}
+// Tap or hover any mark with a reading, and the line under its chart says it.
+function readMark(e) {
+  const t = e.target.closest?.('[data-r]'), out = t?.closest('.card')?.querySelector('.ro'); if (!out) return;
+  t.closest('.card').querySelectorAll('.on').forEach((x) => x.classList.remove('on')); t.classList.add('on'); out.textContent = t.dataset.r;
+}
+document.addEventListener('click', readMark); document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') readMark(e); });
+async function saveBody(form) {
+  const v = numOr(form.body.value), who = form.who.value;
+  if (!(v > 0) || !who) { toast(v > 0 ? 'Choose which levels to compare with' : 'Enter your bodyweight'); return; }
+  const patch = { bodyKg: toKg(v), standards: who };
+  try { await store.saveProfile(patch); state.profile = { ...state.profile, ...patch }; toast('Saved'); render(); }
+  catch (e) { console.error(e); toast("Couldn't save. Try again."); }
 }
 function muscleSheet(id) {
-  const { W, grow } = bodyData(), r = W.rows.find((x) => x.id === id); if (!r) return;
-  const st = grow.filter((x) => x.muscles.includes(id)), top = r.from[0]?.v || 1;
-  openSheet(`<div class="sheet-top"><span class="lb ink">Muscles · average week</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
-  <h2>${r.name}</h2><p class="why"><b>${r.total.toFixed(1)}</b> hard-set credits a week over the last 28 days${r.past != null ? `. It was ${r.past.toFixed(1)} before that` : ''}${r.sup > 0.05 ? `. ${r.sup.toFixed(1)} of it is supporting work` : ''}.</p>
+  const days = state.bodyDays || 365, r = M.muscleSpan(state.workouts, state.profile.muscles, days).rows.find((x) => x.id === id); if (!r) return;
+  const st = growList().filter((x) => x.muscles.includes(id)), top = r.from[0]?.v || 1, span = RANGES.find((x) => x[0] === days)[1];
+  openSheet(`<div class="sheet-top"><span class="lb ink">Muscles · ${span}</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+  <h2>${r.name}</h2><p class="why"><b>${nSets(r.total)}</b> over the last ${span}, about ${(r.total / (days / 7)).toFixed(1)} a week${r.sup > 0.5 ? `. ${nSets(r.sup)} of it is supporting work` : ''}.</p>
   ${r.from.map((x) => `<div class="msrc"><span>${esc(x.label)}${x.sup ? ' <span class="mu">supporting</span>' : ''}</span><b>${x.v.toFixed(1)}</b><i style="width:${Math.max(2, (x.v / top) * 100)}%;background:var(--f${x.fam})"></i></div>`).join('')}
-  <section class="sec" style="margin-top:20px">${lab('Strength · first three sessions to latest three')}${st.length ? `<div class="kv">${st.slice(0, 6).map((x) => `<div><span class="lb">${esc(growName(x))}</span>${pctTxt(x.pct)}</div>`).join('')}</div>` : '<p class="why">Not enough to say yet. It needs a lift or timed rep that mainly works this muscle, done six times.</p>'}</section>
-  <p class="why">A hard set gives its main muscles 1 and helpers ½. Credits outside lifting are estimates.</p>`, r.name);
+  <section class="sec" style="margin-top:20px">${lab('Strength · first sessions to latest')}${st.length ? `<div class="kv">${st.slice(0, 6).map((x) => `<div><span class="lb">${esc(growName(x))}</span>${pctTxt(x.pct)}</div>`).join('')}</div>` : '<p class="why">Not enough to say yet. It needs a lift or timed rep that mainly works this muscle, done on four days.</p>'}</section>
+  <p class="why">A hard set gives its main muscles 1 and helpers ½. Sets outside lifting are estimates.</p>`, r.name);
 }
 // Which muscles an exercise works, for a name the app doesn't know: tap once for main, twice for helper.
 function muscleSetSheet(name) {
@@ -650,6 +697,8 @@ function meView() {
     <div class="field"><label class="lb" for="pName">Name</label><input id="pName" name="name" value="${esc(p.name || '')}"></div>
     <div class="grid2"><div class="field"><label class="lb" for="pRest">Resting heart rate</label><input id="pRest" name="restHr" inputmode="numeric" value="${p.restHr ?? ''}" placeholder="60"><span class="hint">Used for endurance scores${p.restHr ? '' : ' (60 assumed)'}.</span></div>
     <div class="field"><label class="lb" for="pMax">Max heart rate</label><input id="pMax" name="maxHr" inputmode="numeric" value="${p.maxHr ?? ''}" placeholder="190"></div></div>
+    <div class="grid2"><div class="field"><label class="lb" for="pBody">Bodyweight (${wUnit()})</label><input id="pBody" name="body" inputmode="decimal" value="${kgField(p.bodyKg)}"></div>
+    <div class="field"><label class="lb" for="pWho">Strength levels</label><select id="pWho" name="who">${whoOptions(bodyWho())}</select></div></div>
     <div class="field"><label class="lb" for="pPeriod">How long your normal remembers</label><select id="pPeriod" name="periodWeeks">${[3, 6, 10, 12, 16].map((n) => `<option value="${n}" ${n === weeks ? 'selected' : ''}>${n} weeks${n === 12 ? ' (default)' : ''}</option>`).join('')}</select>
       <span class="hint">A session this old counts half as much as today’s. Changes apply from today on, so past scores stay as they were.</span></div>
     <div class="grid3"><div class="field"><label class="lb" for="pDist">Distance</label><select id="pDist" name="distUnit"><option value="km" ${distUnit() === 'km' ? 'selected' : ''}>km</option><option value="mi" ${distUnit() === 'mi' ? 'selected' : ''}>miles</option></select></div>
@@ -704,6 +753,7 @@ async function saveMe(form) {
   const patch = {
     name: form.name.value.trim(), restHr: numOr(form.restHr.value), maxHr: numOr(form.maxHr.value),
     distUnit: form.distUnit.value, weightUnit: form.weightUnit.value, goalSessions: numOr(form.goalSessions.value) || 6,
+    bodyKg: numOr(form.body.value) > 0 ? (form.body.value === String(kgField(p.bodyKg)) ? p.bodyKg : toKg(numOr(form.body.value))) : null, standards: form.who.value || null,
   };
   const weeks = Number(form.periodWeeks.value), old = Number(p.periodWeeks) || DEFAULT_PERIOD_WEEKS;
   if (weeks !== old) {
@@ -1423,6 +1473,7 @@ document.addEventListener('click', async (e) => {
   else if (act === 'more') { state.showMonths += 3; render(); }
   else if (act === 'goal-new') goalSheet();
   else if (act === 'goal-edit') goalSheet(state.goals.find((g) => g.id === id));
+  else if (act === 'body-days') { const y = window.scrollY; state.bodyDays = +el.dataset.d; render(); window.scrollTo(0, y); }
   else if (act === 'muscle') muscleSheet(id);
   else if (act === 'mus-set') { state.musSet = null; muscleSetSheet(el.dataset.name); }
   else if (act === 'mus-tog') { const m = state.musSet.map, k = el.dataset.k; if (m[k] === 1) m[k] = 0.5; else if (m[k]) m[k] = 0; else m[k] = 1; muscleSetSheet(state.musSet.name); }
@@ -1449,7 +1500,7 @@ document.addEventListener('click', async (e) => {
   else if (act === 'reset-demo') { await store.resetDemo(); toast('Demo reset'); }
   else if (act === 'sign-out') store.signOut();
 });
-document.addEventListener('submit', (e) => { if (e.target.id === 'meForm') { e.preventDefault(); saveMe(e.target); } });
+document.addEventListener('submit', (e) => { if (e.target.id === 'meForm') { e.preventDefault(); saveMe(e.target); } else if (e.target.id === 'bwForm') { e.preventDefault(); saveBody(e.target); } });
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
