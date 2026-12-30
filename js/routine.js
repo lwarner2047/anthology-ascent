@@ -1,8 +1,8 @@
 // ROUTINE: premade workouts placed on a repeating week, and how the week went.
 //
 // A workout template has a sport, an intention and its targets (sets, reps, rep times, distance).
-// The intention says which of the four kinds of training it is: Endurance, Strength, Technique or
-// Accessory. Logging from a template fills the log, so you only change what was different. A session
+// The intention says which of the three kinds of training it is: Endurance, Strength or Technique.
+// Logging from a template fills the log, so you only change what was different. A session
 // logged or imported on a planned day ticks that day's workout: first by the template it was logged
 // from, otherwise by sport.
 
@@ -14,7 +14,6 @@ export const KINDS = [
   { id: 'endurance', name: 'Endurance', icon: 'run' },
   { id: 'strength', name: 'Strength', icon: 'lift' },
   { id: 'technique', name: 'Technique', icon: 'ball' },
-  { id: 'accessory', name: 'Accessory', icon: 'leaf' },
 ];
 export const kindById = (id) => KINDS.find((k) => k.id === id) || KINDS[0];
 
@@ -30,7 +29,7 @@ const MIDDLE = I('middle', 'Middle-distance repeats', 'endurance', 'speed');
 const SPEED = I('speed', 'Speed', 'strength', 'speed');
 const RACE = I('race', 'Race / time trial', 'endurance', 'speed');
 const LIFT = [I('max', 'Max strength', 'strength'), I('hypertrophy', 'Hypertrophy', 'strength'), I('power', 'Power', 'strength'),
-  I('technique', 'Technique / deload', 'technique'), I('mobility', 'Mobility and core', 'accessory')];
+  I('technique', 'Technique / deload', 'technique'), I('mobility', 'Mobility and core', 'strength')];
 const SPORT = [I('match', 'Match', 'technique'), I('practice', 'Practice', 'technique')];
 
 const BY_SPORT = {
@@ -58,24 +57,16 @@ export function kindOfWorkout(w) {
 }
 export const kindOfTemplate = (t) => kindOfWorkout(t);
 
-// Share of a lift's sets that were accessories (0–1).
-function accShare(exercises) {
-  let all = 0, acc = 0;
-  for (const e of exercises || []) { const n = (e.sets || []).length; all += n; if (e.acc) acc += n; }
-  return all ? acc / all : 0;
-}
-
-// Minutes of a session by kind. Accessory sets inside a lift move their share of the time to Accessory.
+// Minutes of a session by kind. Accessories count as part of the lift; what's supporting
+// work is added up separately (workSplit in sets.js).
 export function mixOf(w, minutes = (w.durationSec || 0) / 60) {
-  const out = { endurance: 0, strength: 0, technique: 0, accessory: 0 };
+  const out = { endurance: 0, strength: 0, technique: 0 };
   const k = kindOfWorkout(w);
-  const a = k === 'accessory' ? 1 : accShare(w.exercises);
   // Lifts and reps are split by the effort scale: the anaerobic share is Strength, the aerobic share
   // Endurance. Steady cardio is all Endurance.
-  const rest = minutes * (1 - a), cardio = sportById(w.sport).kind === 'cardio';
+  const cardio = sportById(w.sport).kind === 'cardio';
   const share = (k === 'strength' || k === 'endurance') && !w.recovery && !(cardio && testOf(w) === 'steady') ? shareOf(w) : null;
-  if (share == null) out[k] += rest;
-  else { out.strength += rest * (1 - share); out.endurance += rest * share; }
-  out.accessory += minutes * a;
+  if (share == null) out[k] += minutes;
+  else { out.strength += minutes * (1 - share); out.endurance += minutes * share; }
   return out;
 }

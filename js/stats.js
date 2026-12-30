@@ -26,18 +26,18 @@ export function period(workouts, scores, templates, now = Date.now()) {
   const minutes = sum(list.map((w) => (w.durationSec || 0) / 60));
 
   // training mix: minutes by kind, as a share of all minutes
-  const mix = { endurance: 0, strength: 0, technique: 0, accessory: 0 };
-  const ticks = { endurance: [], strength: [], technique: [], accessory: [] };
+  const mix = { endurance: 0, strength: 0, technique: 0 };
+  const ticks = { endurance: [], strength: [], technique: [] };
   for (const w of list) { const m = mixOf(w); for (const k in mix) if (m[k] > 0) { mix[k] += m[k]; ticks[k].push(m[k]); } }
   const pct = Object.fromEntries(KINDS.map((k) => [k.id, minutes ? (mix[k.id] / minutes) * 100 : 0]));
 
-  // average Field score by kind (accessory is never scored)
+  // average Field score by kind
   const byKind = {};
   for (const w of list) {
     const v = fsOf(w);
     if (v == null) continue;
     const m = mixOf(w, 1);
-    const k = Object.keys(m).filter((x) => x !== 'accessory').sort((a, b) => m[b] - m[a])[0];
+    const k = Object.keys(m).sort((a, b) => m[b] - m[a])[0];
     (byKind[k] ||= []).push(v);
   }
   const kindAvg = Object.fromEntries(Object.entries(byKind).map(([k, a]) => [k, Math.round(mean(a))]));

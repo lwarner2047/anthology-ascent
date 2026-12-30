@@ -173,7 +173,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 | `js/muscles.js` | Muscle credits across sports |
 | `js/workings.js` | How a score was worked out, and what moved it |
 | `js/climb.js` | VDOT, training paces, race-time predictions |
-| `js/routine.js` | Intentions and the four kinds of training |
+| `js/routine.js` | Intentions and the three kinds of training |
 | `js/garmin.js` | Garmin Activities CSV reader |
 | `js/sports.js` | Sports, their kinds and outcome types, mode tags |
 | `js/store.js` | Data: Firebase, or demo mode in localStorage |

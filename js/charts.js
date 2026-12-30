@@ -74,10 +74,10 @@ export function loopChart(loop, index, labelDay) {
 }
 
 // ---------------------------------------------------------------- Training mix
-// Four spokes. The thick line is each kind's share of the time; the ticks along it are the sessions
+// Three spokes. The thick line is each kind's share of the time; the ticks along it are the sessions
 // that make it up; the dashed shape is the plan from your routine.
 export function mixChart(pct, plan, ticks, minutes, kinds) {
-  const S = 300, c = S / 2, R = (p) => Math.sqrt(Math.max(0, p) / 70) * (c - 44), ang = (k) => ((-90 + k * 90) * Math.PI) / 180;
+  const S = 300, c = S / 2, R = (p) => Math.sqrt(Math.max(0, p) / 70) * (c - 44), ang = (k) => ((-90 + k * 120) * Math.PI) / 180;
   const pt = (k, v) => [c + Math.cos(ang(k)) * R(v), c + Math.sin(ang(k)) * R(v)];
   let s = '';
   [10, 25, 50].forEach((v) => { const d = R(v) * 0.7071; s += `<circle cx="${c}" cy="${c}" r="${f1(R(v))}" fill="none" stroke="currentColor" stroke-width=".4" opacity=".35"/>` + T(c + d + 2, c - d - 2, `${v}%`, { halo: 1 }); });
@@ -90,8 +90,8 @@ export function mixChart(pct, plan, ticks, minutes, kinds) {
     (ticks[k.id] || []).forEach((m) => { acc += (m / minutes) * 100; const [px, py] = pt(i, acc), nx = -Math.sin(a) * 2.8, ny = Math.cos(a) * 2.8; s += L(px - nx, py - ny, px + nx, py + ny, 'stroke="currentColor" stroke-width=".6" opacity=".7"'); });
     const [ex, ey] = pt(i, pct[k.id]);
     s += L(c, c, ex, ey, 'stroke="currentColor" stroke-width="2"') + `<rect x="${f1(ex - 2.4)}" y="${f1(ey - 2.4)}" width="4.8" height="4.8" fill="currentColor"/>`;
-    const Lr = c - 20, lx = c + Math.cos(a) * Lr + (i === 1 ? 12 : i === 3 ? -12 : 0), ly = c + Math.sin(a) * Lr + (i === 0 ? -6 : i === 2 ? 6 : 0);
-    const an = i === 1 ? 'end' : i === 3 ? 'start' : 'middle';
+    const Lr = c - 20, lx = c + Math.cos(a) * Lr + (i === 1 ? 14 : i === 2 ? -14 : 0), ly = c + Math.sin(a) * Lr + (i === 0 ? -6 : 16);
+    const an = i === 1 ? 'end' : i === 2 ? 'start' : 'middle';
     s += T(lx, ly - 2, k.name, { a: an, c: 'tb' }) + T(lx, ly + 9, `${Math.round(pct[k.id])}%${plan ? ` · plan ${Math.round(plan[k.id])}` : ''}`, { a: an });
   });
   s += `<circle cx="${c}" cy="${c}" r="2.2" fill="currentColor"/>`;
