@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effort scale previews</title>
+<meta name="claude:search" content="Three working previews of a workout logging screen with a sliding scale from anaerobic to aerobic, on cream paper with raised and pressed surfaces. Pick a sample workout, change sets, reps and times, and watch the scale and the Field score respond. Below, the score is worked out step by step with the same numbers.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#EAE1C8;--fg:#22243A;--mu:#57524A;--ac:#C8102E;--act:#B00E28;--surf:#F1E9D2;--line2:rgba(34,36,58,.13);--hi:rgba(255,251,238,.95);--lo:rgba(140,118,80,.38);--pf:#22243A;--pfg:#F1E9D2;--tint:rgba(200,16,46,.10);--edge:rgba(200,16,46,.30);--fill:rgba(200,16,46,.20)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line2:rgba(233,226,204,.11);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--pf:#E9E2CC;--pfg:#1D1E29;--tint:rgba(232,50,80,.15);--edge:rgba(242,120,138,.35);--fill:rgba(232,50,80,.32)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line2:rgba(233,226,204,.11);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--pf:#E9E2CC;--pfg:#1D1E29;--tint:rgba(232,50,80,.15);--edge:rgba(242,120,138,.35);--fill:rgba(232,50,80,.32)}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+body{--raise:4px 4px 10px var(--lo),-4px -4px 10px var(--hi);--inset:inset 3px 3px 7px var(--lo),inset -3px -3px 7px var(--hi);margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+header,main,.how{max-width:1240px;margin:auto;padding:0 18px}header{padding-top:28px}
+h1{font:500 38px/1.05 Archivo,sans-serif;letter-spacing:-.04em;margin:0 0 8px}h2{font:600 22px/1.15 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 4px}h3{font:600 17px/1.25 Archivo,sans-serif;margin:0 0 4px}
+p{margin:0;color:var(--mu);max-width:44em}
+#pick{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 8px}#pick button{min-height:44px;padding:0 16px;border-radius:99px;background:var(--surf);box-shadow:var(--raise);font-size:15px}#pick [aria-pressed=true]{background:var(--pf);color:var(--pfg);box-shadow:none}
+main{padding-top:24px;padding-bottom:44px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:44px}
+main>section{width:100%;max-width:440px;margin:0 auto}
+.why{font-size:15px;margin-bottom:14px}@media(min-width:1080px){.why{min-height:66px}}
+.scr{border-top:1px solid var(--line2);padding-top:16px}.scr h4{font:500 30px/1.05 Archivo,sans-serif;letter-spacing:-.04em;margin:0 0 12px}
+.sc{margin:0 0 14px}.sc .bar{position:relative;height:12px;border-radius:99px;box-shadow:var(--inset)}.sc .bar i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--fill)}
+.sc .bar b{position:absolute;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 3px var(--bg);transition:left .25s}.sc .ends{display:flex;justify-content:space-between;font-size:14px;color:var(--mu);margin-top:9px}.sc .ends b{color:var(--fg)}
+.row{display:flex;align-items:center;gap:12px;min-height:54px;padding:5px 8px;border-radius:14px;font-size:18px;font-variant-numeric:tabular-nums}.row .v{flex:1;min-height:44px;text-align:left;padding:0}.row small{font-size:14px;color:var(--mu)}.warm .v{color:var(--mu)}
+.on{display:block;padding:10px;margin:8px 0;background:var(--tint);box-shadow:var(--inset),0 0 0 1px var(--edge)}.top{display:flex;align-items:center;gap:12px;font-weight:700;margin-bottom:10px}.top small{margin-left:auto;font-weight:400}
+.k{width:38px;height:44px;flex:none;padding:0;border-radius:10px;background:var(--surf);box-shadow:var(--raise);font-weight:700}.on .k{background:var(--ac);color:#fff;box-shadow:none}
+.st{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.st label{display:block;text-align:center;font-weight:700;font-size:15px;margin-bottom:5px}
+.sg{border-radius:12px;box-shadow:var(--inset);background:var(--bg);display:grid;grid-template-columns:1fr 1fr}.sg input{grid-column:1/-1;width:100%;height:46px;border:0;background:none;text-align:center;font:600 25px Archivo,sans-serif;padding:0}.sg button{height:44px;font-size:23px;color:var(--mu)}
+.live{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;margin:0 0 16px;border-radius:14px;background:var(--surf);box-shadow:var(--raise)}.live span{font-size:14px;color:var(--mu)}.live b{font:600 38px/1 Archivo,sans-serif;letter-spacing:-.04em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}.two div{padding:12px 14px;border-radius:14px;background:var(--surf);box-shadow:var(--raise);font-size:14px;color:var(--mu);line-height:1.3}.two b{display:block;font:600 30px/1.15 Archivo,sans-serif;letter-spacing:-.03em;color:var(--fg)}
+.sum{padding:14px 16px;margin:0 0 16px;border-radius:14px;background:var(--pf);color:var(--pfg);display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}.sum b{font:600 38px/1 Archivo,sans-serif;letter-spacing:-.04em}
+.how{padding-top:36px;padding-bottom:64px;border-top:1px solid var(--line2)}.how h2{font-size:30px;letter-spacing:-.035em;margin-bottom:8px}
+ol{list-style:none;margin:20px 0 36px;padding:0}ol li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:4px 28px;padding:16px 0;border-top:1px solid var(--line2)}ol p{font-size:15px}ol output{font:600 19px/1.35 Archivo,sans-serif;font-variant-numeric:tabular-nums;align-self:center}ol output small{display:block;font-size:14px;font-weight:400;color:var(--mu)}ol li:last-child output{font-size:46px;letter-spacing:-.04em;line-height:1;color:var(--act)}
+@media(max-width:640px){ol li{grid-template-columns:minmax(0,1fr)}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px 40px}.cols ul{margin:6px 0 0;padding-left:18px;color:var(--mu);font-size:15px}.cols li{margin:5px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>The effort scale, three ways</h1>
+<p>Pick a workout, then change a set in any preview. All three share the same numbers. Tap a set’s number to make it a warm-up, and it stops counting. Sample data, not your training.</p>
+<div id="pick" role="group" aria-label="Sample workout"></div></header>
+<main id="o"></main>
+<section class="how"><h2>From what you type to a Field score</h2>
+<p>There’s no AI in it. It’s a fixed set of steps, so the same workout always gives the same score, and every step can be shown. These are the numbers from the workout above.</p>
+<ol id="steps"></ol>
+<div class="cols">
+<div><h3>It works out for you</h3><ul><li>How long each effort lasted</li><li>Where the session sits on the scale</li><li>What a normal day looks like for you, with recent sessions counting most</li><li>How much you usually vary, so small changes don’t swing the score</li></ul></div>
+<div><h3>Only you can tell it</h3><ul><li>What the session was for</li><li>Which sets were warm-ups</li><li>Reps left in the tank</li><li>Whether a short rep was hard or easy</li></ul></div>
+<div><h3>It doesn’t account for</h3><ul><li>Sleep, stress or food</li><li>Heat, wind or a crowded pool</li><li>Short rest between reps</li><li>How fast you lift: it assumes 4 seconds a rep</li></ul></div>
+</div></section>
+<script>
+{
+const W={
+dl:{n:'Heavy deadlifts',k:'lift',u:'set',f:[['lb','LB',5],['r','REPS',1],['q','RIR',1]],b:[405,1600],s:[{w:1,lb:225,r:5,q:6},{lb:335,r:5,q:2},{lb:335,r:5,q:2},{lb:345,r:5,q:1},{lb:345,r:5,q:1}]},
+bp:{n:'Bench for reps',k:'lift',u:'set',f:[['lb','LB',5],['r','REPS',1],['q','RIR',1]],b:[218,800],s:[{w:1,lb:95,r:10,q:8},{lb:155,r:10,q:3},{lb:155,r:10,q:2},{lb:155,r:9,q:1},{lb:155,r:8,q:1}]},
+s50:{n:'Sprint 50s, swim',k:'rep',u:'rep',d:'50 yd',f:[['t','SECONDS',.1]],b:[27.8,28.3],s:[{w:1,t:42},{t:27.9},{t:27.4},{t:27.8},{t:28.1}]},
+s200:{n:'Hard 200s, swim',k:'rep',u:'rep',d:'200 yd',f:[['t','SECONDS',1]],b:[152,156],s:[{w:1,t:200},{t:154},{t:153},{t:155},{t:156}]},
+run:{n:'Easy run',k:'steady',u:'run',f:[['m','MINUTES',1],['mi','MILES',.1],['hr','AVG HR',1]],b:[0,2.15],s:[{m:45,mi:5,hr:142}]}};
+const S=structuredClone(W),sel={dl:4,bp:4,s50:4,s200:4,run:0};let id='dl';
+const saved=window.claude?.hot?.data;if(saved?.id){id=saved.id;for(const q in saved.sets||{})if(S[q])S[q].s=saved.sets[q];Object.assign(sel,saved.sel)}
+window.claude?.hot?.snapshot?.(()=>({id,sel,sets:Object.fromEntries(Object.entries(S).map(([q,v])=>[q,v.s]))}));
+const cl=(v,a,b)=>Math.min(b,Math.max(a,v)),fs=z=>Math.round(cl(100+15*z,55,145)),avg=a=>a.reduce((x,y)=>x+y,0)/a.length,r1=v=>Math.round(v*10)/10;
+const T=s=>{s=r1(s);if(s<60)return `${s} s`;if(s>=600)return `${Math.round(s/60)} min`;const m=Math.floor(s/60),q=Math.round(s-m*60);return `${m}:${String(q).padStart(2,'0')}`};
+const secs=(w,x)=>w.k==='lift'?x.r*4:w.k==='rep'?x.t:x.m*60, aer=t=>t/(t+75);
+const e1=x=>x.lb*(1+(x.r+x.q)/30);
+function calc(w){
+ const main=w.s.filter(x=>!x.w&&secs(w,x)>0),o={main,warm:w.s.length-main.length};
+ if(!main.length)return o;
+ o.t=avg(main.map(x=>secs(w,x)));o.a=avg(main.map(x=>aer(secs(w,x))));
+ const [B,V]=w.b;
+ if(w.k==='lift'){const hard=main.filter(x=>x.q<=3);o.hard=hard.length;o.pk=Math.max(...main.map(e1));o.su=hard.reduce((s,x)=>s+e1(x),0);o.zp=(o.pk-B)/(B*.04);o.zs=(o.su-V)/(V*.08);
+  o.pkT=`${Math.round(o.pk)} lb one-rep estimate`;o.suT=`${Math.round(o.su).toLocaleString()} lb across ${o.hard} hard set${o.hard===1?'':'s'}`;o.pn=`${B} lb`;o.sn=`${V.toLocaleString()} lb`;}
+ else if(w.k==='rep'){o.pk=Math.min(...main.map(x=>x.t));o.su=main.length/main.reduce((s,x)=>s+1/x.t,0);o.zp=(B/o.pk-1)/.03;o.zs=(V/o.su-1)/.03;o.pkT=`${T(o.pk)} fastest rep`;o.suT=`${T(o.su)} average of ${main.length}`;o.pn=T(B);o.sn=T(V);}
+ else{const x=main[0];o.su=x.mi*1609.344/x.m/Math.max(11,x.hr-60);o.zs=(o.su-V)/(V*.03);o.suT=`${o.su.toFixed(2)} m per minute, per beat above rest`;o.sn=V.toFixed(2);}
+ let part=o.a*o.zs;o.cap=false;if(w.k==='lift'){const c=cl(part,-1/3,1/3);o.cap=c!==part;part=c}
+ o.z=w.k==='steady'?o.zs:(1-o.a)*o.zp+part;o.pp=w.k==='steady'?0:15*(1-o.a)*o.zp;o.sp=w.k==='steady'?15*o.zs:15*part;o.fs=fs(o.z);return o}
+const sg=v=>`${v<-.05?'−':'+'}${Math.abs(v).toFixed(1)}`;
+const scale=(o,words)=>{const a=Math.round(o.a*100);return `<div class="sc"><div class="bar" role="img" aria-label="${100-a}% anaerobic, ${a}% aerobic"><b style="left:clamp(10px,${a}%,calc(100% - 10px))"></b></div><div class="ends"><span>${words?`<b>${100-a}%</b> `:''}Anaerobic</span><span>Aerobic${words?` <b>${a}%</b>`:''}</span></div></div>`};
+const val=(w,x)=>w.k==='lift'?`${x.lb} × ${x.r} <small>${x.q} RIR</small>`:w.k==='rep'?`${T(x.t)} <small>${w.d}</small>`:`${x.m} min · ${x.mi} mi`;
+function rows(p,w,tag){let n=0;const L=w.s.map(x=>x.w?'W':++n);return w.s.map((x,i)=>{
+ const nm=x.w?'Warm-up':w.k==='steady'?'Easy run':`${w.u[0].toUpperCase()+w.u.slice(1)} ${L[i]}`,note=!tag?'':x.w?'not counted':`${T(secs(w,x))} of work`;
+ const k=w.k==='steady'?'':`<button class="k" data-a="w" data-i="${i}" id="${p}-k${i}" aria-label="${nm}: ${x.w?'count it as a main '+w.u:'make it a warm-up'}">${L[i]}</button>`;
+ return i===sel[id]?`<div class="row on"><div class="top">${k}${nm}${w.d?` · ${w.d}`:''}<small>${note}</small></div><div class="st">${w.f.map(([f,l,d])=>`<div><label for="${p}-${f}">${l}</label><div class="sg"><input id="${p}-${f}" data-f="${f}" data-i="${i}" inputmode="decimal" value="${x[f]}"><button id="${p}-${f}-l" data-a="adj" data-i="${i}" data-f="${f}" data-d="${-d}" aria-label="Less ${l.toLowerCase()}">−</button><button id="${p}-${f}-m" data-a="adj" data-i="${i}" data-f="${f}" data-d="${d}" aria-label="More ${l.toLowerCase()}">+</button></div></div>`).join('')}</div></div>`
+ :`<div class="row ${x.w?'warm':''}">${k}<button class="v" data-a="sel" data-i="${i}" id="${p}-v${i}">${val(w,x)}</button><small>${note}</small></div>`}).join('')}
+const O=[['A','Quiet scale','Just a dot that slides as you log. The score waits until you finish, so nothing distracts you mid-set.',(w,o)=>o.main.length?scale(o):''],
+['B','Live forecast','The scale plus the score you’re on pace for, if the rest goes as planned. Each set shows how long it worked.',(w,o)=>o.main.length?`<div class="live"><span>On pace for<br>Field score</span><b>~${o.fs}</b></div>${scale(o,1)}`:''],
+['C','Show the working','Both halves of the score, and how much each one counts. The most to read, and the easiest to trust.',(w,o)=>{if(!o.main.length)return '';const a=Math.round(o.a*100),st=w.k==='steady';return `${scale(o)}<div class="two"><div>Best effort<b>${st?'–':fs(o.zp)}</b>${st?'Not used for steady work':`counts ${100-a}%`}</div><div>Sustained<b>${fs(o.zs)}</b>counts ${st?100:a}%${o.cap?', at its limit':''}</div></div><div class="sum"><span>Field score<br>100 is a normal day for you</span><b>${o.fs}</b></div>`}]];
+const $=i=>document.getElementById(i);
+function draw(){
+ const f=document.activeElement?.id,w=S[id],o=calc(w);
+ $('pick').innerHTML=Object.entries(S).map(([q,v])=>`<button data-a="pick" data-q="${q}" id="p-${q}" aria-pressed="${q===id}">${v.n}</button>`).join('');
+ $('o').innerHTML=O.map(([p,n,y,top])=>`<section><h2>${p}. ${n}</h2><p class="why">${y}</p><div class="scr"><h4>${w.n}</h4>${o.main.length?top(w,o):'<p style="margin-bottom:14px">No main sets, so there’s nothing to score.</p>'}${rows(p,w,p==='B')}</div></section>`).join('');
+ const a=o.main.length?Math.round(o.a*100):0,st=w.k==='steady',none='<small>Nothing to score yet</small>';
+ $('steps').innerHTML=[
+ ['Keep what counts','Warm-ups, finishers and cool-downs are saved but left out. For lifts, sets with more than 3 reps in reserve don’t add to volume.',()=>`${o.main.length} counted<small>${o.warm} left out</small>`],
+ ['Turn it into measures',{lift:'Weight, reps and reps in reserve become an estimated one-rep max. Adding that up over every hard set gives volume.',rep:'Your fastest main rep is the best effort. The average shows how well you held it.',steady:'Distance, time and heart rate become how far each heartbeat carried you.'}[w.k],()=>`${st?'':`${o.pkT}<br>`}${o.suT}`],
+ ['Place it on the scale','Aerobic share is effort time ÷ (effort time + 75 seconds). Easy and long sessions use the whole session’s time.',()=>`${100-a}% anaerobic, ${a}% aerobic<small>${T(o.t)} per effort</small>`],
+ ['Compare with your normal','Each measure is held against your own past sessions of the same kind. A usual-sized swing is worth 15 points.',()=>`${st?'':`Best effort ${fs(o.zp)}<small>your normal is ${o.pn}</small>`}Sustained ${fs(o.zs)}<small>your normal is ${o.sn}</small>`],
+ ['Blend with the scale',st?'Steady work has no best effort, so all of the score comes from what you sustained.':`The anaerobic share weights your best effort, and the aerobic share weights what you sustained.${w.k==='lift'?' Volume can move it 5 points at most.':''}`,()=>`100 ${st?'':`${sg(o.pp)} best effort `}${sg(o.sp)} sustained${o.cap?'<small>volume is at its limit</small>':''}`],
+ ['Field score','The first few sessions of a kind stay marked as provisional until there are 8 to compare with.',()=>o.fs]
+ ].map(([h,p,v])=>`<li><div><h3>${h}</h3><p>${p}</p></div><output>${o.main.length?v():none}</output></li>`).join('');
+ if(f)$(f)?.focus({preventScroll:true})}
+const set=(i,f,v)=>{const lo={r:1,q:0,lb:0,hr:75,m:1,t:1,mi:.1}[f];S[id].s[i][f]=cl(r1(v),lo,f==='q'?10:f==='r'?50:9999);draw()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const {a,i,f,d,q}=b.dataset;
+ if(a==='pick'){id=q;draw()}else if(a==='sel'){sel[id]=+i;draw()}else if(a==='w'){const x=S[id].s[i];x.w=x.w?0:1;draw()}else set(+i,f,S[id].s[i][f]+ +d)});
+document.addEventListener('change',e=>{const {f,i}=e.target.dataset;if(!f)return;const v=parseFloat(e.target.value);Number.isFinite(v)?set(+i,f,v):draw()});
+draw();
+}
+</script>
+</body>
+</html>
