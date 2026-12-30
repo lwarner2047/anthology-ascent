@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muscle map previews</title>
+<meta name="claude:search" content="Working previews of a muscle map that adds up lifting, running, swimming, cycling, sport and jumping. See a sample week on a front and back body outline, as bars and as a grid, tap a muscle for its sources, and change the week across 21 kinds of training. Cream paper, navy ink and red shading.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#EAE1C8;--fg:#22243A;--mu:#57524A;--ac:#C8102E;--act:#B00E28;--surf:#F1E9D2;--line2:rgba(34,36,58,.13);--hi:rgba(255,251,238,.95);--lo:rgba(140,118,80,.38);--pf:#22243A;--pfg:#F1E9D2;--tint:rgba(200,16,46,.10);--edge:rgba(200,16,46,.30);--fill:rgba(200,16,46,.20)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line2:rgba(233,226,204,.11);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--pf:#E9E2CC;--pfg:#1D1E29;--tint:rgba(232,50,80,.15);--edge:rgba(242,120,138,.35);--fill:rgba(232,50,80,.32)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1D1E29;--fg:#E9E2CC;--mu:#ADA796;--act:#F2788A;--surf:#232533;--line2:rgba(233,226,204,.11);--hi:rgba(255,246,222,.055);--lo:rgba(0,0,0,.62);--pf:#E9E2CC;--pfg:#1D1E29;--tint:rgba(232,50,80,.15);--edge:rgba(242,120,138,.35);--fill:rgba(232,50,80,.32)}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+
+:root{--c0:#22243A;--c1:#C8102E;--c2:#23809E;--c3:#C4851A;--c4:#5C7F49;--c5:#8C5AA0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--c0:#D9D2BC;--c1:#E8486A;--c2:#4FAFCD;--c3:#E0A640;--c4:#86AD70;--c5:#B587C8}}
+:root[data-theme=dark]{--c0:#D9D2BC;--c1:#E8486A;--c2:#4FAFCD;--c3:#E0A640;--c4:#86AD70;--c5:#B587C8}
+body{--raise:4px 4px 10px var(--lo),-4px -4px 10px var(--hi);--inset:inset 3px 3px 7px var(--lo),inset -3px -3px 7px var(--hi);margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+header,section{max-width:1160px;margin:auto;padding:0 18px}header{padding-top:28px}section{padding-top:36px;padding-bottom:12px}section+section{margin-top:24px;border-top:1px solid var(--line2)}section:last-of-type{padding-bottom:64px}
+h1{font:500 38px/1.05 Archivo,sans-serif;letter-spacing:-.04em;margin:0 0 8px}h2{font:600 26px/1.15 Archivo,sans-serif;letter-spacing:-.03em;margin:0 0 6px}h3{font:600 20px/1.2 Archivo,sans-serif;margin:0 0 4px;letter-spacing:-.02em}
+p{margin:0;color:var(--mu);max-width:44em}
+label.sw{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:15px;cursor:pointer}label.sw input{width:20px;height:20px;accent-color:var(--ac)}
+.a{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 48px;align-items:center;margin-top:10px}@media(max-width:760px){.a{grid-template-columns:minmax(0,1fr)}}
+.fig{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:560px;width:100%;margin:auto}.fig figure{margin:0;text-align:center;font-size:14px;color:var(--mu)}.fig svg{width:100%;height:auto;display:block}
+.sil{fill:var(--surf);stroke:var(--mu);stroke-width:1.2}.m{cursor:pointer;stroke:var(--mu);stroke-width:.7;transition:fill .25s}.m.on{stroke:var(--fg);stroke-width:2.4}.m:focus{outline:none;stroke:var(--fg);stroke-width:2.4}
+.big{font:600 34px/1.08 Archivo,sans-serif;letter-spacing:-.04em;margin:2px 0 14px;color:var(--fg)}
+.src{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:2px 12px;padding:9px 0;border-top:1px solid var(--line2);font-size:15px}.src b{text-align:right;font-variant-numeric:tabular-nums}.src i{grid-column:1/-1;height:6px;border-radius:9px}
+.str{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--surf);box-shadow:var(--raise);font-size:15px}.str b{display:block;margin-bottom:2px}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:12px 0}.key span{display:flex;align-items:center;gap:7px}.key i{width:12px;height:12px;border-radius:3px}
+.bar{display:grid;grid-template-columns:118px minmax(0,1fr) 112px;gap:14px;align-items:center;width:100%;min-height:44px;font-size:15px}.bar .t{position:relative;height:16px;border-radius:5px;box-shadow:var(--inset);display:flex}.bar .t i{height:100%;box-shadow:inset -1.5px 0 var(--bg)}.bar .t u{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--fg)}.bar .s{font-size:14px;color:var(--mu)}.bar .s.up{color:var(--act);font-weight:600}
+@media(max-width:560px){.bar{grid-template-columns:88px minmax(0,1fr) 78px;gap:10px;font-size:14px}.bar .s{font-size:13px}}
+.scroll{overflow-x:auto}table{border-collapse:separate;border-spacing:3px;width:100%;font-size:14px}th{font-weight:600;text-align:left;padding:4px 6px 4px 0}thead th{text-align:center;padding:4px 0}td{text-align:center;height:34px;border-radius:7px;font-variant-numeric:tabular-nums}
+.ty{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.5fr) minmax(0,1.1fr) 148px;gap:4px 20px;align-items:center;padding:9px 0;border-top:1px solid var(--line2);font-size:15px}.ty small{display:block;font-size:14px;color:var(--mu)}.ty .n{display:block;font-weight:600}
+.dot{position:relative;height:8px;border-radius:9px;box-shadow:var(--inset);margin:6px 0 5px}.dot i{position:absolute;top:-4px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ac)}
+.stp{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;border-radius:12px;box-shadow:var(--inset);text-align:center}.stp button{height:44px;font-size:22px;text-align:center;color:var(--mu)}.stp b{font-variant-numeric:tabular-nums;line-height:1.1}.stp small{font-size:13px}
+@media(max-width:760px){.ty{grid-template-columns:minmax(0,1fr) 140px}.ty .mu{grid-column:1}.ty .stp{grid-row:1;grid-column:2}.ty .sc{grid-column:2;grid-row:2}}
+.hd{display:none}@media(min-width:761px){.hd{display:grid;border:0;font-size:14px;color:var(--mu);margin-top:14px}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:26px 40px;margin-top:16px}.cols p{font-size:15px}.cols b.f{display:block;font:600 34px/1.1 Archivo,sans-serif;letter-spacing:-.04em;margin-bottom:4px}
+a{color:var(--act)}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>One body, every sport</h1>
+<p>A sample week of lifting, sprinting, swimming, jogging and soccer, added up muscle by muscle. Tap a muscle to see where its work came from. Not your real training.</p>
+<label class="sw"><input type="checkbox" id="sup" checked>Include supporting work, such as warm-ups and pull buoy</label></header>
+<section><h2>A. Body</h2><p>Pale is a usual week. The redder it gets, the further above usual. Best for seeing it at a glance.</p>
+<div class="a"><div class="fig" id="fig"></div><div id="det" aria-live="polite"></div></div></section>
+<section><h2>B. Bars</h2><p>Same week, coloured by sport. The upright line is your usual week. Best for seeing which sport did it.</p><div class="key" id="key"></div><div id="bars"></div></section>
+<section><h2>C. Grid</h2><p>Every muscle against every sport, in hard-set credits. The most exact, and the least friendly on a phone.</p><div class="scroll" id="grid" style="margin-top:12px"></div></section>
+<section><h2>Your 21 kinds of training</h2><p>Change the week here and all three views follow. The dot shows where each usually sits on the effort scale, from anaerobic on the left to aerobic on the right. Sports mix both, so they stay off it.</p>
+<div class="ty hd"><span>Training, and what it’s scored on</span><span>Muscles it works most</span><span>Effort scale</span><span>This week</span></div><div id="types"></div></section>
+<section><h2>How solid is the half credit?</h2>
+<div class="cols">
+<div><b class="f">0.47</b><p>The closest direct test. Over 8 weeks, rows grew the front of the arm 5.2% and curls 11.1%, so rows earned about half. <a href="https://www.researchgate.net/publication/334215932_Single-Joint_Exercise_Results_in_Higher_Hypertrophy_of_Elbow_Flexors_Than_Multijoint_Exercise">Curls against rows</a></p></div>
+<div><b class="f">67 studies</b><p>Counting helper sets as half predicted growth and strength better than counting them fully or not at all. The authors still call the half an assumption. <a href="https://colab.ws/articles/10.1007/s40279-025-02344-w">Pelland and colleagues, 2025</a></p></div>
+<div><b class="f">No number yet</b><p>Nobody has measured how many hard sets a sprint, a swim or a soccer game is worth. Those credits are judgments, checked against studies of which muscles work hardest.</p></div>
+</div></section>
+<script>
+{
+const M={sh:'Shoulders',ch:'Chest',bi:'Biceps',tr:'Triceps',fo:'Forearms',ub:'Upper back',la:'Lats',co:'Core',lb:'Lower back',gl:'Glutes',hf:'Hip flexors',qu:'Quads',ha:'Hamstrings',ca:'Calves'};
+const F=['Lifting','Running','Swimming','Cycling','Sport','Jumps, throws, carries'],FS=['Lift','Run','Swim','Bike','Sport','Jump'];
+// name, family, unit, step, this week, usual week, aerobic %, scored on, credit per unit
+const Y=[
+['Long run',1,'10 min',1,0,3,98,'pace per heartbeat',{ca:.3,qu:.25,ha:.2,gl:.2,hf:.15,co:.05}],
+['Threshold run',1,'10 min',1,0,1,94,'pace per heartbeat',{ca:.5,ha:.4,qu:.35,gl:.35,hf:.3,co:.1}],
+['Sprints',1,'reps',1,8,3,14,'best and average rep',{ha:1,gl:1,hf:.5,ca:.5,qu:.5,co:.2}],
+['Jog',1,'10 min',1,4,3,97,'pace per heartbeat',{ca:.25,qu:.2,ha:.1,gl:.1,hf:.1}],
+['Swim sprints',2,'reps',1,8,6,27,'best and average rep',{la:.8,ch:.5,tr:.5,sh:.5,ub:.4,co:.3,fo:.3,ha:.1,gl:.1,qu:.1}],
+['Swim threshold',2,'10 min',1,0,1,90,'pace',{la:.6,sh:.5,tr:.4,ch:.3,ub:.3,co:.2,fo:.2}],
+['Swim distance',2,'10 min',1,0,1,97,'pace',{la:.4,sh:.35,tr:.25,ch:.2,ub:.2,co:.1,fo:.1}],
+['Heavy lift',0,'sets',1,4,3,18,'best set and volume',{ha:1,gl:1,lb:1,ub:.5,la:.5,fo:.5,qu:.5,co:.3},'deadlift'],
+['Volume lift',0,'sets',1,4,4,35,'best set and volume',{ch:1,tr:.5,sh:.5},'bench press'],
+['Calisthenics',0,'sets',1,4,3,33,'best set and volume',{la:1,bi:.5,ub:.5,fo:.5,co:.2},'pull-ups'],
+['Tennis',4,'10 min',1,0,0,75,'games won',{ca:.3,qu:.3,sh:.3,fo:.3,co:.2,gl:.2,ha:.15}],
+['Soccer',4,'10 min',1,6,6,80,'your rating',{ha:.35,qu:.35,ca:.35,gl:.3,hf:.3,co:.1}],
+['Golf',4,'hours',1,0,1,95,'handicap differential',{co:.3,lb:.3,gl:.2,ca:.2,fo:.2}],
+['Bike ride',3,'10 min',1,0,3,97,'speed per heartbeat',{qu:.3,gl:.2,ca:.1,ha:.1}],
+['Bike threshold',3,'10 min',1,0,0,94,'speed per heartbeat',{qu:.6,gl:.4,ha:.2,ca:.2}],
+['Bike power',3,'reps',1,0,0,20,'best and average rep',{qu:1,gl:.5,ha:.5,ca:.5}],
+['Ball throw',5,'sets',1,0,0,5,'speed or distance',{sh:.5,co:.5,la:.5,tr:.3,ch:.3,gl:.3,fo:.2}],
+['Long jump',5,'jumps',1,0,0,3,'best distance',{gl:.3,qu:.3,ha:.25,ca:.25,co:.05}],
+['Jump rope',5,'5 min',1,0,0,60,'time or skips',{ca:.6,fo:.2,qu:.2,sh:.15}],
+['Farmer’s carry',5,'carries',1,0,0,33,'weight and distance',{fo:1,ub:.5,co:.5,gl:.3,ca:.3,qu:.3}],
+['Box jumps',5,'sets',1,0,0,9,'best height',{qu:.7,gl:.7,ca:.5,ha:.3}]];
+const SUP=[['Pull buoy, supporting',2,{la:1,sh:.8,tr:.5,ub:.4}],['Warm-up sets, supporting',0,{ha:.4,gl:.4,lb:.3,ch:.3}]];
+const STR={ha:['Rising','Deadlift estimate up 4% and 60 m sprint 1.5% quicker over 12 weeks.'],gl:['Rising','Deadlift estimate up 4% and sprints quicker over 12 weeks.'],la:['Rising','Pull-ups up 2 reps and 50 swim 0.4 s quicker over 12 weeks.'],ch:['Level','Bench estimate is where it was 12 weeks ago.'],tr:['Level','Bench estimate is where it was 12 weeks ago.'],lb:['Rising','Deadlift estimate up 4% over 12 weeks.']};
+let n=Y.map(y=>y[4]),sel='ha',sup=true;
+const sv=window.claude?.hot?.data;if(sv?.n?.length===Y.length){n=sv.n;sel=sv.sel;sup=sv.sup}
+window.claude?.hot?.snapshot?.(()=>({n,sel,sup}));
+const $=i=>document.getElementById(i),r1=v=>(Math.round(v*10)/10).toString(),K=Object.keys(M);
+const usual=Object.fromEntries(K.map(m=>[m,Y.reduce((s,y)=>s+y[5]*(y[8][m]||0),0)+SUP.reduce((s,q)=>s+(q[2][m]||0),0)]));
+const usualMain=Object.fromEntries(K.map(m=>[m,Y.reduce((s,y)=>s+y[5]*(y[8][m]||0),0)]));
+const parts=m=>[...Y.map((y,i)=>({l:y[0]+(y[9]?`, ${y[9]}`:''),q:`${n[i]} ${y[2]==='10 min'||y[2]==='5 min'?`× ${y[2]}`:y[2]}`,f:y[1],v:n[i]*(y[8][m]||0)})),...(sup?SUP.map(q=>({l:q[0],q:'',f:q[1],v:q[2][m]||0})):[])].filter(p=>p.v>.001).sort((a,b)=>b.v-a.v);
+const tot=m=>parts(m).reduce((s,p)=>s+p.v,0),us=m=>(sup?usual:usualMain)[m];
+const word=m=>{const r=tot(m)/us(m);return r>1.8?'Well above usual':r>1.25?'Above usual':r<.05?'Rested':r<.75?'Below usual':'About usual'};
+const fill=m=>{const q=tot(m)/us(m),p=q<1?q*16:Math.min(96,16+(q-1)*145);return `color-mix(in srgb,var(--ac) ${Math.round(p)}%,var(--surf))`};
+const SIL='M100 10C112 10 118 20 117 34C116 46 112 52 110 57L111 68C118 74 134 75 142 81C152 87 155 100 156 114C158 132 164 146 167 164C171 184 175 204 178 222C181 232 179 244 174 247C168 246 168 236 166 226C160 208 151 190 147 170C143 154 141 138 138 124C136 140 131 158 130 174C130 190 137 202 139 220C142 248 138 276 133 304C132 318 135 332 135 348C134 372 127 392 125 410C127 418 133 424 131 428L114 428C111 420 112 412 111 404C108 384 107 364 107 346C108 330 107 318 106 304C104 280 102 256 101 236L100 236';
+const DE='M124 79C138 78 152 85 154 106C155 116 153 122 151 126C144 117 139 104 132 94C129 88 125 84 124 79Z',FO='M149 169C155 166 164 166 166 172C170 188 173 204 175 220L168 222C162 206 153 190 149 169Z',UA='M142 121C147 127 154 131 158 146C161 155 162 160 162 163C157 166 151 165 149 163C145 150 142 136 142 121Z',CA='M108 322C114 314 126 314 131 322C136 338 133 358 126 376C121 382 115 380 112 374C107 356 106 338 108 322Z';
+const FR=[['sh',DE],['ch','M101 88C112 82 124 84 130 92C137 102 139 114 136 121C128 132 110 132 101 126Z'],['bi',UA],['fo',FO],['co','M101 131C110 136 124 135 134 130C133 146 128 160 128 174C128 186 131 194 132 200C122 208 110 220 101 228Z'],['hf','M133 204C137 211 138 217 137 222C126 223 114 228 103 236C108 226 122 212 133 204Z'],['qu','M137 226C140 250 136 278 131 300C124 307 114 307 109 300C106 280 104 258 104 240C114 232 126 226 137 226Z'],['ca','M109 326C112 340 111 358 114 376C110 366 107 346 109 326ZM131 324C136 342 132 362 126 378C129 360 130 342 131 324Z']];
+const BK=[['ub','M100 60L108 64C112 72 122 76 130 79C126 92 114 104 108 120C105 128 102 134 100 138Z'],['sh',DE],['la','M133 100C137 108 138 118 136 128C134 146 128 158 123 170C114 168 106 158 102 142C108 128 118 110 133 100Z'],['tr',UA],['fo',FO],['lb','M101 147C106 160 114 170 125 174C126 184 128 190 130 196C120 196 109 199 101 205Z'],['gl','M101 209C112 201 126 199 134 203C141 214 141 230 137 238C126 246 110 246 102 240Z'],['ha','M104 248C116 252 128 250 139 242C139 264 136 284 131 304C124 311 114 311 108 304C106 286 104 266 104 248Z'],['ca',CA]];
+const body=(L,lab)=>`<figure><svg viewBox="14 4 172 430" role="group" aria-label="${lab} of the body">${[0,1].map(s=>`<g ${s?'transform="matrix(-1 0 0 1 200 0)"':''}><path class="sil" d="${SIL}"/>${L.map(([m,d])=>`<path class="m ${m===sel?'on':''}" d="${d}" data-m="${m}" fill="${fill(m)}" style="fill:${fill(m)}" ${s?'aria-hidden="true"':`tabindex="0" role="button" id="b-${lab}-${m}" aria-label="${M[m]}, ${word(m).toLowerCase()}"`}/>`).join('')}</g>`).join('')}</svg>${lab}</figure>`;
+$('key').innerHTML=F.map((f,i)=>`<span><i style="background:var(--c${i})"></i>${f}</span>`).join('');
+function draw(){
+ const id=document.activeElement?.id;
+ $('sup').checked=sup;$('fig').innerHTML=body(FR,'Front')+body(BK,'Back');
+ const P=parts(sel),t=tot(sel),s=STR[sel];
+ $('det').innerHTML=`<h3>${M[sel]}</h3><div class="big">${word(sel)}</div><p style="font-size:15px;margin:-8px 0 12px">${r1(t)} hard-set credits this week. Your usual is ${r1(us(sel))}.</p>${P.map(p=>`<div class="src"><span>${p.l}${p.q?` <span style="color:var(--mu)">${p.q}</span>`:''}</span><b>${r1(p.v)}</b><i style="width:${Math.max(2,p.v/P[0].v*100)}%;background:var(--c${p.f})"></i></div>`).join('')||'<p>No work this week.</p>'}<div class="str"><b>Strength: ${s?s[0].toLowerCase():'not enough to say'}</b><span style="color:var(--mu)">${s?s[1]:'Needs a repeated lift or timed rep that relies on this muscle.'}</span></div>`;
+ const R=[...K].sort((a,b)=>tot(b)/us(b)-tot(a)/us(a)),mx=Math.max(...K.map(m=>Math.max(tot(m),us(m))));
+ $('bars').innerHTML=R.map(m=>{const by=F.map((_,f)=>parts(m).filter(p=>p.f===f).reduce((q,p)=>q+p.v,0)),w=word(m);return `<button class="bar" data-m="${m}" id="r-${m}" aria-pressed="${m===sel}"><span ${m===sel?'style="font-weight:700"':''}>${M[m]}</span><span class="t">${by.map((v,f)=>v?`<i style="width:${v/mx*100}%;background:var(--c${f})"></i>`:'').join('')}<u style="left:${us(m)/mx*100}%"></u></span><span class="s ${/above/i.test(w)?'up':''}">${w}</span></button>`}).join('');
+ const cell=K.map(m=>F.map((_,f)=>parts(m).filter(p=>p.f===f).reduce((q,p)=>q+p.v,0))),cm=Math.max(...cell.flat(),1);
+ $('grid').innerHTML=`<table><thead><tr><th></th>${FS.map(f=>`<th scope="col">${f}</th>`).join('')}</tr></thead><tbody>${K.map((m,i)=>`<tr><th scope="row">${M[m]}</th>${cell[i].map(v=>{const p=Math.round(v/cm*88);return `<td style="background:color-mix(in srgb,var(--ac) ${p}%,var(--surf));${p>50?'color:#fff':''}">${v>.04?r1(v):''}</td>`}).join('')}</tr>`).join('')}</tbody></table>`;
+ $('types').innerHTML=Y.map((y,i)=>{const top=Object.entries(y[8]).sort((a,b)=>b[1]-a[1]),hi=top[0][1],mj=top.filter(q=>q[1]>=hi*.75),mn=top.filter(q=>q[1]<hi*.75&&q[1]>=hi*.4);return `<div class="ty"><div><span class="n">${y[0]}</span><small>${y[7]}</small></div><div class="mu">${mj.map(q=>M[q[0]]).join(', ')}<small>${mn.length?`helped by ${mn.map(q=>M[q[0]].toLowerCase()).join(', ')}`:''}${y[9]?`${mn.length?'; ':''}shown for ${y[9]}`:''}</small></div><div class="sc">${y[1]===4?'<small>Off the scale: stop and start</small></div>':`<div class="dot"><i style="left:clamp(8px,${y[6]}%,calc(100% - 8px))"></i></div><small>${100-y[6]}% anaerobic</small></div>`}<div class="stp"><button id="l-${i}" data-i="${i}" data-d="-1" aria-label="Less ${y[0].toLowerCase()}">−</button><span><b>${n[i]}</b> <small>${y[2]==='10 min'||y[2]==='5 min'?`× ${y[2]}`:y[2]}</small></span><button id="m-${i}" data-i="${i}" data-d="1" aria-label="More ${y[0].toLowerCase()}">+</button></div></div>`}).join('');
+ if(id)$(id)?.focus({preventScroll:true})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-m],[data-d]');if(!b)return;if(b.dataset.m)sel=b.dataset.m;else{const i=+b.dataset.i;n[i]=Math.max(0,Math.min(30,n[i]+ +b.dataset.d))}draw()});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('path[data-m]')){e.preventDefault();sel=e.target.dataset.m;draw()}});
+$('sup').addEventListener('change',e=>{sup=e.target.checked;draw()});
+draw();
+}
+</script>
+</body>
+</html>
