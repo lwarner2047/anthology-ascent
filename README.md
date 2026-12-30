@@ -53,7 +53,7 @@ Lifting never uses heart rate.
 
 **Supporting work.** Warm-ups, drills, finishers, cool-downs, accessories and recovery never change a score. They're listed under "Supported it" and added up over 7 days.
 
-**Muscles** (`js/muscles.js`). Every session gives hard-set credits: 1 to an exercise's main muscles, ½ to helpers (from lifting research); credits for running, swimming, cycling and sport are estimates. The last 7 days are shown against your usual week. Exercises the app doesn't know can be given their muscles once; they're kept in the profile as `muscles`.
+**Muscles** (`js/muscles.js`). Every session gives hard-set credits: 1 to an exercise's main muscles, ½ to helpers (from lifting research); credits for running, swimming, cycling and sport are estimates. The Body page shows an average week over the last 28 days, marked at 4 (some work) and 10 (well trained) credits, which are starting values from general lifting research. Below it, growth compares the middle of your first three sessions of a lift, rep distance or steady sport with the middle of your latest three, over up to six months, once there are six. Exercises the app doesn't know can be given their muscles once; they're kept in the profile as `muscles`.
 
 **Set types.** Tap a set's number to mark it warm-up, main, drill, finisher or cool-down. Only main sets are scored; the others are kept in the session but stay out of the Field score. Sets with no mark are main sets, so older sessions score as before.
 
@@ -163,7 +163,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 |---|---|
 | `index.html` | Page shell: welcome, header and menu, view, log button, sheet |
 | `css/style.css` | The look, with a day and a night theme chosen in the side menu |
-| `js/app.js` | Pages (current period, history, start, goals, routine, settings), the menu, and the log, goal, detail, import and Garmin sync pieces |
+| `js/app.js` | Pages (current period, history, start, goals, body, routine, settings), the menu, and the log, goal, detail, import and Garmin sync pieces |
 | `js/live.js` | Live sessions: run, lift and sport screens, finish and saved |
 | `js/goals.js` | Goal progress for time, lift and reps goals |
 | `js/charts.js`, `js/stats.js` | Charts and the statistics behind them |

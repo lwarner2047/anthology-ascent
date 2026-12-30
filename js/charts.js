@@ -202,3 +202,10 @@ export function normalMini(all, v) {
   if (v != null) s += L(X(v), 44, X(v), 6, 'stroke="var(--ac)" stroke-width="1.6"') + `<rect x="${f1(X(v) - 3)}" y="3" width="6" height="4" fill="var(--ac)"/>` + T(X(v) + (X(v) > 220 ? -6 : 6), 10, 'This session', { a: X(v) > 220 ? 'end' : null, c: 'tb' });
   return svg(W, H, s, v == null ? 'Your normal' : `This session, ${v}, against your normal`);
 }
+
+// A small line of one lift's or distance's sessions: [[ms, value]]. The dot is the latest.
+export function spark(pts) {
+  const W = 84, H = 28, x0 = pts[0][0], xs = pts[pts.length - 1][0] - x0 || 1, v = pts.map((p) => p[1]), lo = Math.min(...v), hi = Math.max(...v);
+  const at = pts.map(([x, y]) => [3 + ((x - x0) / xs) * (W - 8), H - 4 - ((y - lo) / (hi - lo || 1)) * (H - 8)]), [ex, ey] = at[at.length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline points="${at.map((p) => p.map(f1).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="${f1(ex)}" cy="${f1(ey)}" r="2.4" fill="var(--ac)"/></svg>`;
+}

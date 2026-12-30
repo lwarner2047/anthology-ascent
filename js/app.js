@@ -4,7 +4,7 @@ import { SPORTS, sportById, MODES } from './sports.js';
 import { scoreAll, MIN_N, ALIKE_N, DEFAULT_PERIOD_WEEKS, cardioModeOf } from './fieldscore.js';
 import { fmtRace, parseRace } from './climb.js';
 import * as G from './goals.js';
-import { estimate } from './estimate.js';
+import { estimate, estimatedProgress } from './estimate.js';
 import { garminToWorkouts } from './garmin.js';
 import { KINDS, kindById, intentionsFor, intentionOf, kindOfWorkout, kindOfTemplate } from './routine.js';
 import * as stats from './stats.js';
@@ -87,15 +87,15 @@ function setTheme(t) {
 }
 
 // ------------------------------------------------------------ routing
-const ROUTES = ['home', 'history', 'start', 'goals', 'routine', 'me'];
-const ALIAS = { sessions: 'history', friends: 'home', insights: 'home' };
+const ROUTES = ['home', 'history', 'start', 'goals', 'body', 'routine', 'me'];
+const ALIAS = { sessions: 'history', friends: 'home', insights: 'body' };
 const route = () => { let r = (location.hash.replace(/^#\//, '') || 'home').split('/')[0]; r = ALIAS[r] || r; return ROUTES.includes(r) ? r : 'home'; };
 
 function render() {
   const r = route();
   $$('#rud a[data-route]').forEach((a) => (a.dataset.route === r ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   const view = $('#view');
-  const views = { home: homeView, history: historyView, start: startView, goals: goalsView, routine: routineView, me: meView };
+  const views = { home: homeView, history: historyView, start: startView, goals: goalsView, body: bodyView, routine: routineView, me: meView };
   let out;
   try { out = views[r](); }
   catch (e) {
@@ -127,35 +127,71 @@ function homeView() {
   ${sec(4, 'Three kinds · 28 days', 'Training mix.', P.minutes ? 'Where the time went. Rings at 10, 25 and 50%.' : '',
     P.minutes ? `<div class="card">${charts.mixChart(P.pct, null, P.ticks, P.minutes, KINDS)}</div><p class="why">Lifts and reps are split by the effort scale: the anaerobic share is Strength, the aerobic share Endurance.</p>`
       : empty('No sessions yet', 'Tap + to start one, or import from Garmin in the menu.'))}
-  ${muscleSec()}
-  ${sec(6, 'Last sessions', 'Sessions.', '', last.length ? `<table class="tb"><thead><tr><th>Date</th><th>Session</th><th class="n">Min</th><th class="n">Score</th></tr></thead><tbody>${last.map((w) => {
+  ${sec(5, 'Last sessions', 'Sessions.', '', last.length ? `<table class="tb"><thead><tr><th>Date</th><th>Session</th><th class="n">Min</th><th class="n">Score</th></tr></thead><tbody>${last.map((w) => {
     const s = sc.get(w.id) || {};
     return `<tr data-act="open" data-id="${esc(w.id)}"><td>${fmtDayNum(w.startMs)}</td><td>${esc(titleOf(w))}<span>${esc(intentName(w) || kindById(kindOfWorkout(w)).name)}</span></td><td class="n">${Math.round((w.durationSec || 0) / 60)}</td><td class="n"><b>${needsOf(w.id) && s.fs == null ? needTag(needsOf(w.id)) : scoreHtml(s)}</b></td></tr>`;
   }).join('')}</tbody></table><div class="more"><span>Showing ${last.length} of ${P.sessions}</span><a href="#/history">All in History →</a></div>` : empty('Nothing in 28 days', 'Rest. Part of the work.'))}`;
   return { html, ctx: `Rolling <b>28 days</b>` };
 }
 
-// What the last 7 days worked, muscle by muscle, and the supporting work that never moves a score.
-const muscleWeek = () => M.muscleWeek(state.workouts, state.profile.muscles);
-function muscleSec() {
-  const W = muscleWeek(), any = W.rows.some((r) => r.total > 0.05);
-  const from = stats.dayStart(Date.now()) - 6 * DAY;
-  const sup = Math.round(state.workouts.filter((w) => w.startMs >= from).reduce((a, w) => a + ((w.durationSec || 0) / 60) * workSplit(w).share, 0));
+// ------------------------------------------------------------ body
+// What each muscle gets in an average week, and whether you're getting stronger.
+const bodyData = () => ({ W: M.muscleMonth(state.workouts, state.profile.muscles), grow: M.growthOf(state.workouts, scores(), state.profile.muscles) });
+const pctTxt = (v) => (Math.abs(v) < 0.75 ? 'Level' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`);
+const growVal = (x, v) => (x.kind === 'lift' ? fmtW(v) : x.kind === 'reps' ? `${Math.round(v)} reps` : x.kind === 'rep' ? R.fmtRep(x.m / v) : '');
+const growName = (x) => (x.kind === 'rep' ? `${x.name} ${R.repDist(x.m)}` : x.name);
+const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+const low1 = (s) => s.toLowerCase(), cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// The reading: a few plain sentences, each from the numbers below it.
+function bodyReading({ W, grow }) {
+  const by = Object.fromEntries(W.rows.map((r) => [r.id, r])), avg = (ids) => ids.reduce((a, k) => a + by[k].total, 0) / ids.length, out = [];
+  const names = (l) => cap1(andList(l.map((r) => low1(r.name))));
+  const well = W.rows.filter((r) => r.total >= M.WELL), low = W.rows.filter((r) => r.total < M.SOME).reverse();
+  out.push(['Best trained', well.length ? `${names(well.slice(0, 3))}${well.length > 3 ? `, and ${well.length - 3} more` : ''}.` : `${W.rows[0].name}, though nothing reaches ${M.WELL} credits a week yet.`]);
+  out.push(['Needs more', low.length ? `${names(low.slice(0, 3))}, under ${M.SOME} credits a week.` : `Nothing is low. ${W.rows[W.rows.length - 1].name} gets the least.`]);
+  const pair = (a, b, x, y) => { if (Math.max(x, y) < 1) return null; const q = x / Math.max(0.1, y); return q > 1.5 ? `${a} gets ${q > 9 ? 'far more' : `${q.toFixed(1)}×`} the work of ${low1(b)}` : q < 0.67 ? `${b} gets ${q < 0.11 ? 'far more' : `${(1 / q).toFixed(1)}×`} the work of ${low1(a)}` : `${a} and ${low1(b)} are even`; };
+  const bal = [pair('Pushing', 'Pulling', avg(['ch', 'sh', 'tr']), avg(['la', 'ub', 'bi'])), pair('Quads', 'Hamstrings', by.qu.total, by.ha.total)].filter(Boolean).map((t) => t.replace('far more the work of', 'far more work than'));
+  if (bal.length) out.push(['Balance', `${bal.join('. ')}.`]);
+  if (grow.length) {
+    const up = grow.filter((x) => x.pct >= 0.75), down = grow.filter((x) => x.pct <= -0.75).reverse();
+    out.push(['Growing', up.length ? `${up.slice(0, 2).map((x) => `${esc(growName(x))} ${pctTxt(x.pct)}`).join(', ')}.` : 'Nothing has clearly moved yet.']);
+    if (down.length) out.push(['Slipping', `${down.slice(0, 2).map((x) => `${esc(growName(x))} ${pctTxt(x.pct)}`).join(', ')}.`]);
+    const stuck = well.filter((r) => { const g = M.muscleGrowth(r.id, grow); return g != null && g < 0.75; });
+    if (stuck.length) out.push(['Worked, not growing', `${names(stuck.slice(0, 3))}. Plenty of sets, so look at weight, effort or rest instead.`]);
+  }
+  return out;
+}
+
+function bodyView() {
+  const B = bodyData(), { W, grow } = B, any = W.rows.some((r) => r.total > 0.05);
+  if (!any) return { ctx: 'Body', html: `<h1 class="sr-only">Body</h1><section class="sec" style="margin-top:12px">${lab('Body', 1)}<h2 class="hd">Where you stand.</h2>${empty('Nothing in 28 days', 'Log a session and its muscles show up here.')}</section>` };
+  const lifts = grow.filter((x) => x.kind === 'lift' || x.kind === 'reps').map((x) => x.pct).sort((a, b) => a - b);
+  const strength = lifts.length ? (lifts[(lifts.length - 1) >> 1] + lifts[lifts.length >> 1]) / 2 : null;
   const used = M.FAMILIES.map((f, i) => [f, i]).filter(([, i]) => W.rows.some((r) => r.fam[i] > 0));
-  return sec(5, 'Muscles · last 7 days', 'What it worked.', any ? `Every sport added up, in hard-set credits.${W.weeks >= 3 ? ' The upright line is your usual week.' : ' Your usual week appears after three weeks.'} Tap one to see where it came from.` : '',
-    any ? `<div class="card"><div class="mkey">${used.map(([f, i]) => `<span><i style="background:var(--f${i})"></i>${f}</span>`).join('')}</div>
-      ${W.rows.map((r) => `<button type="button" class="mrow" data-act="muscle" data-id="${r.id}"><span>${r.name}</span><span class="mbar">${r.fam.map((v, i) => (v ? `<i style="width:${(v / W.max) * 100}%;background:var(--f${i})"></i>` : '')).join('')}${r.usual ? `<u style="left:${(r.usual / W.max) * 100}%"></u>` : ''}</span><span class="mw${r.up ? ' up' : ''}">${r.word || r.total.toFixed(1)}</span></button>`).join('')}
+  const from = stats.dayStart(Date.now()) - 27 * DAY;
+  const sup = Math.round(state.workouts.filter((w) => w.startMs >= from).reduce((a, w) => a + ((w.durationSec || 0) / 60) * workSplit(w).share, 0) / 4);
+  const html = `<h1 class="sr-only">Body</h1>
+  <section class="sec" style="margin-top:12px">${lab('The reading · last 28 days', 1)}<h2 class="hd">Where you stand.</h2>
+    <div class="tiles">${tile(2, 'Well trained', `${W.rows.filter((r) => r.total >= M.WELL).length}<small> of ${W.rows.length}</small>`, `muscles at ${M.WELL}+ credits a week`)}${tile(3, 'Strength', strength == null ? '–' : pctTxt(strength), strength == null ? 'needs a lift logged 6 times' : `middle change across ${lifts.length} exercise${lifts.length === 1 ? '' : 's'}`)}</div>
+    <dl class="read">${bodyReading(B).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
+  ${sec(4, 'Every muscle · average week', 'What gets trained.', `Every sport added up, in hard-set credits. The thin lines mark ${M.SOME} and ${M.WELL} a week: some work, and well trained. Tap a muscle for its sources.`,
+    `<div class="card"><div class="mkey">${used.map(([f, i]) => `<span><i style="background:var(--f${i})"></i>${f}</span>`).join('')}</div>
+      ${W.rows.map((r) => { const g = M.muscleGrowth(r.id, grow); return `<button type="button" class="mrow" data-act="muscle" data-id="${r.id}"><span>${r.name}</span><span class="mbar">${r.fam.map((v, i) => (v ? `<i style="width:${(v / W.max) * 100}%;background:var(--f${i})"></i>` : '')).join('')}${[M.SOME, M.WELL].map((v) => `<u style="left:${(v / W.max) * 100}%"></u>`).join('')}</span><span class="mw${r === W.rows[W.rows.length - 1] && r.total < M.SOME ? ' up' : ''}">${r.word}${g == null ? '' : `<small>${g >= 0.75 ? `Stronger ${pctTxt(g)}` : g <= -0.75 ? `Weaker ${pctTxt(g)}` : 'Level'}</small>`}</span></button>`; }).join('')}
       ${W.unknown.length ? `<div class="btns" style="margin-top:10px">${W.unknown.slice(0, 4).map((n) => `<button type="button" class="btn" data-act="mus-set" data-name="${esc(n)}">What does ${esc(n)} work?</button>`).join('')}</div>` : ''}</div>
-      ${sup ? `<p class="why"><b>Supporting work: ${sup} min.</b> Warm-ups, drills, finishers, accessories and recovery. It helps, and never changes a score.</p>` : ''}` : empty('Nothing in 7 days', 'Log a session and its muscles show up here.'));
+      <p class="why">The marks come from lifting research on muscle growth. Credits from running, swimming and sport are estimates.${sup ? ` You also did about ${sup} min a week of supporting work, which never changes a score.` : ''}</p>`)}
+  ${sec(5, 'Up to six months', 'How you’ve grown.', grow.length ? 'Your first three sessions of each against your latest three.' : '', grow.length ? `<table class="tb grow"><tbody>${grow.map((x) => `<tr><td>${esc(growName(x))}<span>${x.kind === 'steady' ? 'pace for your effort' : `${growVal(x, x.was)} → ${growVal(x, x.is)}`}</span></td><td>${charts.spark(x.pts)}</td><td class="n"><b>${pctTxt(x.pct)}</b></td></tr>`).join('')}</tbody></table><div class="hint">Lifts use the single your best set points to; reps use your fastest.</div>`
+    : empty('Not enough yet', 'Do the same lift, or the same rep distance, six times and its line appears here.'))}`;
+  return { html, ctx: 'Last <b>28 days</b>' };
 }
 function muscleSheet(id) {
-  const r = muscleWeek().rows.find((x) => x.id === id); if (!r) return;
-  const st = M.strengthOf(id, state.workouts, scores(), state.profile.muscles), top = r.from[0]?.v || 1;
-  openSheet(`<div class="sheet-top"><span class="lb ink">Muscles · last 7 days</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
-  <h2>${r.name}</h2><p class="why"><b>${r.total.toFixed(1)}</b> hard-set credits${r.usual != null ? `. Your usual week is ${r.usual.toFixed(1)}` : ''}${r.sup > 0.05 ? `. ${r.sup.toFixed(1)} of it was supporting work` : ''}.</p>
+  const { W, grow } = bodyData(), r = W.rows.find((x) => x.id === id); if (!r) return;
+  const st = grow.filter((x) => x.muscles.includes(id)), top = r.from[0]?.v || 1;
+  openSheet(`<div class="sheet-top"><span class="lb ink">Muscles · average week</span><button type="button" class="x" data-act="close" aria-label="Close">${ic('close', 20)}</button></div>
+  <h2>${r.name}</h2><p class="why"><b>${r.total.toFixed(1)}</b> hard-set credits a week over the last 28 days${r.past != null ? `. It was ${r.past.toFixed(1)} before that` : ''}${r.sup > 0.05 ? `. ${r.sup.toFixed(1)} of it is supporting work` : ''}.</p>
   ${r.from.map((x) => `<div class="msrc"><span>${esc(x.label)}${x.sup ? ' <span class="mu">supporting</span>' : ''}</span><b>${x.v.toFixed(1)}</b><i style="width:${Math.max(2, (x.v / top) * 100)}%;background:var(--f${x.fam})"></i></div>`).join('')}
-  <section class="sec" style="margin-top:20px">${lab('Strength · 6 weeks against the 6 before')}${st.length ? `<div class="kv">${st.slice(0, 6).map((x) => `<div><span class="lb">${esc(x.name)}</span>${Math.abs(x.pct) < 0.75 ? 'Level' : `${x.pct > 0 ? 'Up' : 'Down'} ${Math.abs(x.pct).toFixed(1)}%`}</div>`).join('')}</div>` : '<p class="why">Not enough to say yet. It needs a lift or timed rep that leans on this muscle, done at least twice in each six weeks.</p>'}</section>
-  <p class="why">A hard set gives its main muscles 1 and helpers ½. Credits outside lifting are estimates. More than usual isn’t an injury warning.</p>`, r.name);
+  <section class="sec" style="margin-top:20px">${lab('Strength · first three sessions to latest three')}${st.length ? `<div class="kv">${st.slice(0, 6).map((x) => `<div><span class="lb">${esc(growName(x))}</span>${pctTxt(x.pct)}</div>`).join('')}</div>` : '<p class="why">Not enough to say yet. It needs a lift or timed rep that mainly works this muscle, done six times.</p>'}</section>
+  <p class="why">A hard set gives its main muscles 1 and helpers ½. Credits outside lifting are estimates.</p>`, r.name);
 }
 // Which muscles an exercise works, for a name the app doesn't know: tap once for main, twice for helper.
 function muscleSetSheet(name) {
@@ -398,6 +434,15 @@ function estimateSec(g, kind) {
     <div class="hint">${kind === 'time' ? 'Other distances converted to this one. Hard efforts come first; single reps can read fast.' : kind === 'lift' ? 'From weight, reps and RIR. Lower reps give a closer guess, and heavy singles take practice.' : 'Your reps, up to your reps plus RIR.'} It doesn’t move you up the mountain; logging it does.</div>`);
 }
 
+// Where training says you are now, as a share of the climb. What you've logged is the floor.
+function progressTile(g, kind, p) {
+  const e = estimate(g, state.workouts, state.profile), x = estimatedProgress(g, e), pc = (f) => `${Math.floor(f * 100 + 1e-6)}%`;
+  if (!x) return tile(3, 'Progress', pc(p), `${campName(p)} reached. An estimate needs recent training`);
+  const v = kind === 'time' ? G.fmtT(x.v) : kind === 'lift' ? fmtW(x.v) : `${Math.round(x.v)} reps`;
+  if (p >= 1) return tile(3, 'Progress', '100%', 'Summit reached');
+  if (x.f <= p) return tile(3, 'Progress', pc(p), e.reach === 'easy' ? 'from your logged best. Recent sessions were easy, so there’s no estimate yet' : `from your logged best. Training suggests ${esc(v)} today`);
+  return tile(3, 'Estimated progress', `~${pc(x.f)}`, `about ${esc(v)} in you today${e.reach === 'easy' ? ', likely more' : e.best.how === 'rough' ? ', a rough guess' : ''}. Logged so far: ${pc(p)}`);
+}
 function goalsView() {
   const gs = state.goals;
   if (!gs.length) {
@@ -438,7 +483,7 @@ function goalsView() {
   ${charts.mountain(p, camps.map(esc), esc(gi.now), CAMP_SHORT)}
   <div class="tiles">
     ${tile(2, 'Now', esc(gi.now), esc(gi.nowLabel))}
-    ${tile(3, 'Progress', `${Math.round(p * 100)}%`, `${campName(p)} reached`)}
+    ${progressTile(g, kind, p)}
     ${tile(4, daysLeft != null ? 'Time left' : 'Since start', daysLeft != null ? (daysLeft > 0 ? `${Math.ceil(daysLeft / 7)} wk` : 'Due') : since != null ? `${since} wk` : '–', daysLeft != null ? `target ${esc(fmtShort(g.targetDateMs))}` : 'no target date')}
     ${tile(5, nc ? 'Next camp' : 'Summit', nc ? esc(gi.at(nc[0])) : esc(gi.target), nc ? nc[1] : 'reached. Well done.', 'inv')}
   </div>

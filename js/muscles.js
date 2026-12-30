@@ -4,7 +4,7 @@
 // (counting helper sets as half predicted growth and strength best: Pelland et al. 2025). Everything
 // outside lifting is a judgment: a sprint is worth about one hard set, steady work far less per
 // 10 minutes. Supporting work counts here too, because muscles don't know what a set was for.
-// This says "more than usual", never "at risk".
+// This says how much work a muscle got, never "at risk".
 
 import { sportById } from './sports.js';
 import { isMain, typeOf } from './sets.js';
@@ -87,43 +87,58 @@ export function workOf(w, own = {}) {
 }
 
 const DAY = 86400000;
-// The last 7 days against your usual week (the 8 weeks before, or as many as there are; 3 at least).
-export function muscleWeek(workouts, own = {}, now = Date.now()) {
+// How much is enough, in credits a week. Lifting research broadly finds that around 10 hard sets a week
+// is a good target for growing a muscle, with gains starting well below that. Starting values.
+export const SOME = 4, WELL = 10, LOTS = 20;
+export const bandOf = (v) => (v < SOME ? 'Low' : v < WELL ? 'Some' : v < LOTS ? 'Well trained' : 'A lot');
+
+// An average week over the last 28 days, against the average week in the 8 weeks before (3 at least).
+export function muscleMonth(workouts, own = {}, now = Date.now()) {
   const d = new Date(now); d.setHours(0, 0, 0, 0);
-  const end = d.getTime() + DAY, from = end - 7 * DAY, first = Math.min(...workouts.map((w) => w.startMs), end);
-  const weeks = Math.min(8, Math.floor((from - first) / (7 * DAY)));
-  const keys = Object.keys(MUSCLES), now7 = Object.fromEntries(keys.map((k) => [k, { total: 0, sup: 0, fam: FAMILIES.map(() => 0), from: new Map() }])), past = Object.fromEntries(keys.map((k) => [k, 0]));
+  const end = d.getTime() + DAY, from = end - 28 * DAY, first = Math.min(...workouts.map((w) => w.startMs), end);
+  const span = Math.min(4, Math.max(1, (end - first) / (7 * DAY))), weeks = Math.min(8, Math.floor((from - first) / (7 * DAY)));
+  const keys = Object.keys(MUSCLES), at = Object.fromEntries(keys.map((k) => [k, { total: 0, sup: 0, fam: FAMILIES.map(() => 0), from: new Map(), past: 0 }]));
   const unknown = new Set();
   for (const w of workouts) {
-    if (w.startMs >= end || w.startMs < from - weeks * 7 * DAY) continue;
-    const { parts, unknown: u } = workOf(w, own), f = FAM[w.sport] ?? 4;
-    if (w.startMs < from) { for (const p of parts) for (const m in p.muscles) past[m] += p.muscles[m]; continue; }
-    u.forEach((n) => unknown.add(n));
+    if (w.startMs >= end || w.startMs < from - Math.max(0, weeks) * 7 * DAY) continue;
+    const { parts, unknown: u } = workOf(w, own), f = FAM[w.sport] ?? 4, before = w.startMs < from;
+    if (!before) u.forEach((n) => unknown.add(n));
     for (const p of parts) for (const m in p.muscles) {
-      const x = now7[m], v = p.muscles[m], key = p.label + (p.sup ? '|s' : '');
+      const x = at[m];
+      if (before) { x.past += p.muscles[m] / weeks; continue; }
+      const v = p.muscles[m] / span, key = p.label + (p.sup ? '|s' : '');
       x.total += v; x.fam[f] += v; if (p.sup) x.sup += v;
-      const at = x.from.get(key) || { label: p.label, sup: p.sup, fam: f, v: 0 };
-      at.v += v; x.from.set(key, at);
+      const y = x.from.get(key) || { label: p.label, sup: p.sup, fam: f, v: 0 };
+      y.v += v; x.from.set(key, y);
     }
   }
   const rows = keys.map((id) => {
-    const x = now7[id], usual = weeks >= 3 ? past[id] / weeks : null, q = usual > 0.3 ? x.total / usual : null;
-    const word = q == null ? (x.total > 0.05 ? '' : 'Rested') : q > 1.8 ? 'Well above' : q > 1.25 ? 'Above usual' : q < 0.05 ? 'Rested' : q < 0.75 ? 'Below usual' : 'Usual';
-    return { id, name: MUSCLES[id], total: x.total, sup: x.sup, fam: x.fam, from: [...x.from.values()].sort((a, b) => b.v - a.v), usual, word, up: q > 1.25 };
+    const x = at[id];
+    return { id, name: MUSCLES[id], total: x.total, sup: x.sup, fam: x.fam, from: [...x.from.values()].sort((a, b) => b.v - a.v), past: weeks >= 3 ? x.past : null, word: bandOf(x.total) };
   }).sort((a, b) => b.total - a.total);
-  return { rows, unknown: [...unknown], weeks, max: Math.max(0.1, ...rows.map((r) => Math.max(r.total, r.usual || 0))) };
+  return { rows, unknown: [...unknown], max: Math.max(WELL * 1.3, ...rows.map((r) => r.total)) };
 }
 
-// Is it getting stronger? Your best efforts on lifts and reps that lean on this muscle: the middle one of
-// the last 6 weeks against the middle one of the 6 before. Two at least on each side.
-export function strengthOf(id, workouts, scores, own = {}, now = Date.now()) {
-  const by = new Map(), add = (k, name, ms, v) => { if (!by.has(k)) by.set(k, { name, a: [], b: [] }); by.get(k)[ms >= now - 42 * DAY ? 'b' : 'a'].push(v); };
-  for (const w of workouts) {
-    if (w.startMs < now - 84 * DAY || w.startMs > now) continue;
-    const s = scores.get(w.id);
-    for (const e of s?.exercises || []) if ((musclesOf(e.name, own)?.[id] || 0) >= 0.8) add(e.group, e.name, w.startMs, e.raw);
-    if (w.repM > 0 && w.repSec > 0 && w.repSec <= 90 && (WORK[w.sport]?.rep?.[id] || 0) >= 0.8) add(`${w.sport}:${Math.round(w.repM)}`, `${sportById(w.sport).name} rep speed`, w.startMs, w.repM / w.repSec);
+const mid = (l) => { const s = [...l].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+// How you've grown: everything done at least 6 times in the last 6 months and once in the last 6 weeks.
+// The middle of your first three sessions against the middle of your last three, so one good or bad day
+// doesn't decide it. `muscles` are the ones it mainly works, so each muscle's growth can be read from it.
+export function growthOf(workouts, scores, own = {}, now = Date.now()) {
+  const by = new Map();
+  const add = (k, w, v, info) => { if (!(v > 0)) return; if (!by.has(k)) by.set(k, { pts: [], ...info }); by.get(k).pts.push([w.startMs, v]); };
+  const main = (map) => Object.keys(map || {}).filter((m) => map[m] >= 0.8);
+  for (const w of [...workouts].sort((a, b) => a.startMs - b.startMs)) {
+    if (w.startMs < now - 182 * DAY || w.startMs > now) continue;
+    const s = scores.get(w.id), sp = sportById(w.sport);
+    for (const e of s?.exercises || []) add(e.group, w, e.raw, { name: e.name.trim(), kind: e.kgRaw ? 'lift' : 'reps', muscles: main(musclesOf(e.name, own)) });
+    if (sp.kind !== 'cardio' || w.recovery) continue;
+    if (w.repM > 0 && w.repSec > 0) add(`rep:${w.sport}:${Math.round(w.repM)}`, w, w.repM / w.repSec, { name: sp.name, kind: 'rep', m: w.repM, muscles: w.repSec <= 90 ? main(WORK[w.sport]?.rep) : [] });
+    else if (s?.mode === 'endurance' && s.raw > 0) add(s.group, w, s.raw, { name: `${sp.name}, steady`, kind: 'steady', muscles: [] });
   }
-  const mid = (l) => [...l].sort((x, y) => x - y)[l.length >> 1];
-  return [...by.values()].filter((x) => x.a.length >= 2 && x.b.length >= 2).map((x) => ({ name: x.name, pct: (mid(x.b) / mid(x.a) - 1) * 100 })).sort((x, y) => Math.abs(y.pct) - Math.abs(x.pct));
+  return [...by.values()].filter((x) => x.pts.length >= 6 && x.pts[x.pts.length - 1][0] >= now - 42 * DAY).map((x) => {
+    const v = x.pts.map((p) => p[1]), was = mid(v.slice(0, 3)), is = mid(v.slice(-3));
+    return { ...x, was, is, pct: (is / was - 1) * 100 };
+  }).sort((a, b) => b.pct - a.pct);
 }
+// One muscle's growth: the middle change across what mainly works it. null when nothing says.
+export function muscleGrowth(id, growth) { const l = growth.filter((x) => x.muscles.includes(id)).map((x) => x.pct); return l.length ? mid(l) : null; }

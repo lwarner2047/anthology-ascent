@@ -128,3 +128,13 @@ export function estimate(g, workouts, profile = {}, now = Date.now()) {
   const reach = time ? (hi <= target ? 'yes' : !best.hard ? 'easy' : lo <= target ? 'maybe' : 'no') : lo >= target - 1e-6 ? 'yes' : hi >= target - 1e-6 ? 'maybe' : 'no';
   return { rows, best, reach, target };
 }
+
+// How far up you'd be if today's estimate were logged: its middle, on the same way from base camp to
+// summit that logged bests use. { f: 0 to 1, v: seconds, kg or reps }
+export function estimatedProgress(g, e) {
+  if (!e) return null;
+  const v = mid(e.best.r), k = goalKind(g), cap = (f) => Math.max(0, Math.min(1, f));
+  if (k === 'time') { const a = 1 / (g.startSec > 0 ? g.startSec : g.targetSec * 1.1), b = 1 / g.targetSec; return { v, f: v <= g.targetSec ? 1 : b > a ? cap((1 / v - a) / (b - a)) : 0 }; }
+  const [a, b] = k === 'lift' ? [g.startKg || 0, g.targetKg] : [g.startReps || 0, g.targetReps];
+  return { v, f: v >= b ? 1 : b > a ? cap((v - a) / (b - a)) : 0 };
+}
