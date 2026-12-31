@@ -1,7 +1,7 @@
 // Offline support: the app's own files come from the phone, never from the signal.
 // Bump VERSION whenever you deploy changes: that is the only way phones pick up new files. They arrive as a
 // complete set or not at all, so a weak signal can't leave a phone with half of one version and half of another.
-const VERSION = 'ascent-v3.3';
+const VERSION = 'ascent-v3.4';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'icon.svg', 'manifest.webmanifest', 'matterhorn.webp',
   'js/app.js', 'js/store.js', 'js/fieldscore.js', 'js/garmin.js', 'js/sports.js', 'js/climb.js', 'js/routine.js', 'js/firebase-config.js',

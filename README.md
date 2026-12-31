@@ -99,7 +99,7 @@ Only results you log count, from the day the goal is set, and nothing is estimat
 
 **What training suggests.** Each goal also shows an estimate from the last 8 weeks, as a range. It never counts as progress. The model is in `js/estimate.js`.
 - Lifts: a single from weight, reps and RIR, between the Brzycki and Epley formulas (355 lb × 6 at RIR 0 suggests 410–425 lb). Only main sets of 12 reps or fewer, counting RIR.
-- Similar lifts (Romanian deadlift for a deadlift goal) are converted by your own ratio if you've trained both within three weeks of each other at least 3 times, otherwise by a typical one, marked rough.
+- Similar lifts (Romanian deadlift for a deadlift goal) are converted by your own ratio if you've trained both within three weeks of each other at least 3 times in the last year, otherwise by a typical one, marked rough. When you've done the goal lift too, it leads, and a similar one that points higher nudges the estimate up: a third of the way by your own ratio, a sixth by a typical one, 5% at most.
 - Times: other distances converted with Riegel's formula. Hard efforts come first (a race, threshold or interval intention, effort 8+, or average heart rate at 85% of max). With only easy sessions it gives no verdict.
 
 ## Import from Garmin

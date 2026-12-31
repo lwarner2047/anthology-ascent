@@ -28,7 +28,7 @@ import {
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const VERSION = 'v3.3';
+const VERSION = 'v3.4';
 
 const state = {
   user: null, workouts: [], goals: [], templates: [], profile: {}, scores: null,
@@ -142,7 +142,7 @@ function homeView() {
 // ------------------------------------------------------------ body
 // One number for how strong each muscle is, from lifts, sprints, jumps and holds, and the heart from cardio.
 // js/strength.js has the scale and how results are weighed.
-const low1 = (s) => s.toLowerCase();
+const low1 = (s) => (/[A-Z]{2}/.test(s) ? s : s.toLowerCase()); // RDL stays RDL
 const bodyWho = () => (['men', 'women'].includes(state.profile.standards) ? state.profile.standards : null);
 const whoOptions = (v) => `<option value="" ${v ? '' : 'selected'}>Choose</option><option value="men" ${v === 'men' ? 'selected' : ''}>Men’s</option><option value="women" ${v === 'women' ? 'selected' : ''}>Women’s</option>`;
 const kgField = (kg) => (kg > 0 ? +kgTo(kg).toFixed(1) : '');
@@ -466,7 +466,7 @@ function estimateSec(g, kind) {
   const goalTxt = kind === 'time' ? G.fmtT(target) : kind === 'lift' ? fmtW(target) : `${target} reps`;
   const say = { easy: 'Only easier sessions so far, so you could likely go faster. A hard effort tells you more.', yes: `${goalTxt} looks within reach.`, maybe: `${goalTxt} is borderline.`, no: `${goalTxt} is not there yet: ${gap}.` }[reach];
   const name = { own: 'by your own ratio', rough: 'typical ratio, rough' };
-  return sec(8, 'An estimate · last 8 weeks', 'What training suggests.', '', `<div class="tile" style="margin-top:12px"><div class="big">${span(best.r)}${kind === 'time' ? '' : `<small>${unit}</small>`}</div><div class="cap">${kind === 'lift' ? 'for one rep. ' : kind === 'reps' ? 'in one set. ' : `over ${esc(G.distName(g))}. `}${esc(say)}</div></div>
+  return sec(8, 'An estimate · last 8 weeks', 'What training suggests.', '', `<div class="tile" style="margin-top:12px"><div class="big">${span(best.r)}${kind === 'time' ? '' : `<small>${unit}</small>`}</div><div class="cap">${kind === 'lift' ? 'for one rep. ' : kind === 'reps' ? 'in one set. ' : `over ${esc(G.distName(g))}. `}${esc(say)}${e.best.nudge ? ` Your ${esc(low1(g.exercise))} alone says ${span(e.rows[0].r)}, with a small nudge up from ${esc(low1(e.best.nudge.name))}.` : ''}</div></div>
     <table class="tb"><tbody>${e.rows.map((r) => `<tr data-act="open" data-id="${esc(r.w.id)}"><td>${fmtShort(r.w.startMs)}</td><td>${esc(r.txt || r.name)}<span>${r.s ? `${esc(setText(r.s))}${name[r.how] ? ` · ${name[r.how]}` : ''}` : esc(titleOf(r.w))}</span></td><td class="n"><b>${span(r.r)}</b></td></tr>`).join('')}</tbody></table>
     <div class="hint">${kind === 'time' ? 'Other distances converted to this one. Hard efforts come first; single reps can read fast.' : kind === 'lift' ? 'From weight, reps and RIR. Lower reps give a closer guess, and heavy singles take practice.' : 'Your reps, up to your reps plus RIR.'} It doesn’t move you up the mountain; logging it does.</div>`);
 }
@@ -478,7 +478,7 @@ function progressTile(g, kind, p) {
   const v = kind === 'time' ? G.fmtT(x.v) : kind === 'lift' ? fmtW(x.v) : `${Math.round(x.v)} reps`;
   if (p >= 1) return tile(3, 'Progress', '100%', 'Summit reached');
   if (x.f <= p) return tile(3, 'Progress', pc(p), e.reach === 'easy' ? 'from your logged best. Recent sessions were easy, so there’s no estimate yet' : `from your logged best. Training suggests ${esc(v)} today`);
-  return tile(3, 'Estimated progress', `~${pc(x.f)}`, `about ${esc(v)} in you today${e.reach === 'easy' ? ', likely more' : e.best.how === 'rough' ? ', a rough guess' : ''}. Logged so far: ${pc(p)}`);
+  return tile(3, 'Estimated progress', `~${pc(x.f)}`, `about ${esc(v)} in you today${e.reach === 'easy' ? ', likely more' : e.best.how === 'rough' ? ', a rough guess' : e.best.nudge ? `, helped by ${esc(low1(e.best.nudge.name))}` : ''}. Logged so far: ${pc(p)}`);
 }
 function goalsView() {
   const gs = state.goals;

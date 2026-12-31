@@ -8,7 +8,11 @@
 //         (1.06–1.15 for single reps, which leave out the fade).
 //
 // Similar exercises are converted by your own ratio when you've trained both within three weeks of
-// each other at least 3 times. Otherwise by a typical ratio, with a wider range, marked rough.
+// each other at least 3 times in the last year. Otherwise by a typical ratio, with a wider range, marked rough.
+//
+// The goal's own exercise leads. A similar one that points higher nudges it up: a third of the way by your
+// own ratio, a sixth by a typical one, and never more than 5%. One that points lower changes nothing,
+// since a light day isn't a weak one.
 
 import { isMain } from './sets.js';
 import { cardioModeOf } from './fieldscore.js';
@@ -16,7 +20,11 @@ import { goalKind, goalSport, related, fits, effortDist, fmtT } from './goals.js
 
 const DAY = 86400000, WEEKS = 8, PAIR_DAYS = 21, MIN_PAIRS = 3;
 const ALIAS = { squat: 'back squat', 'barbell back squat': 'back squat', 'barbell squat': 'back squat', rdl: 'romanian deadlift', ohp: 'overhead press', 'military press': 'overhead press', bench: 'bench press', 'barbell bench press': 'bench press', 'conventional deadlift': 'deadlift', 'incline bench': 'incline bench press', pullup: 'pull-up', 'pull up': 'pull-up', chinup: 'chin-up', 'chin up': 'chin-up', 'push up': 'push-up', pushup: 'push-up' };
-export const liftKey = (s) => { const n = String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/(pull|chin|push)([- ]?)ups$/, '$1$2up'); return ALIAS[n] || n; };
+export const liftKey = (s) => { const n = String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/(pull|chin|push)([- ]?)ups$/, '$1$2up'); 
+  // "RDLs", "Barbell Romanian deadlift" and "Romanian deadlifts" are all the lift they name
+  for (const x of [n, n.replace(/([^s])s$/, '$1'), n.replace(/^barbell /, ''), n.replace(/^barbell /, '').replace(/([^s])s$/, '$1')]) { if (ALIAS[x]) return ALIAS[x]; if (KNOWN.has(x)) return x; }
+  return n;
+};
 
 // Lifts that train the same thing. The number is a typical max next to the others in its row;
 // null means it varies too much between people and machines, so only your own ratio is used.
@@ -28,6 +36,7 @@ const FAMILIES = [
   { 'power clean': 1, 'hang clean': null, 'clean and jerk': null, snatch: null },
 ];
 const REP_FAMILIES = [{ 'pull-up': 1, 'chin-up': 1.12 }, { 'push-up': null, dip: null }];
+const KNOWN = new Set([...FAMILIES, ...REP_FAMILIES].flatMap((f) => Object.keys(f)));
 
 const mid = (r) => (r[0] + r[1]) / 2;
 const median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -69,7 +78,7 @@ function ownRatio(goal, other) {
 
 function fromSets(g, workouts, from, now) {
   const lift = goalKind(g) === 'lift', range = lift ? singleRange : repsRange, k = liftKey(g.exercise);
-  const half = workouts.filter((w) => w.startMs > now - 182 * DAY && w.startMs <= now);
+  const half = workouts.filter((w) => w.startMs > now - 365 * DAY && w.startMs <= now);
   const recent = (l) => l.filter((x) => x.w.startMs >= from);
   const mine = bests(half, k, range), rows = [];
   recent(mine).sort((a, b) => mid(b.r) - mid(a.r)).slice(0, 2).forEach((x) => rows.push({ ...x, how: 'same' }));
@@ -85,7 +94,12 @@ function fromSets(g, workouts, from, now) {
     sim.push({ ...b, r: [b.r[0] * ratio * (1 - pad), b.r[1] * ratio * (1 + pad)], how: own ? 'own' : 'rough' });
   }
   sim.sort((a, b) => (a.how === b.how ? mid(b.r) - mid(a.r) : a.how === 'own' ? -1 : 1));
-  return rows.concat(sim.slice(0, 3));
+  const out = rows.concat(sim.slice(0, 3)), own = rows[0], up = own && sim.filter((x) => mid(x.r) > mid(own.r))[0];
+  if (up) {
+    const by = Math.min(mid(own.r) * 0.05, (mid(up.r) - mid(own.r)) * (up.how === 'own' ? 1 / 3 : 1 / 6));
+    out.best = { ...own, r: own.r.map((v) => v + by), nudge: { name: up.name, by } };
+  }
+  return out;
 }
 
 // Was it a hard effort? Easy sessions say little about what you could race.
@@ -123,7 +137,7 @@ export function estimate(g, workouts, profile = {}, now = Date.now()) {
   const from = now - WEEKS * 7 * DAY, time = goalKind(g) === 'time';
   const rows = (time ? fromTimes : fromSets)(g, workouts, from, now, profile);
   if (!rows.length) return null;
-  const best = rows[0], [lo, hi] = best.r; // the goal's own exercise first, then your own ratios, then rough ones
+  const best = rows.best || rows[0], [lo, hi] = best.r; // the goal's own exercise first, then your own ratios, then rough ones
   const target = time ? g.targetSec : goalKind(g) === 'lift' ? g.targetKg : g.targetReps;
   const reach = time ? (hi <= target ? 'yes' : !best.hard ? 'easy' : lo <= target ? 'maybe' : 'no') : lo >= target - 1e-6 ? 'yes' : hi >= target - 1e-6 ? 'maybe' : 'no';
   return { rows, best, reach, target };
