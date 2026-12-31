@@ -94,6 +94,8 @@ Only results you log count, from the day the goal is set, and nothing is estimat
 - **Time over a distance**: run, sprint, swim, bike, hike or walk; a preset (Mile, 5K, 100 yd, 1650 yd, 40 km…) or a custom distance in m, yd, km or mi. A time counts when its distance matches the goal's: a whole session (its elapsed time; within 3% for GPS sports, 1% for swims and sprints), a best rep, or a live-session lap. Runs of 1500 m and up also list Jack Daniels' training paces from your best logged time; other time goals list even splits for each camp.
 - **Heavier lift**: an exercise and target weight. Progress is the heaviest weight you've actually lifted for at least one rep.
 - **More reps**: an exercise and a rep target for one set, such as 20 pull-ups.
+- **Further jump or throw**: an exercise and a distance, such as an 8 ft broad jump.
+- **Longer hold**: an exercise and a time, such as a 2:00 plank.
 
 **What training suggests.** Each goal also shows an estimate from the last 8 weeks, as a range. It never counts as progress. The model is in `js/estimate.js`.
 - Lifts: a single from weight, reps and RIR, between the Brzycki and Epley formulas (355 lb × 6 at RIR 0 suggests 410–425 lb). Only main sets of 12 reps or fewer, counting RIR.
@@ -167,7 +169,7 @@ When you deploy changes, bump `VERSION` in `sw.js` so installed copies pick up t
 | `css/style.css` | The look, with a day and a night theme chosen in the side menu |
 | `js/app.js` | Pages (current period, history, start, goals, body, routine, settings), the menu, and the log, goal, detail, import and Garmin sync pieces |
 | `js/live.js` | Live sessions: run, lift and sport screens, finish and saved |
-| `js/goals.js` | Goal progress for time, lift and reps goals |
+| `js/goals.js` | Goal progress for time, lift, reps, jump and hold goals |
 | `js/charts.js`, `js/stats.js` | Charts and the statistics behind them |
 | `js/icons.js`, `js/fmt.js` | Icons; units and formatting |
 | `js/fieldscore.js` | Field score model, load, weekly summaries |

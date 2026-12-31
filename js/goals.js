@@ -1,15 +1,20 @@
-// Goals: how far up the mountain you are, for three kinds of goal.
+// Goals: how far up the mountain you are, for five kinds of goal.
 //
 //   time  a time over a distance in any distance sport: a 4:40 mile, a 1:15 100 yd swim.
 //         Stored with kind 'run' (the name from v1, which the Firestore rules know) and a sport.
 //   lift  a heavier weight: the most you've actually lifted for at least one rep.
 //   reps  more reps in one set: 20 pull-ups.
+//   jump  a further jump or throw: an 8 ft broad jump.
+//   hold  a longer hold or carry: a 2:00 plank.
+//         Both are stored with kind 'reps', which the Firestore rules know, plus by: 'dist' or 'time';
+//         startReps and targetReps are then metres or seconds.
 //
 // Only results you logged count, and only from the day the goal was set: a time at the
 // goal distance, a weight you lifted, reps you did. Nothing is estimated or converted,
 // so the summit is reached only when you log it. (estimate.js shows a guess beside the climb.)
 import { vdot, fmtRace, ZONES, zonePace } from './climb.js';
 import { sportById } from './sports.js';
+import { fmtVal, fmtLenHalf, shownSet } from './measure.js';
 
 const DAY = 86400000;
 
@@ -27,7 +32,12 @@ export const PRESETS = {
   walk: ROAD,
 };
 
-export const goalKind = (g) => (g.kind === 'lift' || g.kind === 'reps' ? g.kind : 'time');
+export const goalKind = (g) => (g.kind === 'reps' && g.by === 'dist' ? 'jump' : g.kind === 'reps' && g.by === 'time' ? 'hold' : g.kind === 'lift' || g.kind === 'reps' ? g.kind : 'time');
+export const BY = { jump: 'dist', hold: 'time' }; // the kinds measured in something other than weight or reps
+export const MEASURED = {
+  jump: ['Broad jump', 'Triple broad jump', 'Vertical jump', 'Box jump', 'Medicine ball throw'],
+  hold: ['Plank', 'Horse stance', 'Dead hang', 'L-sit', 'Wall sit'],
+};
 export const goalSport = (g) => g.sport || 'run';
 export const presetOf = (g) => (PRESETS[goalSport(g)] || []).find((p) => Math.abs(p.m - g.distanceM) < 0.5 && (!g.unit || p.unit === g.unit));
 
@@ -51,6 +61,7 @@ export function defaultGoalName(g) {
   const k = goalKind(g);
   if (k === 'lift') return `${g.exercise} ${g.targetLabel || ''}`.trim();
   if (k === 'reps') { const e = String(g.exercise).toLowerCase(); return `${g.targetReps} ${/s$/.test(e) ? e : `${e}s`}`; }
+  if (BY[k]) return `${fmtVal(g.targetReps, BY[k]).replace(/'0$/, ' ft')} ${String(g.exercise).toLowerCase()}`;
   const s = goalSport(g), d = distName(g);
   return `The ${fmtT(g.targetSec)}${g.targetSec < 60 ? ' s' : ''} ${s === 'run' ? d.toLowerCase() : `${d} ${sportById(s).name.toLowerCase()}`}`;
 }
@@ -143,6 +154,16 @@ export function repsBest(workouts, name, sinceMs = 0) {
   return best;
 }
 
+// The furthest jump or longest hold. "Standing broad jumps" and "Broad jump" are the same thing.
+const plain = (s) => norm(s).replace(/^standing /, '').replace(/s$/, '');
+const measured = (w, name, f) => (w.exercises || []).filter((e) => plain(e.name) === plain(name)).flatMap((e) => e.sets || []).filter((s) => s[f] > 0).sort((a, b) => b[f] - a[f]);
+const FIELD = { jump: 'm', hold: 'sec' };
+export function measuredBest(kind, workouts, name, sinceMs = 0) {
+  let best = null; const f = FIELD[kind];
+  for (const w of workouts) { const s = w.startMs >= sinceMs && measured(w, name, f)[0]; if (s && (!best || s[f] > best.v)) best = { v: s[f], w }; }
+  return best;
+}
+
 // ---------------------------------------------------------------- one interface for the Goals page
 // fmtW formats kilograms in the person's unit.
 export function goalInfo(g, workouts, fmtW) {
@@ -154,6 +175,10 @@ export function goalInfo(g, workouts, fmtW) {
   if (k === 'lift') {
     const best = liftBest(workouts, g.exercise, since), cur = Math.max(g.startKg, best?.kg || 0);
     return { kind: k, progress: lin(g.startKg, g.targetKg, cur), at: (f) => fmtW(g.startKg + f * (g.targetKg - g.startKg)), now: fmtW(cur), nowLabel: best && best.kg > g.startKg ? 'heaviest you’ve lifted since setting the goal' : 'base camp; nothing heavier logged yet', start: fmtW(g.startKg), target: fmtW(g.targetKg) };
+  }
+  if (BY[k]) {
+    const a = g.startReps || 0, b = g.targetReps, best = measuredBest(k, workouts, g.exercise, since), cur = Math.max(a, best?.v || 0), t = (v) => (v > 0 ? fmtVal(v, BY[k]) : '–');
+    return { kind: k, progress: lin(a, b, cur), at: (f) => (k === 'jump' && f < 1 && b - a < 0.35 ? fmtLenHalf(a + f * (b - a)) : t(a + f * (b - a))), now: t(cur), nowLabel: best && best.v > a ? `your ${k === 'jump' ? 'furthest' : 'longest'} since setting the goal` : `base camp; nothing ${k === 'jump' ? 'further' : 'longer'} logged yet`, start: t(a), target: t(b) };
   }
   const best = repsBest(workouts, g.exercise, since), cur = Math.max(g.startReps || 0, best?.reps || 0);
   const r = (n) => `${Math.round(n)} reps`;
@@ -171,6 +196,10 @@ export function movers(g, workouts, fmtW, kgTo) {
     const list = [...workouts].filter((w) => w.startMs >= since).sort((a, b) => a.startMs - b.startMs);
     let best = k === 'lift' ? g.startKg : g.startReps || 0;
     for (const w of list) {
+      if (BY[k]) {
+        const s = measured(w, g.exercise, FIELD[k])[0]; if (!s) continue;
+        const v = s[FIELD[k]]; out.push({ w, txt: shownSet(s, BY[k]), d: Math.max(0, v - best), v: fmtVal(v, BY[k]) }); best = Math.max(best, v); continue;
+      }
       const sets = setsOf(w, g.exercise);
       if (!sets.length) continue;
       const v = k === 'lift' ? topKg(sets) : topReps(sets);

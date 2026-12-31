@@ -21,16 +21,24 @@ export function fmtLen(m) {
   if (!feet()) return `${Math.round(m * 100) / 100}`;
   const inch = Math.round((m / FT) * 12); return `${Math.floor(inch / 12)}'${inch % 12}`;
 }
+// To the half inch (7'10½), for a camp between two marks an inch or two apart.
+export function fmtLenHalf(m) {
+  if (!feet()) return `${Math.round(m * 100) / 100} m`;
+  const h = Math.round((m / FT) * 24); return `${Math.floor(h / 24)}'${Math.floor((h % 24) / 2)}${h % 2 ? '½' : ''}`;
+}
 // 7'10, 7' 10", 7 10, 7.5 (feet); or metres
 export function parseLen(text) {
   const p = String(text ?? '').replace(',', '.').match(/\d+(\.\d+)?/g)?.map(Number);
   if (!p || !(p[0] > 0 || p[1] > 0)) return null;
+  if (feet() && p.length === 1 && /\d\s*(in|"|”|″|'')/i.test(text)) p.unshift(0); // 30", 30 in: inches alone
   return Math.round((feet() ? (p[0] + (p[1] || 0) / 12) * FT : p[0]) * 1000) / 1000;
 }
 
 // What a set measured, as a number (seconds, metres or reps) and as text.
 export const valueOf = (s, by) => (by === 'time' ? s.sec : by === 'dist' ? s.m : s.reps) || 0;
 export const fmtVal = (v, by) => (by === 'time' ? (v < 60 ? `${fmtRep(v)} s` : fmtRep(v)) : by === 'dist' ? `${fmtLen(v)}${feet() ? '' : ' m'}` : `${Math.round(v)}`);
+// How much better one is than another: +2 in, +0.05 m, +10 s.
+export const fmtGain = (d, by) => (by === 'time' ? `+${fmtRep(d)}${d < 60 ? ' s' : ''}` : feet() ? `+${Math.round((d / FT) * 120) / 10} in` : `+${Math.round(d * 100) / 100} m`);
 export const shownSet = (s, by) => (by ? `${s.kg ? `${fmtW(s.kg)} · ` : ''}${fmtVal(valueOf(s, by), by)}` : `${s.kg ? fmtW(s.kg) : 'bw'} × ${s.reps}`);
 
 // stored -> the row's box, and back. null when there's nothing in it.
